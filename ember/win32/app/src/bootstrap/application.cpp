@@ -139,7 +139,9 @@ constexpr const char* kAppName = "EMBER";
 constexpr const wchar_t* kWindowTitle = L"Ember";
 /** 窗口的默认大小（逻辑像素），见 docs/05-界面.md 第 2 节；最小尺寸另按画面的 1 倍算。 */
 constexpr double kWindowWidth = 524;
-constexpr double kWindowHeight = 500;
+// 高度 = 标题栏 36 + 系统栏 32 + 画面框高（宽 524 按 8:7 像素比即 128:105 算出 431.48），
+// 不取整：显示区高度与画面框正好相等，画面上下不留黑边（取整成 500 会多出约 0.5，上下各留一条黑线）
+constexpr double kWindowHeight = 36 + 32 + kWindowWidth * 105 / 128;
 /** 显示窗口前最多等保存的主题多久（毫秒），核心起不来时不能一直不显示。 */
 constexpr unsigned kThemeWaitMilliseconds = 2000;
 /** 主进程错误的错误码。 */

@@ -133,6 +133,8 @@ struct HostWindow::Impl {
     HGDIOBJ originalBitmap{nullptr};
     SIZE pixels{};
     Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> target;
+    /** 上次呈现时控件的逻辑位置与大小：与本次相同时只挪屏幕位置，不重画内容。 */
+    Rect lastBox{};
     bool trackingLeave{false};
 
     ~LayerWindow() {
@@ -234,8 +236,12 @@ struct HostWindow::Impl {
     if (FAILED(layer.target->EndDraw())) layer.target.Reset();
   }
 
-  /** 同步弹层小窗口：按显示顺序建窗口、摆位置、重画，关掉的移除；每次宿主窗口绘制后调用。 */
-  void syncLayers() {
+  /**
+   * 同步弹层小窗口：按显示顺序建窗口、摆位置、重画，关掉的移除；每次宿主窗口绘制后调用。
+   * moveOnly 为真（宿主窗口移动时）：控件位置与内容都没变的只挪屏幕位置不重画；
+   * 正常绘制不能用这个捷径——悬停高亮等内容变化不改 bounds。
+   */
+  void syncLayers(bool moveOnly = false) {
     const std::vector<Widget*> floating = root.floatingLayers();
     for (auto it = layerWindows.begin(); it != layerWindows.end();) {
       if (std::ranges::find(floating, (*it)->widget) == floating.end()) it = layerWindows.erase(it);
@@ -274,6 +280,7 @@ struct HostWindow::Impl {
       const Rect box = widget->bounds();
       if (box.width <= 0 || box.height <= 0) {
         ShowWindow(layer->hwnd, SW_HIDE);
+        layer->lastBox = Rect{};
         continue;
       }
       const LONG left = static_cast<LONG>(std::floor((box.x - margin) * currentScale));
@@ -281,10 +288,16 @@ struct HostWindow::Impl {
       SIZE size{static_cast<LONG>(std::ceil((box.right() + margin) * currentScale)) - left, static_cast<LONG>(std::ceil((box.bottom() + margin) * currentScale)) - top};
       POINT position{left, top};
       ClientToScreen(hwnd, &position);
-      drawLayer(*layer, size, Point{left / currentScale, top / currentScale});
       BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+      if (moveOnly && box == layer->lastBox && layer->pixels.cx == size.cx && layer->pixels.cy == size.cy && IsWindowVisible(layer->hwnd) != FALSE) {
+        // 宿主窗口拖动中：控件在窗口里的位置与内容都没变，只把小窗口挪到新的屏幕位置，不重画位图
+        UpdateLayeredWindow(layer->hwnd, nullptr, &position, &size, nullptr, nullptr, 0, &blend, ULW_ALPHA);
+        continue;
+      }
+      drawLayer(*layer, size, Point{left / currentScale, top / currentScale});
       POINT source{0, 0};
       UpdateLayeredWindow(layer->hwnd, nullptr, &position, &size, layer->memory, &source, 0, &blend, ULW_ALPHA);
+      layer->lastBox = box;
       if (IsWindowVisible(layer->hwnd) == FALSE) {
         ShowWindow(layer->hwnd, SW_SHOWNOACTIVATE);
         zOrderDirty = true;
@@ -542,8 +555,11 @@ struct HostWindow::Impl {
   LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam) {
     // 尺寸改变后要最先把新大小画满，在应用的钩子（边框、阴影的同步较慢）之前
     if (message == WM_WINDOWPOSCHANGED && (reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_NOSIZE) == 0) resizeTarget();
-    // 窗口移动时弹层的屏幕位置作废，通知它们自己关闭
-    if (message == WM_WINDOWPOSCHANGED && (reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_NOMOVE) == 0) root.dismissLayers();
+    // 窗口移动时弹层的屏幕位置作废，通知它们自己关闭；没关的（通知等）立即挪到新位置——拖动过程中宿主不重画，不能等下一次绘制才同步
+    if (message == WM_WINDOWPOSCHANGED && (reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_NOMOVE) == 0) {
+      root.dismissLayers();
+      syncLayers(true);
+    }
     if (hook) {
       std::intptr_t result = 0;
       if (hook(message, wParam, lParam, result)) return static_cast<LRESULT>(result);

@@ -79,7 +79,6 @@ struct ScreenWindow::Impl {
   shared::ScreenFilter filter{shared::kDefaultScreenFilter};
   int cropLines{0};
   shared::ScreenRect rect;
-  std::vector<shared::ScreenRect> holes;
   UINT swapWidth{0};
   UINT swapHeight{0};
 
@@ -214,22 +213,6 @@ struct ScreenWindow::Impl {
     overlayView.Reset();
     frameWidth = frameHeight = 0;
     createDevice();
-  }
-
-  void applyRegion() {
-    if (hwnd == nullptr || rect.width <= 0 || rect.height <= 0) return;
-    if (holes.empty()) {
-      SetWindowRgn(hwnd, nullptr, TRUE);
-      return;
-    }
-    HRGN region = CreateRectRgn(0, 0, rect.width, rect.height);
-    for (const auto& hole : holes) {
-      HRGN cut = CreateRectRgn(hole.x - rect.x, hole.y - rect.y, hole.x - rect.x + hole.width, hole.y - rect.y + hole.height);
-      CombineRgn(region, region, cut, RGN_DIFF);
-      DeleteObject(cut);
-    }
-    // 系统接管 region，不用再删除
-    SetWindowRgn(hwnd, region, TRUE);
   }
 
   void writeQuad(float left, float top, float right, float bottom, float u0, float u1, float v0, float v1) {
@@ -373,7 +356,6 @@ void ScreenWindow::setBounds(const shared::ScreenRect& rect) {
     return;
   }
   SetWindowPos(impl_->hwnd, HWND_TOP, rect.x, rect.y, rect.width, rect.height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-  impl_->applyRegion();
   impl_->render();
 }
 
@@ -394,11 +376,6 @@ void ScreenWindow::setView(shared::ScreenAspect aspect, shared::ScreenScaling sc
   impl_->render();
 }
 
-void ScreenWindow::setHoles(const std::vector<shared::ScreenRect>& holes) {
-  if (holes == impl_->holes) return;
-  impl_->holes = holes;
-  impl_->applyRegion();
-}
 
 void ScreenWindow::setFrame(const std::uint32_t* pixels, std::uint32_t width, std::uint32_t height) {
   Impl& self = *impl_;

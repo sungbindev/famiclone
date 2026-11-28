@@ -60,9 +60,6 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   ScreenHostAdapter(const ScreenHostAdapter&) = delete;
   ScreenHostAdapter& operator=(const ScreenHostAdapter&) = delete;
 
-  /** 弹层盖到画面上的区域变了（设备像素，相对主窗口客户区）：把画面子窗口对应的区域挖掉。 */
-  void setHoles(const std::vector<shared::ScreenRect>& holes);
-
   /** 处理窗口消息，作为窗口宿主的消息钩子之一使用；只处理 WM_INPUT。 */
   bool handleMessage(unsigned message, std::uintptr_t wParam, std::intptr_t lParam, std::intptr_t& result);
 

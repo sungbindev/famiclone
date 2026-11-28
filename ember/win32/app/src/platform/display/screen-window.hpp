@@ -7,7 +7,7 @@
  * 日期：2026-11-19
  * 备注：规则见 docs/08-Win32原生外壳.md 第 5.5 节：每帧把像素上传到动态纹理，适应窗口用双线性采样，整数倍用最近邻采样；交换链用 DXGI 1.0 的位块传送模式（Windows 7 没有翻转模型），
  *       设备功能级别最低取 9_1，优先用硬件设备，创建不出时（没有显卡或驱动、虚拟机没有 3D 加速）回退到 WARP 软件设备，两者都创建不出时构造函数抛出异常，由组装根弹出提示并退出，不做 GDI 降级；着色器是预先编译好的字节码（screen-shaders.hpp）。
- *       子窗口对鼠标透明（WM_NCHITTEST 返回 HTTRANSPARENT），鼠标与键盘都由主窗口的控件处理；主窗口的弹层（菜单、通知、悬停提示）盖到画面上时，由 setHoles 把子窗口对应的区域挖掉；
+ *       子窗口对鼠标透明（WM_NCHITTEST 返回 HTTRANSPARENT），鼠标与键盘都由主窗口的控件处理；弹层（菜单、通知、悬停提示等）都是独立的分层小窗口，自己盖在画面之上；
  *       必须在窗口所在的线程使用；本头文件不含任何 Direct3D 与 Windows 类型。
  * ------------------------------------------------------------------------
  */
@@ -47,9 +47,6 @@ class ScreenWindow {
 
   /** 显示方式：画面比例、缩放方式、画面效果与上下各裁掉的行数。 */
   void setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, int cropLines);
-
-  /** 把这些矩形（父窗口客户区坐标，设备像素）从子窗口里挖掉，弹层才能显示在画面之上。 */
-  void setHoles(const std::vector<shared::ScreenRect>& holes);
 
   /**
    * 上传新的一帧（只上传，要调用 render 才显示）。

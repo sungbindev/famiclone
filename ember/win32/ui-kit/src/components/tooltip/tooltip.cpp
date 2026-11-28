@@ -109,7 +109,7 @@ Tooltip::Metrics Tooltip::compute() const {
 void Tooltip::showTooltip(const Widget& target, const TooltipContent& content, Point pointer) {
   content_ = content;
   if (!shown_) {
-    root_.showLayer(this, [](Widget*) {});
+    root_.showLayer(this, [](Widget*) {}, true);
     shown_ = true;
   }
   const Metrics m = compute();

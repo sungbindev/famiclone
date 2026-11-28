@@ -420,8 +420,9 @@ class NoticePanel final : public Widget {
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 NotificationCenter::NotificationCenter(Root& root) : root_(root) {
-  root_.showLayer(this, [this](Widget* hit) { onOutsidePress(hit); });
-  arrange(Rect{0, 0, root_.viewportSize().width, root_.viewportSize().height});
+  // 独立小窗口呈现：自身范围收成可见通知与面板的并集（relayout 里算），空白处点击穿透回主窗口
+  root_.showLayer(this, [this](Widget* hit) { onOutsidePress(hit); }, true);
+  relayout();
 }
 
 NotificationCenter::~NotificationCenter() {
@@ -526,9 +527,9 @@ void NotificationCenter::windowDeactivated() {
 }
 
 void NotificationCenter::onOutsidePress(Widget* hit) {
-  // 窗口大小变化（hit 为空）：重新摆放
+  // 窗口大小变化（hit 为空）：按新的窗口大小重新摆放
   if (hit == nullptr) {
-    arrange(Rect{0, 0, root_.viewportSize().width, root_.viewportSize().height});
+    relayout();
     return;
   }
   if (!open_) return;
@@ -569,8 +570,8 @@ Widget* NotificationCenter::hitTest(Point point) {
 
 Size NotificationCenter::measure(Size available) { return available; }
 
-void NotificationCenter::arrange(const Rect& bounds) {
-  Widget::arrange(bounds);
+void NotificationCenter::arrange(const Rect& /*bounds*/) {
+  // 摆放位置始终按宿主视口算（右下角），摆放后自身范围收成可见内容的并集
   relayout();
 }
 
@@ -589,13 +590,15 @@ void NotificationCenter::rebuild() {
 
 void NotificationCenter::relayout() {
   if (host() == nullptr) return;
-  const double right = bounds().right() - tokens::space_page;
-  const double bottom = bounds().bottom() - bottomOffset_;
-  const double maxWidth = std::max(0.0, bounds().width - 2 * tokens::space_page);
+  const Size viewport = root_.viewportSize();
+  const double right = viewport.width - tokens::space_page;
+  const double bottom = viewport.height - bottomOffset_;
+  const double maxWidth = std::max(0.0, viewport.width - 2 * tokens::space_page);
   if (panel_ != nullptr) {
-    const double maxHeight = std::max(0.0, std::min(tokens::notification_center_max_height, bounds().height - bottomOffset_ - tokens::title_bar_height - tokens::space_page));
+    const double maxHeight = std::max(0.0, std::min(tokens::notification_center_max_height, viewport.height - bottomOffset_ - tokens::title_bar_height - tokens::space_page));
     const Size size = panel_->measure(Size{maxWidth, maxHeight});
     panel_->arrange(Rect{right - size.width, bottom - size.height, size.width, size.height});
+    setBounds(panel_->bounds());
     return;
   }
   double y = bottom;
@@ -605,6 +608,19 @@ void NotificationCenter::relayout() {
     toast->arrange(Rect{right - size.width, y - size.height, size.width, size.height});
     y -= size.height + tokens::space_sm;
   }
+  // 自身范围是全部弹出通知的并集；一条也没有时为空（小窗口隐藏）
+  if (toastWidgets_.empty()) {
+    setBounds(Rect{});
+    return;
+  }
+  Rect united = toastWidgets_.front()->bounds();
+  for (const Widget* toast : toastWidgets_) {
+    const Rect box = toast->bounds();
+    const double x = std::min(united.x, box.x);
+    const double top = std::min(united.y, box.y);
+    united = Rect{x, top, std::max(united.right(), box.right()) - x, std::max(united.bottom(), box.bottom()) - top};
+  }
+  setBounds(united);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

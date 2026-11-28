@@ -64,7 +64,6 @@ void ScreenHostAdapter::setFrameVisible(bool visible) { window_->setFrameVisible
 
 void ScreenHostAdapter::setOverlay(const std::uint8_t* pixels, int width, int height, const std::vector<shared::ScreenRect>& glass, int glassRadius) { window_->setOverlay(pixels, width, height, glass, glassRadius); }
 
-void ScreenHostAdapter::setHoles(const std::vector<shared::ScreenRect>& holes) { window_->setHoles(holes); }
 
 bool ScreenHostAdapter::handleMessage(unsigned message, std::uintptr_t wParam, std::intptr_t lParam, std::intptr_t& result) { return rawInput_->handle(message, wParam, lParam, result); }
 

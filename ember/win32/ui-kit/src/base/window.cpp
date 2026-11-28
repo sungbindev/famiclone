@@ -318,11 +318,11 @@ struct HostWindow::Impl {
     Impl* impl = self->owner;
     switch (message) {
       case WM_NCHITTEST: {
-        // 盒子外（阴影、圆角外的透明像素）点击穿透，交给下面的窗口
+        // 控件之外的地方（阴影、圆角外的透明像素、通知块之间的空白）点击穿透，交给下面的窗口
         POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
         ScreenToClient(impl->hwnd, &point);
         const Point logical{point.x / impl->scale(), point.y / impl->scale()};
-        if (self->alive() && self->widget->bounds().contains(logical)) return HTCLIENT;
+        if (self->alive() && self->widget->hitTest(logical) != nullptr) return HTCLIENT;
         return HTTRANSPARENT;
       }
       case WM_MOUSEACTIVATE:

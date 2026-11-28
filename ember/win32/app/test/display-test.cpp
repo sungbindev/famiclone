@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：display-test.cpp
- * 说明：运行画面子窗口与输入来源的冒烟测试：能在一个隐藏的父窗口里创建画面子窗口、设置位置、上传帧与提示位图、挖洞并显示而不出错（连软件设备也创建不出的电脑上跳过）；
+ * 说明：运行画面子窗口与输入来源的冒烟测试：能在一个隐藏的父窗口里创建画面子窗口、设置位置、上传帧与提示位图并显示而不出错（连软件设备也创建不出的电脑上跳过）；
  *       XInput 手柄读取在没有手柄时给出空清单；原始输入采集在共享、独占与关闭之间切换键盘采集不出错。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
@@ -79,9 +79,6 @@ TEST(ScreenWindow, CreatesShowsFramesAndOverlaysWithoutErrors) {
   screen->setOverlay(overlay.data(), 320, 300, {shared::ScreenRect{0, 0, 5, 5}}, 6);
   screen->render();
   screen->setOverlay(nullptr, 0, 0, {}, 0);
-  // 弹层盖到画面上时挖洞，再还原
-  screen->setHoles({shared::ScreenRect{50, 30, 100, 80}});
-  screen->setHoles({});
   // 子窗口大小变化后交换链跟着变，大小为 0 时隐藏
   screen->setBounds(shared::ScreenRect{10, 20, 200, 150});
   screen->render();

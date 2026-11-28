@@ -317,7 +317,7 @@ void MenuPopup::onStateChanged() {
 void MenuPopup::paint(Canvas& canvas) {
   const auto& colors = themeTokens(host()->theme());
   canvas.drawShadow(bounds(), tokens::menu_popup_radius, colors.menu_shadow);
-  canvas.drawBox(bounds(), BoxStyle{.fill = colors.menu_background, .radius = tokens::menu_popup_radius, .borderWidth = kBorderWidth, .borderColor = colors.menu_border});
+  canvas.drawBox(bounds(), BoxStyle{.fill = colors.layer_background, .radius = tokens::menu_popup_radius, .borderWidth = kBorderWidth, .borderColor = colors.menu_border});
   const double inner = border();
   canvas.pushClip(bounds().inset(Insets::all(inner)), std::max(0.0, tokens::menu_popup_radius - inner));
   const std::vector<Row> laid = rows();

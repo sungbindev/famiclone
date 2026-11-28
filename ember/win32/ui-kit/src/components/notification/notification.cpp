@@ -246,7 +246,7 @@ class NoticeToast final : public Widget {
     const auto& colors = themeTokens(host()->theme());
     const double border = borderOf(*this);
     canvas.drawShadow(bounds(), tokens::radius_lg, colors.notice_surface_shadow);
-    canvas.drawBox(bounds(), BoxStyle{.fill = colors.notice_surface_bg, .radius = tokens::radius_lg, .borderWidth = tokens::space_hairline, .borderColor = colors.notice_surface_border});
+    canvas.drawBox(bounds(), BoxStyle{.fill = colors.layer_background, .radius = tokens::radius_lg, .borderWidth = tokens::space_hairline, .borderColor = colors.notice_surface_border});
     canvas.drawIcon(iconFor(level_), Rect{bounds().x + border + tokens::space_page, bounds().y + border + tokens::space_sm + kIconTop, tokens::icon_size, tokens::icon_size}, colorFor(level_, colors), tokens::icon_stroke_width);
   }
 
@@ -388,7 +388,7 @@ class NoticePanel final : public Widget {
     const auto& colors = themeTokens(host()->theme());
     const double border = borderOf(*this);
     canvas.drawShadow(bounds(), tokens::radius_lg, colors.notice_surface_shadow);
-    canvas.drawBox(bounds(), BoxStyle{.fill = colors.notice_surface_bg, .radius = tokens::radius_lg, .borderWidth = tokens::space_hairline, .borderColor = colors.notice_surface_border});
+    canvas.drawBox(bounds(), BoxStyle{.fill = colors.layer_background, .radius = tokens::radius_lg, .borderWidth = tokens::space_hairline, .borderColor = colors.notice_surface_border});
     const double header = headerHeight();
     const TextStyle title = smallStyle(tokens::notification_center_title_font_size, static_cast<int>(tokens::notification_center_title_font_weight), kPanelTitleLineHeight, colors.notification_center_title_color);
     const double titleHeight = host()->measureText(kTitleText, title, 0).height;

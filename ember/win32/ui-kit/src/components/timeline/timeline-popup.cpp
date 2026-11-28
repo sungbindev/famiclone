@@ -191,7 +191,7 @@ double TimelinePopup::xAt(double seconds) const {
 void TimelinePopup::paint(Canvas& canvas) {
   const auto& colors = themeTokens(host()->theme());
   canvas.drawShadow(bounds(), tokens::menu_popup_radius, colors.menu_shadow);
-  canvas.drawBox(bounds(), BoxStyle{.fill = colors.menu_background, .radius = tokens::menu_popup_radius, .borderWidth = kBorderWidth, .borderColor = colors.menu_border});
+  canvas.drawBox(bounds(), BoxStyle{.fill = colors.layer_background, .radius = tokens::menu_popup_radius, .borderWidth = kBorderWidth, .borderColor = colors.menu_border});
 
   const Rect plot = plotRect();
   canvas.drawBox(plot, BoxStyle{.fill = colors.input_bg, .radius = tokens::input_radius, .borderWidth = kBorderWidth, .borderColor = colors.input_border});
@@ -275,7 +275,7 @@ void TimelinePopup::paintMarker(Canvas& canvas, const Rect& inner, double x) con
   const double height = metrics.height + 2 * tokens::tooltip_padding_y;
   const double left = lineX + 6 + width <= inner.right() ? lineX + 6 : lineX - 6 - width;
   const Rect box{std::max(inner.x, left), inner.y + 4, width, height};
-  canvas.drawBox(box, BoxStyle{.fill = colors.tooltip_background, .radius = tokens::input_radius});
+  canvas.drawBox(box, BoxStyle{.fill = colors.layer_background, .radius = tokens::input_radius});
   canvas.drawText(text, box.inset(Insets::symmetric(tokens::tooltip_padding_y, tokens::tooltip_padding_x)), style, VerticalAlign::Center);
 }
 

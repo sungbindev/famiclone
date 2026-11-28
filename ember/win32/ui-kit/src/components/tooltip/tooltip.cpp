@@ -153,7 +153,7 @@ void Tooltip::paintArrow(Canvas& canvas) const {
   const Point tip{edge + outward * reach, arrowY_};
   const Point upper{edge - outward * border, arrowY_ - reach};
   const Point lower{edge - outward * border, arrowY_ + reach};
-  canvas.fillPolygon({tip, upper, lower}, colors.tooltip_background);
+  canvas.fillPolygon({tip, upper, lower}, colors.layer_background);
   canvas.strokeLine(tip, Point{edge, arrowY_ - reach}, border, colors.layer_border);
   canvas.strokeLine(tip, Point{edge, arrowY_ + reach}, border, colors.layer_border);
 }
@@ -164,7 +164,7 @@ void Tooltip::paint(Canvas& canvas) {
   const double border = borderWidth();
   const Metrics m = compute();
   canvas.drawShadow(box, tokens::radius_md, colors.layer_shadow);
-  canvas.drawBox(box, BoxStyle{.fill = colors.tooltip_background, .radius = tokens::radius_md, .borderWidth = tokens::space_hairline, .borderColor = colors.layer_border});
+  canvas.drawBox(box, BoxStyle{.fill = colors.layer_background, .radius = tokens::radius_md, .borderWidth = tokens::space_hairline, .borderColor = colors.layer_border});
   paintArrow(canvas);
 
   if (!content_.rich) {

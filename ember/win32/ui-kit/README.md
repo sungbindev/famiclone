@@ -26,7 +26,7 @@
 | `npm run win32:check` | 结构检查与 Windows 7 导入表审计 |
 | `npm run win32:reference` | 与网页版逐像素对照（需先 `win32:test` 构建画廊） |
 
-令牌在 `src/base/tokens.hpp` 里手写维护，不依赖网页版组件库（初值按它的令牌求值而来，之后本库自己改，如菜单底色更不透明、通知更窄）。图标与字体生成器、网页版对照还需要组件库源码，位置默认是 `../../rujian-ui-kit`，用环境变量 `EMBER_UI_KIT_SOURCE` 修改。
+令牌在 `src/base/tokens.hpp` 里手写维护，不依赖网页版组件库（初值按它的令牌求值而来，之后本库自己改，如全部弹层小窗口的底色统一用一个令牌 `layer_background`、97% 不透明，通知更窄）。图标与字体生成器、网页版对照还需要组件库源码，位置默认是 `../../rujian-ui-kit`，用环境变量 `EMBER_UI_KIT_SOURCE` 修改。
 
 ## 使用方式
 

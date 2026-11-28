@@ -93,7 +93,7 @@ void HintBubble::paint(Canvas& canvas) {
   const Rect box = bounds();
   const double border = borderWidth();
   canvas.drawShadow(box, tokens::radius_md, colors.layer_shadow);
-  canvas.drawBox(box, BoxStyle{.fill = colors.tooltip_background, .radius = tokens::radius_md, .borderWidth = tokens::space_hairline, .borderColor = colors.layer_border});
+  canvas.drawBox(box, BoxStyle{.fill = colors.layer_background, .radius = tokens::radius_md, .borderWidth = tokens::space_hairline, .borderColor = colors.layer_border});
   canvas.drawText(text_, Rect{box.x + border + tokens::tooltip_padding_x, box.y + border + tokens::tooltip_padding_y, textWidth() + 0.5, box.height}, bubbleStyle(colors.text, true), VerticalAlign::Top);
 }
 

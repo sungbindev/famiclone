@@ -240,7 +240,7 @@ class SelectPopup final : public Widget {
   void paint(Canvas& canvas) override {
     const auto& colors = themeTokens(host()->theme());
     canvas.drawShadow(bounds(), tokens::menu_popup_radius, colors.menu_shadow);
-    canvas.drawBox(bounds(), BoxStyle{.fill = colors.menu_background, .radius = tokens::menu_popup_radius, .borderWidth = kBorderWidth, .borderColor = colors.menu_border});
+    canvas.drawBox(bounds(), BoxStyle{.fill = colors.layer_background, .radius = tokens::menu_popup_radius, .borderWidth = kBorderWidth, .borderColor = colors.menu_border});
   }
 
   void paintChildren(Canvas& canvas) override {

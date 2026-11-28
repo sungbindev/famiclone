@@ -5,7 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
- * 备注：手写维护，不依赖网页版组件库；初值按 rujian-ui-kit 的令牌求值而来，之后本库自己改（如菜单底色更不透明、通知更窄），不随它变。
+ * 备注：手写维护，不依赖网页版组件库；初值按 rujian-ui-kit 的令牌求值而来，之后本库自己改（如弹层底色统一 97% 不透明、通知更窄），不随它变。
  * ------------------------------------------------------------------------
  */
 
@@ -405,18 +405,18 @@ struct ThemeTokens {
   Color keybinding_key_border;
   Color keybinding_key_bottom_border;
   Color keybinding_key_fg;
+  /** 全部弹层小窗口的底色（菜单、下拉、时间轴、提示气泡、通知、悬停提示），统一 97% 不透明。 */
+  Color layer_background;
   Color layer_border;
   ShadowList layer_shadow;
   Color link;
   Color list_item_border;
-  Color menu_background;
   Color menu_border;
   Color menu_foreground;
   Color menu_selection_background;
   Color menu_selection_foreground;
   ShadowList menu_shadow;
   Color menubar_selection_bg;
-  Color notice_surface_bg;
   Color notice_surface_border;
   Color notice_surface_fg;
   ShadowList notice_surface_shadow;
@@ -490,7 +490,6 @@ struct ThemeTokens {
   Color toggle_chip_quiet_on_foreground;
   Color toolbar_border;
   Color toolbar_description_color;
-  Color tooltip_background;
   Color tooltip_item_icon_color;
   Color tooltip_text_color;
   Color tree_count_color;
@@ -581,18 +580,17 @@ inline constexpr ThemeTokens dark{
     Color{0x99333333u},
     Color{0x99444444u},
     Color{0xFFCCCCCCu},
+    Color{0xF7191A1Bu},
     Color{0xFF38393Au},
     ShadowList{1, {Shadow{0.0, 4.0, 20.0, 0.0, Color{0x4D000000u}, false}}},
     Color{0xFF48A0C7u},
     Color{0x1FBFBFBFu},
-    Color{0xF7191A1Bu},
     Color{0xFF333536u},
     Color{0xFFBFBFBFu},
     Color{0x1FFFFFFFu},
     Color{0xFFFFFFFFu},
     ShadowList{1, {Shadow{0.0, 8.0, 32.0, 0.0, Color{0x5C000000u}, false}}},
     Color{0xFF242526u},
-    Color{0xEB191A1Bu},
     Color{0xFF333536u},
     Color{0xFFBFBFBFu},
     ShadowList{1, {Shadow{0.0, 8.0, 32.0, 0.0, Color{0x5C000000u}, false}}},
@@ -666,7 +664,6 @@ inline constexpr ThemeTokens dark{
     Color{0xFF48A0C7u},
     Color{0x14FFFFFFu},
     Color{0xFF8C8C8Cu},
-    Color{0xEB191A1Bu},
     Color{0xFF8C8C8Cu},
     Color{0xFF8C8C8Cu},
     Color{0xFF8C8C8Cu},
@@ -757,18 +754,17 @@ inline constexpr ThemeTokens light{
     Color{0x66CCCCCCu},
     Color{0x66BBBBBBu},
     Color{0xFF555555u},
+    Color{0xF7FAFAFDu},
     Color{0xFFC7C7C7u},
     ShadowList{1, {Shadow{0.0, 4.0, 20.0, 0.0, Color{0x4D000000u}, false}}},
     Color{0xFF0069CCu},
     Color{0x1F202020u},
-    Color{0xF7FAFAFDu},
     Color{0xFFD8D8D8u},
     Color{0xFF202020u},
     Color{0x14000000u},
     Color{0xFF202020u},
     ShadowList{1, {Shadow{0.0, 8.0, 32.0, 0.0, Color{0x29000000u}, false}}},
     Color{0xFFEAEAEAu},
-    Color{0xEBFAFAFDu},
     Color{0xFFD8D8D8u},
     Color{0xFF202020u},
     ShadowList{1, {Shadow{0.0, 8.0, 32.0, 0.0, Color{0x29000000u}, false}}},
@@ -842,7 +838,6 @@ inline constexpr ThemeTokens light{
     Color{0xFF0069CCu},
     Color{0x14000000u},
     Color{0xFF606060u},
-    Color{0xEBFAFAFDu},
     Color{0xFF606060u},
     Color{0xFF606060u},
     Color{0xFF606060u},

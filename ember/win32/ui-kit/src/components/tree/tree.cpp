@@ -599,7 +599,7 @@ void Tree::paint(Canvas& canvas) {
     const double height = tokens::tree_row_height;
     const double x = std::max(view.x, std::min(dragPoint_.x + kGhostOffsetX, view.right() - width - kGhostMargin));
     const double y = std::max(view.y, std::min(dragPoint_.y + kGhostOffsetY, view.bottom() - height - kGhostMargin));
-    canvas.drawBox(Rect{x, y, width, height}, BoxStyle{.fill = colors.menu_background, .radius = tokens::tree_radius, .borderWidth = 1.0, .borderColor = colors.menu_border});
+    canvas.drawBox(Rect{x, y, width, height}, BoxStyle{.fill = colors.layer_background, .radius = tokens::tree_radius, .borderWidth = 1.0, .borderColor = colors.menu_border});
     double textX = x + kGhostPaddingX;
     if (dragged.icon) {
       canvas.drawIcon(*dragged.icon, Rect{textX, y + (height - tokens::icon_size) / 2.0, tokens::icon_size, tokens::icon_size}, colors.text_muted, tokens::icon_stroke_width);

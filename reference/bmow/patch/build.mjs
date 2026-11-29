@@ -1,4 +1,4 @@
-// Floppy Emu 固件补丁构建脚本（功能核心：新增模式 9，40 磁道 NIB）。
+// Floppy Emu 固件补丁构建脚本（功能核心：新增镜像类型 26，金字塔 40 磁道 14 扇区 DSK）。
 // 流程：汇编 patch.s → 链接到 0x12F00 → 提取 .text 二进制 → 用 nm 取蹦床地址生成 jmp
 //       → 把补丁拼回 femu.bin 副本 → 逐字节校验未改动区域与原固件一致 → 输出 build/femu.bin。
 // 用法：node patch/build.mjs   （在 reference/bmow 目录下，或任意目录用绝对路径）
@@ -35,7 +35,9 @@ for (const line of nm.split(/\r?\n/)) {
   const m = line.match(/^([0-9a-fA-F]+)\s+[Tt]\s+(\S+)/);
   if (m) sym[m[2]] = parseInt(m[1], 16);
 }
-const need = ['T_disp', 'T_emu', 'T_compat', 'T_init', 'T_size', 'T_menu', 'T_lookup', 'draw_far', 'T_clampA', 'T_clampB', 'T_wstart'];
+const need = ['T_disp', 'T_emu', 'T_compat', 'T_init', 'T_ident', 'T_wdisp', 'T_rdisp',
+  'T_ilvW', 'T_ilvR', 'T_next', 'T_sinit', 'T_mul8', 'T_x8a', 'T_x8b',
+  'T_menu', 'T_lookup', 'draw_far', 'T_clampA', 'T_clampB'];
 for (const s of need) {
   if (!(s in sym)) throw new Error('缺少符号 ' + s);
 }
@@ -43,9 +45,10 @@ const codeBase = sym['patch_start'];
 if (codeBase !== 0x12F00) throw new Error('蹦床基址不是 0x12F00：' + codeBase.toString(16));
 
 // 菜单扩项的高 flash 布局（都在原全 0 空闲区 0x12F00–0x1EFF7 内）
-const ITEM7_AT = 0x13400;   // "9 Pyramid 40-track\0"
+const ITEM7_AT = 0x13400;   // "9 Pyramid DSK\0"
 const FONT_AT = 0x13500;    // 字库副本（原 0x1CB9–0x1FD7）
 const CLONE_AT = 0x13900;   // 克隆的远地址字符串绘制器（原 0xE902–0xEA5A）
+const PYR_ILV_AT = 0x13B00; // 金字塔交错表（物理扇区 → 文件扇区号，14 项）
 const FONT_SRC = 0x1CB9;
 const FONT_END = 0x1FD8;
 const DRAWER_SRC = 0xE902;
@@ -64,30 +67,37 @@ const jmp = (addr) => {
 // 3. 拼回
 const orig = readFileSync(origPath);
 const out = Buffer.from(orig);
+// jmp 后补 nop（0x0000）凑满被替换的原指令长度；被跳过的原指令字节保持原样。
+const jmpNop = (addr, total) => Buffer.concat([jmp(addr), Buffer.alloc(total - 4)]);
 const patches = [
+  // ---- 模式 9 菜单基建（沿用，名称改 Pyramid DSK）----
   { at: 0x283A, bytes: jmp(sym.T_disp),   desc: '模式名显示分发：模式 9 同模式 4' },
   { at: 0x3342, bytes: jmp(sym.T_emu),    desc: 'emumode.txt 接受数字 9' },
-  { at: 0x5C34, bytes: jmp(sym.T_compat), desc: '模式兼容检查：模式 9 类型 15..24 合法' },
   { at: 0x6414, bytes: jmp(sym.T_init),   desc: '磁盘初始化：模式 9 置 5.25 标志' },
-  { at: 0xC912, bytes: jmp(sym.T_size),   desc: 'NIB 大小识别：模式 9 认 266240' },
   { at: 0x3DAE, bytes: Buffer.from([0x8A]), expect: [0x89], desc: 'main 模式范围 cpi 9 → cpi 10' },
   { at: 0x3142, bytes: jmp(sym.T_menu),   desc: '菜单构建循环出口：追加第 7 项（模式 9）' },
   { at: 0x31F2, bytes: Buffer.from([0x80, 0x91, 0x06, 0x3B]), expect: [0x80, 0x91, 0xD9, 0x03], desc: '菜单项数读取改到 RAM 0x3B06' },
   { at: 0x32B4, bytes: jmp(sym.T_lookup), desc: '状态栏名称查找：模式 9 远地址绘名称' },
-  // 菜单槽位新基址 0x3D2+行号（行 1–7 → 0x3D3–0x3D9）：原循环存行 1、2 与 PREV/NEXT 读槽的
-  // subi 立即数同步改基址，否则行 2 槽被插入项覆盖、按键读错槽（跳项/读到 0x3DA 死机）。
-  { at: 0x3114, bytes: Buffer.from([0xEE]), expect: [0xED], desc: '菜单行 1、2 存槽：subi 0x2D → 0x2E（槽 = 0x3D2+行）' },
-  { at: 0x31C8, bytes: Buffer.from([0xEF]), expect: [0xEE], desc: 'PREV 读上一槽：subi 0x2E → 0x2F（读 0x3D1+下标）' },
-  { at: 0x31FC, bytes: Buffer.from([0xEE]), expect: [0xED], desc: 'NEXT 读下一槽：subi 0x2D → 0x2E（ldd Z+1 落在 0x3D3+下标）' },
-  // NIB 读头限幅：原固件钳在 140 四分之一磁道（35 道），模式 9 改走 160/159（40 道）限幅，
-  // 否则金字塔 40 道盘的 35–39 道读写全落在 34 道附近（I/O ERROR、写坏盘）。
-  { at: 0x8C62, bytes: jmp(sym.T_clampA), expect: [0x20, 0x81, 0x2C, 0x38], desc: 'NIB 读头限幅（主循环）：模式 9 改 40 道' },
-  { at: 0x47C8, bytes: jmp(sym.T_clampB), expect: [0x80, 0x81, 0x8C, 0x38], desc: 'NIB 读头限幅（定时器中断）：模式 9 改 40 道' },
-  // 写会话启动竞态（2026-11-27 真机取证）：0x35EB 位 2 在写会话启动时置位、主循环收尾时清零；
-  // 新会话首半字节处若上一段收尾未完成，原固件置故障标志 0x381F 中止整段写入 →
-  // 偶发 I/O ERROR，重试即成功。改为有界宽限（最多 200 半字节≈6.4ms），窗口耗尽
-  // 仍走原故障路径报错，不掩盖持续性错误。替换 0x4B8C 的 lds r19,0x35EB（4 字节）。
-  { at: 0x4B8C, bytes: jmp(sym.T_wstart), expect: [0x30, 0x91, 0xEB, 0x35], desc: '写会话启动：收尾未完成时有界宽限重试，超时仍报原错误' },
+  { at: 0x3114, bytes: Buffer.from([0xEE]), expect: [0xED], desc: '菜单行 1、2 存槽：subi 0x2D → 0x2E' },
+  { at: 0x31C8, bytes: Buffer.from([0xEF]), expect: [0xEE], desc: 'PREV 读上一槽：subi 0x2E → 0x2F' },
+  { at: 0x31FC, bytes: Buffer.from([0xEE]), expect: [0xED], desc: 'NEXT 读下一槽：subi 0x2D → 0x2E' },
+  // ---- 类型 26 识别与兼容 ----
+  { at: 0x5C34, bytes: jmp(sym.T_compat), expect: [0x87, 0x30, 0x91, 0xF0], desc: '模式兼容：模式 9 仅类型 26 合法' },
+  { at: 0xC9D8, bytes: jmp(sym.T_ident),  expect: [0xFF, 0x27, 0xDE, 0x01], desc: '143360 识别：模式 9 认类型 26（金字塔 DSK）' },
+  // ---- 扇区式读写分发挂类型 26（镜像类型 17 的 DOS 顺序路径）----
+  { at: 0x5038, bytes: jmp(sym.T_wdisp),  expect: [0x24, 0x31, 0x09, 0xF4], desc: '写中断分发：类型 26/20 → DOS 扇区写' },
+  { at: 0x86DC, bytes: jmp(sym.T_rdisp),  expect: [0x84, 0x31, 0x09, 0xF4], desc: '主循环扇区服务：类型 26/20 → DOS 顺序' },
+  { at: 0x5222, bytes: jmp(sym.T_ilvW),   expect: [0xE0, 0x91, 0x0A, 0x38], desc: '写中断交错表：类型 26 查金字塔表' },
+  { at: 0x8818, bytes: jmp(sym.T_ilvR),   expect: [0xE0, 0x91, 0x0A, 0x38], desc: '读合成/提交交错表：类型 26 查金字塔表' },
+  // ---- 几何常量：14 扇区 / 7 块（类型 26），其余保持 16 扇区 / 8 块 ----
+  { at: 0x6530, bytes: jmp(sym.T_next),   expect: [0x6F, 0x30, 0x19, 0xF0], desc: '下一扇区回绕：类型 26 用 13（14 扇区）' },
+  { at: 0x6DE8, bytes: jmpNop(sym.T_sinit, 6), expect: [0x8F, 0xE0, 0x80, 0x93, 0x09, 0x34], desc: '待读扇区计数初值：类型 26 用 13' },
+  { at: 0x85F8, bytes: jmp(sym.T_mul8),   expect: [0x08, 0xE0, 0x80, 0x9F], desc: '磁道读载 track×块数：类型 26 用 7' },
+  { at: 0x6C78, bytes: jmpNop(sym.T_x8a, 6), expect: [0x88, 0x0F, 0x99, 0x1F, 0x88, 0x0F], desc: '提交扫描 track×8：类型 26 改 ×7' },
+  { at: 0x6ED6, bytes: jmpNop(sym.T_x8b, 6), expect: [0x00, 0x0F, 0x11, 0x1F, 0x00, 0x0F], desc: '提交写回 track×8：类型 26 改 ×7' },
+  // ---- 读头 40 道限幅：按类型（17/18/26）而非模式 ----
+  { at: 0x8C78, bytes: jmp(sym.T_clampA), expect: [0x21, 0x51, 0x22, 0x30], desc: '读头限幅（主循环）：类型 26/17/18 → 40 道' },
+  { at: 0x47D8, bytes: jmp(sym.T_clampB), expect: [0x31, 0x51, 0x32, 0x30], desc: '读头限幅（定时器中断）：类型 26/17/18 → 40 道' },
 ];
 const changed = [];   // 记录所有被改动的字节偏移
 const mark = (at, len) => { for (let i = 0; i < len; i++) changed.push(at + i); };
@@ -107,9 +117,15 @@ code.copy(out, codeBase);
 mark(codeBase, code.length);
 
 // 第 7 项名称（首字符模式号 9，+1 起是显示名）
-const item7 = Buffer.from('9 Pyramid 40-track\0', 'ascii');
+const item7 = Buffer.from('9 Pyramid DSK\0', 'ascii');
 item7.copy(out, ITEM7_AT);
 mark(ITEM7_AT, item7.length);
+
+// 金字塔交错表：物理扇区 → 文件扇区号（14 项），= Ember PYRAMID_FORMAT.logicalToPhysical 的逆。
+// 蹦床用 elpm + RAMPZ=1 读取（低 16 位 0x3B00）。
+const pyrIlv = Buffer.from([0x00, 0x06, 0x0C, 0x05, 0x0B, 0x04, 0x0A, 0x03, 0x09, 0x02, 0x08, 0x01, 0x07, 0x0D]);
+pyrIlv.copy(out, PYR_ILV_AT);
+mark(PYR_ILV_AT, pyrIlv.length);
 
 // 字库副本（OLED 3 字节/字 @0x1EA3、非 OLED 5 字节/字 @0x1CB9，整段搬过去保持相对布局）
 const font = orig.subarray(FONT_SRC, FONT_END);
@@ -139,13 +155,14 @@ mark(CLONE_AT, clone.length);
 if (codeBase + code.length > ITEM7_AT) throw new Error('蹦床代码与第 7 项数据重叠');
 if (ITEM7_AT + item7.length > FONT_AT) throw new Error('第 7 项与字库副本重叠');
 if (FONT_AT + font.length > CLONE_AT) throw new Error('字库副本与克隆绘制器重叠');
-if (CLONE_AT + clone.length > 0x13C00) throw new Error('克隆绘制器超出预留区');
+if (CLONE_AT + clone.length > PYR_ILV_AT) throw new Error('克隆绘制器与金字塔交错表重叠');
+if (PYR_ILV_AT + pyrIlv.length > 0x13C00) throw new Error('金字塔交错表超出预留区');
 
 // 4. 校验
 const errors = [];
 if (out.length !== orig.length) errors.push(`长度变化：${orig.length} → ${out.length}`);
 // 所有写入区（蹦床/第 7 项/字库副本/克隆）原本必须全 0
-for (const [base, len, name] of [[codeBase, code.length, '蹦床'], [ITEM7_AT, item7.length, '第7项'], [FONT_AT, font.length, '字库'], [CLONE_AT, clone.length, '克隆']]) {
+for (const [base, len, name] of [[codeBase, code.length, '蹦床'], [ITEM7_AT, item7.length, '第7项'], [FONT_AT, font.length, '字库'], [CLONE_AT, clone.length, '克隆'], [PYR_ILV_AT, pyrIlv.length, '金字塔交错表']]) {
   for (let i = base; i < base + len; i++) {
     if (orig[i] !== 0) { errors.push(`${name}区 0x${i.toString(16)} 原本非 0（0x${orig[i].toString(16)}）`); break; }
   }

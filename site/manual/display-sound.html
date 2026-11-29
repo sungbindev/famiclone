@@ -4,7 +4,7 @@
     <meta charSet="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <link rel="preload" as="image" href="../assets/ember-logo.png"/>
-    <meta name="description" content="使用说明：画面与声音"/><title>画面与声音 · 使用说明 · Ember 与 FC Dev</title>
+    <meta name="description" content="使用手册：画面与声音"/><title>画面与声音 · 使用手册 · Ember 与 FC Dev</title>
     <link rel="icon" href="../assets/fcdev-icon.png"/>
     <link rel="stylesheet" href="../assets/site.css"/>
     <script>(function(){var q=matchMedia('(prefers-color-scheme: dark)'),r=document.documentElement;function a(){r.classList.remove('theme-dark','theme-light');r.classList.add(q.matches?'theme-dark':'theme-light');r.classList.toggle('dark',q.matches)}a();q.addEventListener('change',a)})()</script>
@@ -27,7 +27,7 @@
         <aside class="site-sidebar">
           <nav aria-label="帮助文档导航"><a class="site-nav__home" href="../../index.html">首页</a>
             <details class="site-nav__section" open="">
-              <summary>使用说明
+              <summary>使用手册
               </summary>
               <div class="site-nav__group">
                 <ul class="site-nav__list">
@@ -224,10 +224,10 @@
         </aside>
         <main class="site-main">
           <div class="doc-page">
-            <nav class="site-crumbs" aria-label="当前位置"><a href="../../index.html">首页</a><span aria-hidden="true">›</span><a href="index.html">使用说明</a><span aria-hidden="true">›</span><span aria-current="page">画面与声音</span>
+            <nav class="site-crumbs" aria-label="当前位置"><a href="../../index.html">首页</a><span aria-hidden="true">›</span><a href="index.html">使用手册</a><span aria-hidden="true">›</span><span aria-current="page">画面与声音</span>
             </nav>
             <header class="doc-head">
-              <p class="kicker">使用说明
+              <p class="kicker">使用手册
               </p>
               <h1 class="ui-title doc-title">画面与声音
               </h1>
@@ -236,8 +236,16 @@
               <h2 id="画面">画面
               </h2>
 
-              <p>在“设置→首选项”的“画面”分组里调整，改动立即生效，不需要重新开机。
-              </p>
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <p>在“设置→首选项”的“画面”分组里调整，改动立即生效，不需要重新开机。
+                  </p>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/dlg-preferences-display.webp" alt="首选项的画面分组：画面比例、缩放方式、画面效果、显示全部 240 行、全屏时的画面等" loading="lazy">
+                  </p>
+                </div>
+              </div>
 
               <div class="table-wrap">
                 <table>
@@ -344,44 +352,56 @@
                 </table>
               </div>
 
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <ul>
+
+                    <li><strong>画面比例</strong>：8:7 是像素宽高比，画面不变形；4:3 是整帧的显示宽高比为 4:3。
+                    </li>
+
+                    <li><strong>缩放方式</strong>：“适应窗口”把画面尽量放大；“整数倍”让画面高度是原始高度的整数倍，窗口放不下就取最大的整数倍，一倍也放不下时退回适应窗口。
+                    </li>
+
+                    <li><strong>画面效果</strong>：“像素”让每个像素都清晰分明，窗口大小不是整数倍时个别像素会略宽一点；“平滑”在适应窗口放大时让画面边缘柔和；“整数倍”缩放时两者没有区别。
+                    </li>
+
+                    <li><strong>显示全部 240 行</strong>：关闭时上下各裁掉 8 行，只显示中间的 224 行。这只影响显示，不影响模拟。
+                    </li>
+
+                    <li><strong>全屏时的画面</strong>：“保持比例”按上面的画面比例与缩放方式显示；“拉伸铺满”让全屏的画面铺满整个显示器，显示器的比例与画面不一致时画面会变形。只在全屏时生效，窗口模式不受影响。
+                    </li>
+
+                    <li><strong>开机与复位后隐藏最初的画面</strong>：机器刚开机或复位时，最初几帧可能闪过灰色、绿色或花屏。开启后，开机和复位后最初 12 帧显示为黑色。这只影响显示，截图和调试里看到的仍是机器真实的画面。改动在下一次开机或复位时起作用。
+                    </li>
+
+                    <li>画面居中放在一个比例固定的“画面框”里，框外是底色。
+                    </li>
+
+                    <li>展开底部面板时，画面会按剩下的空间等比缩放。
+                    </li>
+
+                  </ul>
+
+                  <p>按 <code>F11</code> 全屏，见<a href="window.html">窗口、菜单与快捷键</a>。
+                  </p>
+
+                  <h2 id="声音">声音
+                  </h2>
+
+                  <ul>
+
+                    <li>运行面板里有静音按钮、音量滑块与数值；“机器”菜单里也有“静音”。
+                    </li>
+
+                  </ul>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/panel-run.webp" alt="运行面板：静音按钮、音量滑块与百分比数值" loading="lazy">
+                  </p>
+                </div>
+              </div>
+
               <ul>
-
-                <li><strong>画面比例</strong>：8:7 是像素宽高比，画面不变形；4:3 是整帧的显示宽高比为 4:3。
-                </li>
-
-                <li><strong>缩放方式</strong>：“适应窗口”把画面尽量放大；“整数倍”让画面高度是原始高度的整数倍，窗口放不下就取最大的整数倍，一倍也放不下时退回适应窗口。
-                </li>
-
-                <li><strong>画面效果</strong>：“像素”让每个像素都清晰分明，窗口大小不是整数倍时个别像素会略宽一点；“平滑”在适应窗口放大时让画面边缘柔和；“整数倍”缩放时两者没有区别。
-                </li>
-
-                <li><strong>显示全部 240 行</strong>：关闭时上下各裁掉 8 行，只显示中间的 224 行。这只影响显示，不影响模拟。
-                </li>
-
-                <li><strong>全屏时的画面</strong>：“保持比例”按上面的画面比例与缩放方式显示；“拉伸铺满”让全屏的画面铺满整个显示器，显示器的比例与画面不一致时画面会变形。只在全屏时生效，窗口模式不受影响。
-                </li>
-
-                <li><strong>开机与复位后隐藏最初的画面</strong>：机器刚开机或复位时，最初几帧可能闪过灰色、绿色或花屏。开启后，开机和复位后最初 12 帧显示为黑色。这只影响显示，截图和调试里看到的仍是机器真实的画面。改动在下一次开机或复位时起作用。
-                </li>
-
-                <li>画面居中放在一个比例固定的“画面框”里，框外是底色。
-                </li>
-
-                <li>展开底部面板时，画面会按剩下的空间等比缩放。
-                </li>
-
-              </ul>
-
-              <p>按 <code>F11</code> 全屏，见<a href="window.html">窗口、菜单与快捷键</a>。
-              </p>
-
-              <h2 id="声音">声音
-              </h2>
-
-              <ul>
-
-                <li>运行面板里有静音按钮、音量滑块与数值；“机器”菜单里也有“静音”。
-                </li>
 
                 <li>音量会保存，下次启动保持；静音不保存，每次启动是否静音由首选项“声音”分组里的“启动时静音”决定。
                 </li>
@@ -398,7 +418,7 @@
               </ul>
 
             </article>
-            <nav class="doc-pager" aria-label="上一页与下一页"><a href="input.html" class="doc-pager__prev"><span>上一页 · 使用说明</span>键盘、手柄与鼠标</a><a href="plugins.html" class="doc-pager__next"><span>下一页 · 使用说明</span>mapper 插件</a>
+            <nav class="doc-pager" aria-label="上一页与下一页"><a href="input.html" class="doc-pager__prev"><span>上一页 · 使用手册</span>键盘、手柄与鼠标</a><a href="plugins.html" class="doc-pager__next"><span>下一页 · 使用手册</span>mapper 插件</a>
             </nav>
           </div>
         </main>

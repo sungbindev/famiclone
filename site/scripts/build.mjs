@@ -278,6 +278,11 @@ async function main() {
   await buildStyles();
 
   const content = await loadContent();
+  // 手册里的截图复制到站点资源目录（先清空旧的，避免残留已删的图）
+  const manualImgTarget = join(assetsTarget, 'manual-img');
+  rmSync(manualImgTarget, { recursive: true, force: true });
+  mkdirSync(manualImgTarget, { recursive: true });
+  for (const image of content.images) copyFileSync(image.src, join(manualImgTarget, image.name));
   for (const directory of SECTION_DIRECTORIES) rmSync(join(REPO_ROOT, SITE_DIR, directory), { recursive: true, force: true });
 
   const renderer = await createRenderer();

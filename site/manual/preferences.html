@@ -4,7 +4,7 @@
     <meta charSet="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <link rel="preload" as="image" href="../assets/ember-logo.png"/>
-    <meta name="description" content="使用说明：首选项"/><title>首选项 · 使用说明 · Ember 与 FC Dev</title>
+    <meta name="description" content="使用手册：首选项"/><title>首选项 · 使用手册 · Ember 与 FC Dev</title>
     <link rel="icon" href="../assets/fcdev-icon.png"/>
     <link rel="stylesheet" href="../assets/site.css"/>
     <script>(function(){var q=matchMedia('(prefers-color-scheme: dark)'),r=document.documentElement;function a(){r.classList.remove('theme-dark','theme-light');r.classList.add(q.matches?'theme-dark':'theme-light');r.classList.toggle('dark',q.matches)}a();q.addEventListener('change',a)})()</script>
@@ -27,7 +27,7 @@
         <aside class="site-sidebar">
           <nav aria-label="帮助文档导航"><a class="site-nav__home" href="../../index.html">首页</a>
             <details class="site-nav__section" open="">
-              <summary>使用说明
+              <summary>使用手册
               </summary>
               <div class="site-nav__group">
                 <ul class="site-nav__list">
@@ -224,10 +224,10 @@
         </aside>
         <main class="site-main">
           <div class="doc-page">
-            <nav class="site-crumbs" aria-label="当前位置"><a href="../../index.html">首页</a><span aria-hidden="true">›</span><a href="index.html">使用说明</a><span aria-hidden="true">›</span><span aria-current="page">首选项</span>
+            <nav class="site-crumbs" aria-label="当前位置"><a href="../../index.html">首页</a><span aria-hidden="true">›</span><a href="index.html">使用手册</a><span aria-hidden="true">›</span><span aria-current="page">首选项</span>
             </nav>
             <header class="doc-head">
-              <p class="kicker">使用说明
+              <p class="kicker">使用手册
               </p>
               <h1 class="ui-title doc-title">首选项
               </h1>
@@ -253,402 +253,418 @@
               </div>
             </nav>
             <article class="doc">
-              <p>点“设置→首选项”（<code>Ctrl+,</code>）打开。左侧是分组，右侧是设置项：名称与说明在左，控件在右。
-              </p>
-
-              <ul>
-
-                <li>改动立即生效并保存，没有“确定”按钮。
-                </li>
-
-                <li>取值与出厂默认不同时，设置项右侧出现“恢复默认”。
-                </li>
-
-                <li>文字或数字输入框按回车或失去焦点时提交；取值不合格时输入框标红并说明原因，不会保存。
-                </li>
-
-                <li>保存失败时用通知给出原因，控件保持原值。
-                </li>
-
-              </ul>
-
-              <h2 id="分组与设置项">分组与设置项
-              </h2>
-
-              <div class="table-wrap">
-                <table>
-
-                  <thead>
-
-                    <tr>
-
-                      <th>分组
-                      </th>
-
-                      <th>设置项
-                      </th>
-
-                      <th>说明
-                      </th>
-
-                      <th>出厂默认
-                      </th>
-
-                    </tr>
-
-                  </thead>
-
-                  <tbody>
-
-                    <tr>
-
-                      <td>外观
-                      </td>
-
-                      <td>主题
-                      </td>
-
-                      <td>深色、浅色、跟随系统
-                      </td>
-
-                      <td>跟随系统
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>画面
-                      </td>
-
-                      <td>画面比例
-                      </td>
-
-                      <td>4:3、8:7
-                      </td>
-
-                      <td>8:7
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>缩放方式
-                      </td>
-
-                      <td>适应窗口、整数倍
-                      </td>
-
-                      <td>适应窗口
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>画面效果
-                      </td>
-
-                      <td>像素、平滑
-                      </td>
-
-                      <td>像素
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>显示全部 240 行
-                      </td>
-
-                      <td>关闭时上下各裁掉 8 行
-                      </td>
-
-                      <td>开
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>全屏时的画面
-                      </td>
-
-                      <td>保持比例、拉伸铺满；拉伸铺满会让全屏的画面铺满整个显示器，窗口模式不受影响
-                      </td>
-
-                      <td>保持比例
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>开机与复位后隐藏最初的画面
-                      </td>
-
-                      <td>开启后开机和复位后最初 12 帧显示为黑色
-                      </td>
-
-                      <td>关
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>更新
-                      </td>
-
-                      <td>启动时检查更新
-                      </td>
-
-                      <td>每次启动后自动检查一次新版本，有新版本时自动下载，见<a href="window.html">窗口、菜单与快捷键</a>
-                      </td>
-
-                      <td>开
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>应用
-                      </td>
-
-                      <td>允许同时运行多个实例
-                      </td>
-
-                      <td>开启后可以同时打开多个 Ember，下次启动时生效，见<a href="faq.html">常见问题</a>
-                      </td>
-
-                      <td>关
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>用户数据目录
-                      </td>
-
-                      <td>设置、ROM、日志等保存的位置，可以切换，见下面的说明
-                      </td>
-
-                      <td>软件所在目录旁有 <code>ember-data</code> 时用它，否则用应用数据目录
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>声音
-                      </td>
-
-                      <td>缓冲大小
-                      </td>
-
-                      <td>低延迟、标准、稳定
-                      </td>
-
-                      <td>标准
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>启动时静音
-                      </td>
-
-                      <td>每次启动是否静音
-                      </td>
-
-                      <td>关
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>输入
-                      </td>
-
-                      <td>点击画面捕获鼠标
-                      </td>
-
-                      <td>只对带鼠标的机型起作用
-                      </td>
-
-                      <td>开
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>调试服务
-                      </td>
-
-                      <td>启用
-                      </td>
-
-                      <td>是否开启调试服务
-                      </td>
-
-                      <td>关
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>端口
-                      </td>
-
-                      <td>调试服务的监听端口，1024 到 65535
-                      </td>
-
-                      <td>5688
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>令牌
-                      </td>
-
-                      <td>连接调试服务用的令牌，可以改写；点“更换”换成新生成的令牌，清空也会重新生成
-                      </td>
-
-                      <td>自动生成
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>
-                      </td>
-
-                      <td>调试输出目录
-                      </td>
-
-                      <td>调试服务写出文件（截图、跟踪记录等）的目录，留空表示用用户数据目录下的 <code>debug-output</code>
-                      </td>
-
-                      <td>空
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>打印机
-                      </td>
-
-                      <td>图片保存位置
-                      </td>
-
-                      <td>打印机输出的 PNG 保存到哪里；留空表示保存到用户数据目录下的 <code>printer-output</code>
-                      </td>
-
-                      <td>空
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>mapper 插件
-                      </td>
-
-                      <td>开发中的插件目录
-                      </td>
-
-                      <td>自己开发 mapper 插件时用：目录下每个子目录是一个未打包的插件，优先于同标识的已安装插件，改后自动重新读取；留空表示不用，见 <a href="plugins.html">mapper 插件</a>
-                      </td>
-
-                      <td>空
-                      </td>
-
-                    </tr>
-
-                    <tr>
-
-                      <td>快捷键
-                      </td>
-
-                      <td>每条命令的快捷键
-                      </td>
-
-                      <td>菜单里全部命令的快捷键都可以改，见下面的“快捷键”一节
-                      </td>
-
-                      <td>见<a href="window.html">窗口、菜单与快捷键</a>的默认快捷键
-                      </td>
-
-                    </tr>
-
-                  </tbody>
-
-                </table>
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <p>点“设置→首选项”（<code>Ctrl+,</code>）打开。左侧是分组，右侧是设置项：名称与说明在左，控件在右。
+                  </p>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/dlg-preferences.webp" alt="首选项对话框：左侧分组列表，右侧当前分组的设置项" loading="lazy">
+                  </p>
+                </div>
               </div>
 
-              <ul>
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <ul>
 
-                <li>“打印机”分组里的“选择”按钮，以及“调试服务”分组里输出目录、“mapper 插件”分组里开发目录的“选择”按钮，会弹出选择文件夹窗口，选定后立即保存；也可以直接输入路径。
-                </li>
+                    <li>改动立即生效并保存，没有“确定”按钮。
+                    </li>
 
-                <li>“应用”分组里的“用户数据目录”：Ember 把设置、ROM、日志和安装的插件都放在用户数据目录里。软件所在目录旁有 <code>ember-data</code> 文件夹时用它（整个文件夹拷走就带走了全部数据，适合放在 U 盘里），否则用当前用户的应用数据目录（<code>%APPDATA%\Ember</code>）。点路径用文件管理器打开；点“改用软件所在目录”或“改用用户数据目录”可以切换，Ember 会先关闭，把数据复制到新位置，核对无误后自动重新启动，并删除原位置的数据。新位置已有数据、软件所在目录不能写入，或这次启动用 <code>--user-data-dir</code> 指定了目录时不能切换。
-                </li>
+                    <li>取值与出厂默认不同时，设置项右侧出现“恢复默认”。
+                    </li>
 
-                <li>声音的音量不在首选项里，在运行面板里调整，见<a href="display-sound.html">画面与声音</a>。
-                </li>
+                    <li>文字或数字输入框按回车或失去焦点时提交；取值不合格时输入框标红并说明原因，不会保存。
+                    </li>
 
-                <li>手柄的键位不在首选项里，在“设置→手柄设置”里设置，见<a href="input.html">键盘、手柄与鼠标</a>。
-                </li>
+                    <li>保存失败时用通知给出原因，控件保持原值。
+                    </li>
 
-                <li>学习机的 ROM 也不在首选项里，在“设置→机型与 ROM”里添加、替换、移除，见<a href="machines.html">机型与 ROM</a>。
-                </li>
+                  </ul>
 
-              </ul>
+                  <h2 id="分组与设置项">分组与设置项
+                  </h2>
 
-              <h2 id="快捷键">快捷键
-              </h2>
+                  <div class="table-wrap">
+                    <table>
 
-              <p>“快捷键”分组在左侧列表的最后，按菜单分成“文件”“机器”“设置”“帮助”几组，每条命令一行，右边是它现在的快捷键（没有时显示“未设置”）。
-              </p>
+                      <thead>
+
+                        <tr>
+
+                          <th>分组
+                          </th>
+
+                          <th>设置项
+                          </th>
+
+                          <th>说明
+                          </th>
+
+                          <th>出厂默认
+                          </th>
+
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        <tr>
+
+                          <td>外观
+                          </td>
+
+                          <td>主题
+                          </td>
+
+                          <td>深色、浅色、跟随系统
+                          </td>
+
+                          <td>跟随系统
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>画面
+                          </td>
+
+                          <td>画面比例
+                          </td>
+
+                          <td>4:3、8:7
+                          </td>
+
+                          <td>8:7
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>缩放方式
+                          </td>
+
+                          <td>适应窗口、整数倍
+                          </td>
+
+                          <td>适应窗口
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>画面效果
+                          </td>
+
+                          <td>像素、平滑
+                          </td>
+
+                          <td>像素
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>显示全部 240 行
+                          </td>
+
+                          <td>关闭时上下各裁掉 8 行
+                          </td>
+
+                          <td>开
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>全屏时的画面
+                          </td>
+
+                          <td>保持比例、拉伸铺满；拉伸铺满会让全屏的画面铺满整个显示器，窗口模式不受影响
+                          </td>
+
+                          <td>保持比例
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>开机与复位后隐藏最初的画面
+                          </td>
+
+                          <td>开启后开机和复位后最初 12 帧显示为黑色
+                          </td>
+
+                          <td>关
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>更新
+                          </td>
+
+                          <td>启动时检查更新
+                          </td>
+
+                          <td>每次启动后自动检查一次新版本，有新版本时自动下载，见<a href="window.html">窗口、菜单与快捷键</a>
+                          </td>
+
+                          <td>开
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>应用
+                          </td>
+
+                          <td>允许同时运行多个实例
+                          </td>
+
+                          <td>开启后可以同时打开多个 Ember，下次启动时生效，见<a href="faq.html">常见问题</a>
+                          </td>
+
+                          <td>关
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>用户数据目录
+                          </td>
+
+                          <td>设置、ROM、日志等保存的位置，可以切换，见下面的说明
+                          </td>
+
+                          <td>软件所在目录旁有 <code>ember-data</code> 时用它，否则用应用数据目录
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>声音
+                          </td>
+
+                          <td>缓冲大小
+                          </td>
+
+                          <td>低延迟、标准、稳定
+                          </td>
+
+                          <td>标准
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>启动时静音
+                          </td>
+
+                          <td>每次启动是否静音
+                          </td>
+
+                          <td>关
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>输入
+                          </td>
+
+                          <td>点击画面捕获鼠标
+                          </td>
+
+                          <td>只对带鼠标的机型起作用
+                          </td>
+
+                          <td>开
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>调试服务
+                          </td>
+
+                          <td>启用
+                          </td>
+
+                          <td>是否开启调试服务
+                          </td>
+
+                          <td>关
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>端口
+                          </td>
+
+                          <td>调试服务的监听端口，1024 到 65535
+                          </td>
+
+                          <td>5688
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>令牌
+                          </td>
+
+                          <td>连接调试服务用的令牌，可以改写；点“更换”换成新生成的令牌，清空也会重新生成
+                          </td>
+
+                          <td>自动生成
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>
+                          </td>
+
+                          <td>调试输出目录
+                          </td>
+
+                          <td>调试服务写出文件（截图、跟踪记录等）的目录，留空表示用用户数据目录下的 <code>debug-output</code>
+                          </td>
+
+                          <td>空
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>打印机
+                          </td>
+
+                          <td>图片保存位置
+                          </td>
+
+                          <td>打印机输出的 PNG 保存到哪里；留空表示保存到用户数据目录下的 <code>printer-output</code>
+                          </td>
+
+                          <td>空
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>mapper 插件
+                          </td>
+
+                          <td>开发中的插件目录
+                          </td>
+
+                          <td>自己开发 mapper 插件时用：目录下每个子目录是一个未打包的插件，优先于同标识的已安装插件，改后自动重新读取；留空表示不用，见 <a href="plugins.html">mapper 插件</a>
+                          </td>
+
+                          <td>空
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>快捷键
+                          </td>
+
+                          <td>每条命令的快捷键
+                          </td>
+
+                          <td>菜单里全部命令的快捷键都可以改，见下面的“快捷键”一节
+                          </td>
+
+                          <td>见<a href="window.html">窗口、菜单与快捷键</a>的默认快捷键
+                          </td>
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+                  </div>
+
+                  <ul>
+
+                    <li>“打印机”分组里的“选择”按钮，以及“调试服务”分组里输出目录、“mapper 插件”分组里开发目录的“选择”按钮，会弹出选择文件夹窗口，选定后立即保存；也可以直接输入路径。
+                    </li>
+
+                    <li>“应用”分组里的“用户数据目录”：Ember 把设置、ROM、日志和安装的插件都放在用户数据目录里。软件所在目录旁有 <code>ember-data</code> 文件夹时用它（整个文件夹拷走就带走了全部数据，适合放在 U 盘里），否则用当前用户的应用数据目录（<code>%APPDATA%\Ember</code>）。点路径用文件管理器打开；点“改用软件所在目录”或“改用用户数据目录”可以切换，Ember 会先关闭，把数据复制到新位置，核对无误后自动重新启动，并删除原位置的数据。新位置已有数据、软件所在目录不能写入，或这次启动用 <code>--user-data-dir</code> 指定了目录时不能切换。
+                    </li>
+
+                    <li>声音的音量不在首选项里，在运行面板里调整，见<a href="display-sound.html">画面与声音</a>。
+                    </li>
+
+                    <li>手柄的键位不在首选项里，在“设置→手柄设置”里设置，见<a href="input.html">键盘、手柄与鼠标</a>。
+                    </li>
+
+                    <li>学习机的 ROM 也不在首选项里，在“设置→机型与 ROM”里添加、替换、移除，见<a href="machines.html">机型与 ROM</a>。
+                    </li>
+
+                  </ul>
+
+                  <h2 id="快捷键">快捷键
+                  </h2>
+
+                  <p>“快捷键”分组在左侧列表的最后，按菜单分成“文件”“机器”“设置”“帮助”几组，每条命令一行，右边是它现在的快捷键（没有时显示“未设置”）。
+                  </p>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/dlg-preferences-keys.webp" alt="首选项的快捷键分组：按菜单分组列出每条命令与它的快捷键" loading="lazy">
+                  </p>
+                </div>
+              </div>
 
               <ul>
 
@@ -673,7 +689,7 @@
               </p>
 
             </article>
-            <nav class="doc-pager" aria-label="上一页与下一页"><a href="plugins.html" class="doc-pager__prev"><span>上一页 · 使用说明</span>mapper 插件</a><a href="faq.html" class="doc-pager__next"><span>下一页 · 使用说明</span>常见问题</a>
+            <nav class="doc-pager" aria-label="上一页与下一页"><a href="plugins.html" class="doc-pager__prev"><span>上一页 · 使用手册</span>mapper 插件</a><a href="faq.html" class="doc-pager__next"><span>下一页 · 使用手册</span>常见问题</a>
             </nav>
           </div>
         </main>

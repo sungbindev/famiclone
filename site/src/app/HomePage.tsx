@@ -119,7 +119,7 @@ export function HomePage({ view, landing }: { view: PageView; landing: LandingVi
           ))}
         </div>
         <p className="section-links">
-          <a href={links.manualIndex}>使用说明</a>
+          <a href={links.manualIndex}>使用手册</a>
           <a href={links.pluginIndex}>插件开发手册</a>
           <a href={links.debugIndex}>调试接口手册</a>
         </p>
@@ -159,11 +159,11 @@ export function HomePage({ view, landing }: { view: PageView; landing: LandingVi
         <header className="section-head">
           <p className="kicker">帮助文档</p>
           <Title as="h2">整套帮助文档</Title>
-          <p className="section-lead">左侧导航可以直接跳到任何一页，版本变化见使用说明里的更新记录。</p>
+          <p className="section-lead">左侧导航可以直接跳到任何一页，版本变化见使用手册里的更新记录。</p>
         </header>
         <div className="doc-cards">
           <a className="doc-card" href={links.manualIndex}>
-            <strong>使用说明</strong>
+            <strong>使用手册</strong>
             <span>{counts.manual} 页</span>
             <p>快速开始、窗口与快捷键、机型与 ROM、卡带与软盘、键位与手柄、画面声音、首选项、常见问题与更新记录。</p>
           </a>

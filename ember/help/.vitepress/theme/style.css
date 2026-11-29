@@ -44,6 +44,58 @@
   --vp-layout-top-height: var(--title-bar-height);
 }
 
+/* 手册里的界面截图：小图、圆角、细边框；宽度由图文并排的样式决定 */
+.vp-doc img {
+  border-radius: var(--radius-md);
+  border: var(--space-hairline) solid var(--vp-c-divider);
+}
+
+/* 图文并排：文字在左、截图在右（由 ManualFigures.ts 在页面挂载后包出来），窄窗口退回上下排列 */
+.manual-figure {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  margin: 16px 0;
+}
+
+.manual-figure__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.manual-figure__text > :first-child {
+  margin-top: 0;
+}
+
+.manual-figure__text > :last-child {
+  margin-bottom: 0;
+}
+
+.manual-figure__pic {
+  flex: none;
+  width: 320px;
+}
+
+.manual-figure__pic p {
+  margin: 0;
+}
+
+.manual-figure__pic img {
+  display: block;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .manual-figure {
+    flex-direction: column;
+  }
+
+  .manual-figure__pic {
+    width: 100%;
+    max-width: 400px;
+  }
+}
+
 /* 表格第一列的行内代码（命令、函数名、寄存器等）不折行，否则会被后面的长文字挤成一字一行 */
 .vp-doc td:first-child code,
 .vp-doc th:first-child code {

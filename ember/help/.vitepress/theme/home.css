@@ -1,0 +1,377 @@
+/*
+ * ------------------------------------------------------------------------
+ * 名称：home.css
+ * 说明：帮助文档站点首页的样式：欢迎区、三步快速开始卡片、红白机一行提示与四本手册的入口卡片。
+ * 作者：sungbin
+ * 邮箱：sungbin@3578.cn
+ * 日期：2026-11-29
+ * 备注：颜色只引用组件库令牌（经 style.css 映射的 VitePress 变量或令牌本身），不写颜色数值；
+ *       结构尺寸（区块间距、标语字号）是页面版式，不属于组件令牌。
+ * ------------------------------------------------------------------------
+ */
+
+.help-home {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px 64px;
+  color: var(--vp-c-text-1);
+  font-size: 13px;
+  line-height: var(--line-height-body);
+}
+
+.help-home a {
+  color: var(--vp-c-brand-1);
+  text-decoration: none;
+}
+
+.help-home a:hover {
+  text-decoration: underline;
+}
+
+.help-home img {
+  display: block;
+}
+
+.help-home section {
+  padding-top: 48px;
+}
+
+.help-home kbd {
+  display: inline-block;
+  padding: 0 var(--space-sm);
+  color: var(--keybinding-key-fg);
+  font-family: inherit;
+  font-size: var(--font-size-caption);
+  line-height: 18px;
+  background: var(--keybinding-key-bg);
+  border: var(--space-hairline) solid var(--keybinding-key-border);
+  border-bottom-color: var(--keybinding-key-bottom-border);
+  border-radius: var(--radius-sm);
+}
+
+/* 区块标题行：标题在左，“更多”链接在右 */
+.help-home__sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+  margin-bottom: 20px;
+}
+
+.help-home__sec-head h2 {
+  margin: 0;
+  color: var(--vp-c-text-1);
+  font-size: 22px;
+  font-weight: var(--font-weight-strong);
+  letter-spacing: 0.2px;
+  border-top: none;
+  padding-top: 0;
+}
+
+.help-home__more {
+  margin-left: auto;
+  font-size: var(--font-size-body);
+}
+
+/* 欢迎区：左文案右截图 */
+.help-home__hero {
+  padding-top: 56px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 44px;
+  align-items: center;
+}
+
+.help-home__eyebrow {
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-chrome);
+  letter-spacing: 2px;
+}
+
+.help-home__hero h1 {
+  margin: var(--space-md) 0 0;
+  color: var(--vp-c-text-1);
+  font-size: 38px;
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: normal;
+}
+
+.help-home__hero h1 em {
+  font-style: normal;
+  color: var(--vp-c-brand-1);
+}
+
+.help-home__lead {
+  margin: 16px 0 0;
+  max-width: 32em;
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.help-home__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: 16px;
+}
+
+.help-home__chips span {
+  padding: var(--space-xxs) var(--space-md);
+  color: var(--vp-c-text-1);
+  font-size: var(--font-size-body);
+  background: var(--button-secondary-bg);
+  border-radius: 999px;
+}
+
+.help-home__cta {
+  display: flex;
+  gap: var(--space-md);
+  margin-top: 24px;
+}
+
+.help-home__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: var(--font-weight-strong);
+  border-radius: var(--radius-lg);
+}
+
+.help-home__btn:hover {
+  text-decoration: none;
+}
+
+/* 选择器带上 a：压过 .help-home a 的链接色，按钮文字用强调色上的前景色（白），不被链接蓝覆盖 */
+.help-home a.help-home__btn--primary {
+  color: var(--vp-button-brand-text);
+  background: var(--vp-button-brand-bg);
+}
+
+.help-home a.help-home__btn--primary:hover {
+  color: var(--vp-button-brand-hover-text);
+  background: var(--accent-hover);
+}
+
+.help-home a.help-home__btn--primary:active {
+  color: var(--vp-button-brand-active-text);
+  background: var(--accent-active);
+}
+
+.help-home__btn--ghost {
+  color: var(--vp-c-text-1);
+  background: var(--button-secondary-bg);
+}
+
+.help-home__btn--ghost:hover {
+  background: var(--button-secondary-hover-bg);
+}
+
+.help-home__hint {
+  margin-top: 14px;
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-body);
+}
+
+.help-home__hero figure {
+  margin: 0;
+}
+
+.help-home__frame {
+  padding: var(--space-md);
+  background: var(--card-bg);
+  border: var(--space-hairline) solid var(--card-border);
+  border-radius: var(--radius-xl);
+}
+
+.help-home__frame img {
+  width: 100%;
+  border-radius: var(--radius-md);
+}
+
+.help-home__hero figcaption {
+  margin-top: var(--space-md);
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-caption);
+  text-align: center;
+}
+
+/* 三步快速开始：卡片按内容自适应高度，图紧跟文字 */
+.help-home__steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.help-home__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: 20px;
+  background: var(--card-bg);
+  border: var(--space-hairline) solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+
+.help-home__no {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--vp-c-brand-1);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-strong);
+  background: var(--vp-c-brand-soft);
+  border-radius: 50%;
+}
+
+.help-home__step h3 {
+  margin: 0;
+  color: var(--vp-c-text-1);
+  font-size: 16px;
+  font-weight: var(--font-weight-strong);
+}
+
+.help-home__step p {
+  margin: 0;
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-chrome);
+  line-height: 1.7;
+}
+
+.help-home__path {
+  color: var(--vp-c-text-1);
+}
+
+.help-home__shot {
+  margin-top: var(--space-md);
+}
+
+.help-home__shot img {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: var(--space-hairline) solid var(--vp-c-divider);
+}
+
+.help-home__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  padding-top: var(--space-md);
+  border-top: var(--space-hairline) solid var(--vp-c-divider);
+}
+
+.help-home__keys span {
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-caption);
+}
+
+/* 红白机一行提示 */
+.help-home__nes {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 14px 20px;
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-chrome);
+  background: var(--card-bg);
+  border: var(--space-hairline) solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+
+.help-home__nes strong {
+  color: var(--vp-c-text-1);
+  font-weight: var(--font-weight-strong);
+}
+
+.help-home__nes a {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: var(--font-size-body);
+}
+
+/* 四本手册的入口卡片 */
+.help-home__guides {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.help-home__guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 20px 22px;
+  color: inherit;
+  background: var(--card-bg);
+  border: var(--space-hairline) solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+
+.help-home__guide:hover {
+  text-decoration: none;
+  border-color: var(--vp-c-brand-1);
+}
+
+.help-home__tag {
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-caption);
+  letter-spacing: 1px;
+}
+
+.help-home__guide h3 {
+  margin: 0;
+  color: var(--vp-c-text-1);
+  font-size: 17px;
+  font-weight: var(--font-weight-strong);
+}
+
+.help-home__guide--primary h3 {
+  color: var(--vp-c-brand-1);
+}
+
+.help-home__guide p {
+  margin: 0;
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-chrome);
+  line-height: 1.7;
+}
+
+.help-home__go {
+  margin-top: var(--space-sm);
+  color: var(--vp-c-brand-1);
+  font-size: var(--font-size-body);
+}
+
+.help-home__guide:not(.help-home__guide--primary) .help-home__go {
+  color: var(--vp-c-text-2);
+}
+
+.help-home__guide:hover .help-home__go {
+  color: var(--vp-c-brand-1);
+}
+
+/* 页脚 */
+.help-home__footer {
+  margin-top: 56px;
+  padding-top: 20px;
+  display: flex;
+  gap: var(--space-md);
+  color: var(--vp-c-text-2);
+  font-size: var(--font-size-body);
+  border-top: var(--space-hairline) solid var(--vp-c-divider);
+}
+
+/* 窄窗口：全部单列 */
+@media (max-width: 900px) {
+  .help-home__hero,
+  .help-home__steps,
+  .help-home__guides {
+    grid-template-columns: 1fr;
+  }
+}

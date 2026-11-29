@@ -625,8 +625,55 @@ html {
 }
 
 .doc img {
-  max-width: 100%;
   height: auto;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+}
+
+/* 使用手册的图文并排：文字在左、截图在右（构建时由 content.mjs 包出），窄窗口退回上下排列 */
+.manual-figure {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  margin: 16px 0;
+}
+
+.manual-figure__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.manual-figure__text > :first-child {
+  margin-top: 0;
+}
+
+.manual-figure__text > :last-child {
+  margin-bottom: 0;
+}
+
+.manual-figure__pic {
+  flex: none;
+  width: 320px;
+}
+
+.manual-figure__pic p {
+  margin: 0;
+}
+
+.manual-figure__pic img {
+  display: block;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .manual-figure {
+    flex-direction: column;
+  }
+
+  .manual-figure__pic {
+    width: 100%;
+    max-width: 400px;
+  }
 }
 
 .doc-pager {

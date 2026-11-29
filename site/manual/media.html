@@ -4,7 +4,7 @@
     <meta charSet="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <link rel="preload" as="image" href="../assets/ember-logo.png"/>
-    <meta name="description" content="使用说明：卡带、软盘、磁带与打印机"/><title>卡带、软盘、磁带与打印机 · 使用说明 · Ember 与 FC Dev</title>
+    <meta name="description" content="使用手册：卡带、软盘、磁带与打印机"/><title>卡带、软盘、磁带与打印机 · 使用手册 · Ember 与 FC Dev</title>
     <link rel="icon" href="../assets/fcdev-icon.png"/>
     <link rel="stylesheet" href="../assets/site.css"/>
     <script>(function(){var q=matchMedia('(prefers-color-scheme: dark)'),r=document.documentElement;function a(){r.classList.remove('theme-dark','theme-light');r.classList.add(q.matches?'theme-dark':'theme-light');r.classList.toggle('dark',q.matches)}a();q.addEventListener('change',a)})()</script>
@@ -27,7 +27,7 @@
         <aside class="site-sidebar">
           <nav aria-label="帮助文档导航"><a class="site-nav__home" href="../../index.html">首页</a>
             <details class="site-nav__section" open="">
-              <summary>使用说明
+              <summary>使用手册
               </summary>
               <div class="site-nav__group">
                 <ul class="site-nav__list">
@@ -224,10 +224,10 @@
         </aside>
         <main class="site-main">
           <div class="doc-page">
-            <nav class="site-crumbs" aria-label="当前位置"><a href="../../index.html">首页</a><span aria-hidden="true">›</span><a href="index.html">使用说明</a><span aria-hidden="true">›</span><span aria-current="page">卡带、软盘、磁带与打印机</span>
+            <nav class="site-crumbs" aria-label="当前位置"><a href="../../index.html">首页</a><span aria-hidden="true">›</span><a href="index.html">使用手册</a><span aria-hidden="true">›</span><span aria-current="page">卡带、软盘、磁带与打印机</span>
             </nav>
             <header class="doc-head">
-              <p class="kicker">使用说明
+              <p class="kicker">使用手册
               </p>
               <h1 class="ui-title doc-title">卡带、软盘、磁带与打印机
               </h1>
@@ -264,170 +264,196 @@
               <h2 id="打开卡带经典-fc-与学习卡">打开卡带（经典 FC 与学习卡）
               </h2>
 
-              <ul>
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <ul>
 
-                <li>“文件→打开卡带”（<code>Ctrl+O</code>）：选择 <code>.nes</code> 文件，选后直接开机。
-                </li>
+                    <li>“文件→打开卡带”（<code>Ctrl+O</code>）：选择 <code>.nes</code> 文件，选后直接开机。
+                    </li>
 
-                <li>“文件→最近打开”：最多 10 个，最近的在前，选中即重新打开；没有记录时置灰。
-                </li>
+                    <li>“文件→最近打开”：最多 10 个，最近的在前，选中即重新打开；没有记录时置灰。
+                    </li>
 
-                <li>“文件→关闭卡带”：取出卡带，主机随之拆除。
-                </li>
+                    <li>“文件→关闭卡带”：取出卡带，主机随之拆除。
+                    </li>
 
-                <li>拖放：把 <code>.nes</code> 文件直接拖进窗口任何位置，效果等同于“打开卡带”。
-                </li>
+                    <li>拖放：把 <code>.nes</code> 文件直接拖进窗口任何位置，效果等同于“打开卡带”。
+                    </li>
 
-                <li>双击：在资源管理器里双击 <code>.nes</code> 文件，用 Ember 打开并开机；Ember 已经在运行时，在已有的窗口里打开这张卡带。Ember 启动时会把 <code>.nes</code> 登记为可以用它打开，<code>.nes</code> 还没有默认程序时它就是默认程序；已经有别的默认程序时，右键文件选“打开方式”，选 Ember 并勾选“始终使用此应用”即可。
-                </li>
+                    <li>双击：在资源管理器里双击 <code>.nes</code> 文件，用 Ember 打开并开机；Ember 已经在运行时，在已有的窗口里打开这张卡带。Ember 启动时会把 <code>.nes</code> 登记为可以用它打开，<code>.nes</code> 还没有默认程序时它就是默认程序；已经有别的默认程序时，右键文件选“打开方式”，选 Ember 并勾选“始终使用此应用”即可。
+                    </li>
 
-              </ul>
+                  </ul>
 
-              <p>主机会按卡带的 mapper 号匹配 mapper 插件并自动装配。找不到匹配的插件时会提示，可以在“设置→mapper 插件”里查看和安装，见 <a href="plugins.html">mapper 插件</a>。
-              </p>
+                  <p>主机会按卡带的 mapper 号匹配 mapper 插件并自动装配。找不到匹配的插件时会提示，可以在“设置→mapper 插件”里查看和安装，见 <a href="plugins.html">mapper 插件</a>。
+                  </p>
 
-              <p>金字塔学习机与裕兴学习机的学习卡不是 FC 卡带，不能用“打开卡带”打开，要像其他学习机一样在“设置→机型与 ROM”里添加成 ROM（只接受不带文件头的 <code>.rom</code>），再用“机器→选择机型”开机，机器自带键盘，不需要卡带。中华学习机也一样。
-              </p>
+                  <p>金字塔学习机与裕兴学习机的学习卡不是 FC 卡带，不能用“打开卡带”打开，要像其他学习机一样在“设置→机型与 ROM”里添加成 ROM（只接受不带文件头的 <code>.rom</code>），再用“机器→选择机型”开机，机器自带键盘，不需要卡带。中华学习机也一样。
+                  </p>
 
-              <h2 id="设备面板">设备面板
-              </h2>
+                  <h2 id="设备面板">设备面板
+                  </h2>
 
-              <p>点系统栏左侧的设备按钮展开。面板里始终列出软驱 A、磁带机和打印机三行，与主机型号无关。软驱与磁带机是独立于主机的设备，随时可以载入和取出，没有开机、没有卡带也可以。
-              </p>
+                  <p>点系统栏左侧的设备按钮展开。面板里始终列出软驱 A、磁带机和打印机三行，与主机型号无关。软驱与磁带机是独立于主机的设备，随时可以载入和取出，没有开机、没有卡带也可以。
+                  </p>
 
-              <p>设备按钮的图标是软驱的正面，顶部的方块是软驱读写灯：任一软驱的马达在转时亮绿色，其余时候是暗色。
-              </p>
+                  <p>设备按钮的图标是软驱的正面，顶部的方块是软驱读写灯：任一软驱的马达在转时亮绿色，其余时候是暗色。
+                  </p>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/panel-devices.webp" alt="设备面板：软驱 A 已载入镜像，磁带机与打印机各一行，行尾是操作按钮" loading="lazy">
+                  </p>
+                </div>
+              </div>
 
               <h3 id="软驱">软驱
               </h3>
 
-              <p>一行里显示软驱名称（前面有软盘图标）、盘片（镜像名或“空”）和状态（无盘片、空闲、读写中并带磁道），行尾四个按钮。软驱与磁带机两行的状态文字左边对齐，“取出”按钮也在同一位置。
-              </p>
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <p>一行里显示软驱名称（前面有软盘图标）、盘片（镜像名或“空”）和状态（无盘片、空闲、读写中并带磁道），行尾四个按钮。软驱与磁带机两行的状态文字左边对齐，“取出”按钮也在同一位置。
+                  </p>
 
-              <div class="table-wrap">
-                <table>
+                  <div class="table-wrap">
+                    <table>
 
-                  <thead>
+                      <thead>
 
-                    <tr>
+                        <tr>
 
-                      <th>按钮
-                      </th>
+                          <th>按钮
+                          </th>
 
-                      <th>作用
-                      </th>
+                          <th>作用
+                          </th>
 
-                    </tr>
+                        </tr>
 
-                  </thead>
+                      </thead>
 
-                  <tbody>
+                      <tbody>
 
-                    <tr>
+                        <tr>
 
-                      <td>媒体库（文件夹图标）
-                      </td>
+                          <td>媒体库（文件夹图标）
+                          </td>
 
-                      <td>打开“媒体库”窗口，见下面的“媒体库”
-                      </td>
+                          <td>打开“媒体库”窗口，见下面的“媒体库”
+                          </td>
 
-                    </tr>
+                        </tr>
 
-                    <tr>
+                        <tr>
 
-                      <td>写保护
-                      </td>
+                          <td>写保护
+                          </td>
 
-                      <td>按下表示已写保护
-                      </td>
+                          <td>按下表示已写保护
+                          </td>
 
-                    </tr>
+                        </tr>
 
-                    <tr>
+                        <tr>
 
-                      <td>载入镜像
-                      </td>
+                          <td>载入镜像
+                          </td>
 
-                      <td>选择软盘镜像文件载入，替换里面的盘片
-                      </td>
+                          <td>选择软盘镜像文件载入，替换里面的盘片
+                          </td>
 
-                    </tr>
+                        </tr>
 
-                    <tr>
+                        <tr>
 
-                      <td>取出
-                      </td>
+                          <td>取出
+                          </td>
 
-                      <td>取出盘片；没有盘片时置灰
-                      </td>
+                          <td>取出盘片；没有盘片时置灰
+                          </td>
 
-                    </tr>
+                        </tr>
 
-                  </tbody>
+                      </tbody>
 
-                </table>
-              </div>
-
-              <ul>
-
-                <li>可以直接把 <code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.nib</code>、<code>.woz</code> 文件拖进窗口，载入软驱 A。
-                </li>
-
-                <li>学习机写盘后，Ember 会自动把镜像写回文件；写回失败时有通知，并每 5 秒重试一次。系统栏与设备面板里的“（有未保存的修改）”只在写回失败、改动还留在内存时出现，正常的实时保存不会一直挂着这个提示。
-                </li>
-
-                <li>金字塔 PEC-9588 接的是 5.25 英寸软驱，只能用自己格式的镜像：<code>.nib</code>（266240 字节，40 道；BMOW Floppy Emu 这类虚拟软驱用的也是这种格式，真机上 <code>INIT</code> 后就能当空盘用），或者 143360 字节的 <code>.dsk</code>；SB-DOS、步步高、苹果 II 的镜像都不能用。没有现成的盘时，在媒体库里右键“新建空白镜像”，选“5.25 英寸 140 KB（金字塔 PEC-9588）”，建出来的 <code>.nib</code> 盘已经格式化好，不用在机器里 <code>INIT</code>；开机进入主菜单后按 <code>6</code> 进入“磁盘操作系统”，<code>CATALOG</code> 列出文件，<code>SAVE 名字</code> 保存、<code>LOAD 名字</code> 读回，BASIC 语句可以直接输入。保存要等一会儿，屏幕上再次出现提示符 <code>]</code> 就是做完了。镜像大小不对或没有盘片时读盘报 <code>I/O ERROR</code>。
-                </li>
-
-                <li>中华学习机 CEC-I 接的是苹果格式的 5.25 英寸软驱：可以载入 143360 字节（35 道）或 163840 字节（40 道）的 <code>.dsk</code>、<code>.do</code>、<code>.po</code> 镜像，Apple DOS 3.3 与 ProDOS 的盘都能用（扇区顺序由 Ember 按镜像内容认出）；载入后“机器→硬复位”就会从软盘启动，程序写盘（如 <code>SAVE</code>、<code>INIT</code>）后镜像会自动写回文件。不要用参考资料里的原盘直接写盘，先复制一份。还可以载入 Disk II 位流格式的镜像：<code>.nib</code>（232960 字节或 266240 字节）和 5.25 英寸的 <code>.woz</code>（只支持 5.25 英寸），写盘后同样自动写回文件；用了弱位、磁通型磁道等特殊磁盘格式的防拷贝软件可能运行不了。
-                </li>
-
-                <li>系统栏里会显示已载入的软盘镜像名。
-                </li>
-
-              </ul>
-
-              <h3 id="磁带机">磁带机
-              </h3>
-
-              <p>一行里显示磁带机名称（前面有磁带图标）、磁带（声音文件名或“空”）、位置（当前 / 总时长）和状态（无磁带、已停止、播放中、录音中），行尾四个按钮：播放、录音、停止、取出。
-              </p>
-
-              <ul>
-
-                <li>没有磁带时点“播放”会弹出文件选择窗口，选一个声音文件载入；磁带机已经接在通电的主机上时随即开始播放，否则只载入。
-                </li>
-
-                <li>磁带可以放 <code>m4a</code>、<code>mp3</code>、<code>wav</code>、<code>aac</code>、<code>flac</code>、<code>ogg</code>、<code>opus</code>、<code>mp4</code>、<code>mka</code> 文件，也可以直接拖进窗口，拖入只载入，不自动播放。
-                </li>
-
-                <li>“录音”会弹出保存文件窗口（WAV），选定后立即开始录音。停止后录到的文件自动成为磁带机里的磁带，可以直接播放。
-                </li>
-
-                <li>播放和录音要求磁带机接在通电的主机上，目前开机后的经典 FC、金字塔学习机、裕兴学习机与中华学习机满足；不满足时这两个按钮置灰。断电时磁带机自动停止，磁带留在里面。
-                </li>
-
-                <li>金字塔学习机把程序存到磁带：进入“中西文 BASIC”后，先点“录音”选好保存位置，再输入 <code>SAVE</code> 并回车（PEC-586(686) 要写文件名，如 <code>SAVE &quot;A&quot;</code>）；存完要一分钟多，屏幕上再次出现提示符“]”就是存完了，这时点“停止”。读回时先载入刚才的录音（拖进窗口即可），输入 <code>LOAD</code> 并回车（PEC-586(686) 同样要写文件名），再点“播放”，提示符回来后用 <code>LIST</code> 查看。
-                </li>
-
-                <li>金字塔学习机的声像教学：在主菜单选“声像电视教学”（PEC-9588 按 <code>8</code>，PEC-586(686) 按 <code>D</code>），载入声像教学磁带（立体声，左声道是声音、右声道是数据）并点“播放”，课文画面会跟着磁带出现（磁带开头有一段时间只显示标志），磁带里的声音从扬声器播出。
-                </li>
-
-                <li>裕兴学习机把程序存到磁带：在主菜单进入“工具软件”，选“游戏 BASIC”，再按 <code>1</code> 进入 BASIC 的 <code>OK</code> 提示符；先点“录音”选好保存位置，再输入 <code>SAVE&quot;A&quot;</code> 并回车，屏幕上出现 <code>OK</code> 就是存完了，这时点“停止”。读回时先载入刚才的录音（拖进窗口即可），输入 <code>LOAD&quot;A&quot;</code> 并回车，再点“播放”，<code>OK</code> 回来后用 <code>LIST</code> 查看。
-                </li>
-
-                <li>裕兴学习机的声像卡：在 V8.0-C 的主菜单选“声像学习”，先显示“裕兴声像卡”的标志，载入声像教学磁带（立体声，左声道是声音、右声道是数据）并点“播放”，课文画面会跟着磁带出现，磁带里的声音从扬声器播出。
-                </li>
-
-                <li>播放或录音中只有“停止”和“取出”可用，取出会先停止再取出。
-                </li>
-
-                <li>时间轴：里面有磁带且不在录音时，点一点“位置”那一列（如“0:23 / 0:40”，鼠标移上去会变手形、底色加深），在它上方、窗口中间的位置弹出一条长长的时间轴，用来在一盘磁带里找到某个程序的位置。
+                    </table>
+                  </div>
 
                   <ul>
 
-                    <li>图上的竖条是磁带上各处声音的大小（只看数据那一路：立体声磁带看右声道，单声道磁带整路），连续半秒以上几乎没有声音的空白段用浅色底标出（磁带开头与结尾的空白也算），一段程序通常就是两段空白之间的那一段；下面是刻度与时间，竖线是此刻的播放位置。
+                    <li>可以直接把 <code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.nib</code>、<code>.woz</code> 文件拖进窗口，载入软驱 A。
                     </li>
+
+                    <li>学习机写盘后，Ember 会自动把镜像写回文件；写回失败时有通知，并每 5 秒重试一次。系统栏与设备面板里的“（有未保存的修改）”只在写回失败、改动还留在内存时出现，正常的实时保存不会一直挂着这个提示。
+                    </li>
+
+                    <li>金字塔 PEC-9588 接的是 5.25 英寸软驱，只能用自己格式的镜像：<code>.nib</code>（266240 字节，40 道；BMOW Floppy Emu 这类虚拟软驱用的也是这种格式，真机上 <code>INIT</code> 后就能当空盘用），或者 143360 字节的 <code>.dsk</code>；SB-DOS、步步高、苹果 II 的镜像都不能用。没有现成的盘时，在媒体库里右键“新建空白镜像”，选“5.25 英寸 140 KB（金字塔 PEC-9588）”，建出来的 <code>.nib</code> 盘已经格式化好，不用在机器里 <code>INIT</code>；开机进入主菜单后按 <code>6</code> 进入“磁盘操作系统”，<code>CATALOG</code> 列出文件，<code>SAVE 名字</code> 保存、<code>LOAD 名字</code> 读回，BASIC 语句可以直接输入。保存要等一会儿，屏幕上再次出现提示符 <code>]</code> 就是做完了。镜像大小不对或没有盘片时读盘报 <code>I/O ERROR</code>。
+                    </li>
+
+                    <li>中华学习机 CEC-I 接的是苹果格式的 5.25 英寸软驱：可以载入 143360 字节（35 道）或 163840 字节（40 道）的 <code>.dsk</code>、<code>.do</code>、<code>.po</code> 镜像，Apple DOS 3.3 与 ProDOS 的盘都能用（扇区顺序由 Ember 按镜像内容认出）；载入后“机器→硬复位”就会从软盘启动，程序写盘（如 <code>SAVE</code>、<code>INIT</code>）后镜像会自动写回文件。不要用参考资料里的原盘直接写盘，先复制一份。还可以载入 Disk II 位流格式的镜像：<code>.nib</code>（232960 字节或 266240 字节）和 5.25 英寸的 <code>.woz</code>（只支持 5.25 英寸），写盘后同样自动写回文件；用了弱位、磁通型磁道等特殊磁盘格式的防拷贝软件可能运行不了。
+                    </li>
+
+                    <li>系统栏里会显示已载入的软盘镜像名。
+                    </li>
+
+                  </ul>
+
+                  <h3 id="磁带机">磁带机
+                  </h3>
+
+                  <p>一行里显示磁带机名称（前面有磁带图标）、磁带（声音文件名或“空”）、位置（当前 / 总时长）和状态（无磁带、已停止、播放中、录音中），行尾四个按钮：播放、录音、停止、取出。
+                  </p>
+
+                  <ul>
+
+                    <li>没有磁带时点“播放”会弹出文件选择窗口，选一个声音文件载入；磁带机已经接在通电的主机上时随即开始播放，否则只载入。
+                    </li>
+
+                    <li>磁带可以放 <code>m4a</code>、<code>mp3</code>、<code>wav</code>、<code>aac</code>、<code>flac</code>、<code>ogg</code>、<code>opus</code>、<code>mp4</code>、<code>mka</code> 文件，也可以直接拖进窗口，拖入只载入，不自动播放。
+                    </li>
+
+                    <li>“录音”会弹出保存文件窗口（WAV），选定后立即开始录音。停止后录到的文件自动成为磁带机里的磁带，可以直接播放。
+                    </li>
+
+                    <li>播放和录音要求磁带机接在通电的主机上，目前开机后的经典 FC、金字塔学习机、裕兴学习机与中华学习机满足；不满足时这两个按钮置灰。断电时磁带机自动停止，磁带留在里面。
+                    </li>
+
+                    <li>金字塔学习机把程序存到磁带：进入“中西文 BASIC”后，先点“录音”选好保存位置，再输入 <code>SAVE</code> 并回车（PEC-586(686) 要写文件名，如 <code>SAVE &quot;A&quot;</code>）；存完要一分钟多，屏幕上再次出现提示符“]”就是存完了，这时点“停止”。读回时先载入刚才的录音（拖进窗口即可），输入 <code>LOAD</code> 并回车（PEC-586(686) 同样要写文件名），再点“播放”，提示符回来后用 <code>LIST</code> 查看。
+                    </li>
+
+                    <li>金字塔学习机的声像教学：在主菜单选“声像电视教学”（PEC-9588 按 <code>8</code>，PEC-586(686) 按 <code>D</code>），载入声像教学磁带（立体声，左声道是声音、右声道是数据）并点“播放”，课文画面会跟着磁带出现（磁带开头有一段时间只显示标志），磁带里的声音从扬声器播出。
+                    </li>
+
+                    <li>裕兴学习机把程序存到磁带：在主菜单进入“工具软件”，选“游戏 BASIC”，再按 <code>1</code> 进入 BASIC 的 <code>OK</code> 提示符；先点“录音”选好保存位置，再输入 <code>SAVE&quot;A&quot;</code> 并回车，屏幕上出现 <code>OK</code> 就是存完了，这时点“停止”。读回时先载入刚才的录音（拖进窗口即可），输入 <code>LOAD&quot;A&quot;</code> 并回车，再点“播放”，<code>OK</code> 回来后用 <code>LIST</code> 查看。
+                    </li>
+
+                    <li>裕兴学习机的声像卡：在 V8.0-C 的主菜单选“声像学习”，先显示“裕兴声像卡”的标志，载入声像教学磁带（立体声，左声道是声音、右声道是数据）并点“播放”，课文画面会跟着磁带出现，磁带里的声音从扬声器播出。
+                    </li>
+
+                    <li>播放或录音中只有“停止”和“取出”可用，取出会先停止再取出。
+                    </li>
+
+                    <li>时间轴：里面有磁带且不在录音时，点一点“位置”那一列（如“0:23 / 0:40”，鼠标移上去会变手形、底色加深），在它上方、窗口中间的位置弹出一条长长的时间轴，用来在一盘磁带里找到某个程序的位置。
+
+                      <ul>
+
+                        <li>图上的竖条是磁带上各处声音的大小（只看数据那一路：立体声磁带看右声道，单声道磁带整路），连续半秒以上几乎没有声音的空白段用浅色底标出（磁带开头与结尾的空白也算），一段程序通常就是两段空白之间的那一段；下面是刻度与时间，竖线是此刻的播放位置。
+                        </li>
+
+                      </ul>
+
+                    </li>
+
+                  </ul>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/tape-timeline.webp" alt="磁带时间轴：声音大小的竖条、空白段与时间刻度，点或拖动可定位" loading="lazy">
+                  </p>
+                </div>
+              </div>
+
+              <div class="manual-figure">
+                <div class="manual-figure__text">
+                  <ul>
 
                     <li>鼠标在图上移动时会显示这个位置的时间；点击或按住拖动后松开，磁带就定位到松开的位置（拖动中不会定位）。停止和播放时都可以定位，播放时会从新位置继续播放；没有开机也可以定位。
                     </li>
@@ -440,21 +466,23 @@
 
                   </ul>
 
-                </li>
+                  <h3 id="打印机">打印机
+                  </h3>
 
-              </ul>
+                  <p>只显示状态：空闲、打印中、打印完成，没有按钮。主机没有打印机时，这一行显示“空闲”。每输出一页，会用通知告诉你文件名，并保存成 PNG 图片，保存位置在首选项的“打印机”分组里设置。点通知里的“打开图片目录”，就能在文件管理器里看到这些图片。
+                  </p>
 
-              <h3 id="打印机">打印机
-              </h3>
+                  <h2 id="媒体库">媒体库
+                  </h2>
 
-              <p>只显示状态：空闲、打印中、打印完成，没有按钮。主机没有打印机时，这一行显示“空闲”。每输出一页，会用通知告诉你文件名，并保存成 PNG 图片，保存位置在首选项的“打印机”分组里设置。点通知里的“打开图片目录”，就能在文件管理器里看到这些图片。
-              </p>
-
-              <h2 id="媒体库">媒体库
-              </h2>
-
-              <p>用来管理放在一个文件夹里的磁盘镜像、NES 卡带、声音文件和 PNG 图片，也能查看和编辑软盘镜像里的文件，尤其是 WinImage 打不开的苹果 <code>.dsk</code> 等 5.25 英寸镜像。“文件→媒体库”或设备面板里软驱一行第一个按钮都能打开它。这个窗口打开时主窗口仍然可以照常使用，它也不会一直盖在主窗口上面，有自己的任务栏按钮。窗口标题“媒体库”后面显示现在用的目录。
-              </p>
+                  <p>用来管理放在一个文件夹里的磁盘镜像、NES 卡带、声音文件和 PNG 图片，也能查看和编辑软盘镜像里的文件，尤其是 WinImage 打不开的苹果 <code>.dsk</code> 等 5.25 英寸镜像。“文件→媒体库”或设备面板里软驱一行第一个按钮都能打开它。这个窗口打开时主窗口仍然可以照常使用，它也不会一直盖在主窗口上面，有自己的任务栏按钮。窗口标题“媒体库”后面显示现在用的目录。
+                  </p>
+                </div>
+                <div class="manual-figure__pic">
+                  <p><img src="../assets/manual-img/media-library.webp" alt="媒体库窗口：左边资源管理器列出目录里的文件，右边显示所选软盘镜像里的文件与格式容量" loading="lazy">
+                  </p>
+                </div>
+              </div>
 
               <ul>
 
@@ -612,7 +640,7 @@
               </p>
 
             </article>
-            <nav class="doc-pager" aria-label="上一页与下一页"><a href="machines.html" class="doc-pager__prev"><span>上一页 · 使用说明</span>机型与 ROM</a><a href="input.html" class="doc-pager__next"><span>下一页 · 使用说明</span>键盘、手柄与鼠标</a>
+            <nav class="doc-pager" aria-label="上一页与下一页"><a href="machines.html" class="doc-pager__prev"><span>上一页 · 使用手册</span>机型与 ROM</a><a href="input.html" class="doc-pager__next"><span>下一页 · 使用手册</span>键盘、手柄与鼠标</a>
             </nav>
           </div>
         </main>

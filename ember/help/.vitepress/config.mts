@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：config.mts
- * 说明：Ember 帮助文档站点的 VitePress 配置：中文界面、四个分类（使用说明、插件开发手册、调试接口手册、FC Dev 开发手册）的导航与侧边栏、离线搜索，构建输出到仓库根目录的 build/ember/help。
+ * 说明：Ember 帮助文档站点的 VitePress 配置：中文界面、四个分类（使用手册、插件开发手册、调试接口手册、FC Dev 开发手册）的导航与侧边栏、返回首页链接、离线搜索，构建输出到仓库根目录的 build/ember/help。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-18
@@ -30,7 +30,7 @@ const THEME_CLASS_SCRIPT =
 const TEXT = {
   title: 'Ember 帮助文档',
   description: '面向 NES 与学习机应用开发者的 Ember 模拟器：调试接口、FC Dev 开发工具、插件开发与完整使用手册',
-  manual: '使用说明',
+  manual: '使用手册',
   plugin: '插件开发手册',
   debug: '调试接口手册',
   fcdev: 'FC Dev 开发手册',
@@ -45,7 +45,7 @@ function apiSidebarItems(): { text: string; link: string }[] {
   return modules.map((module) => ({ text: module, link: `/api/${module}` }));
 }
 
-/** 使用说明的侧边栏。 */
+/** 使用手册的侧边栏。 */
 const MANUAL_SIDEBAR = [
   {
     text: TEXT.manual,
@@ -119,7 +119,8 @@ export default defineConfig({
       { text: TEXT.manual, link: '/manual/', activeMatch: '^/manual/' },
       { text: TEXT.plugin, link: '/plugin/', activeMatch: '^/plugin/' },
       { text: TEXT.debug, link: '/debug/', activeMatch: '^/(debug|api)/' },
-      { text: TEXT.fcdev, link: '/fcdev/', activeMatch: '^/fcdev/' }
+      { text: TEXT.fcdev, link: '/fcdev/', activeMatch: '^/fcdev/' },
+      { text: '返回首页', link: '/' }
     ],
     sidebar: { '/manual/': MANUAL_SIDEBAR, '/plugin/': PLUGIN_SIDEBAR, '/debug/': debugSidebar(), '/api/': debugSidebar(), '/fcdev/': fcdevSidebarGroups() },
     outline: { level: [2, 3], label: '本页内容' },

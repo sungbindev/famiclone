@@ -197,24 +197,21 @@ const std::vector<BlankImageKind>& blankImageKinds() {
     result.push_back(BlankImageKind{"appledos33_160", "5.25 英寸 160 KB（Apple DOS 3.3）", "dsk"});
     result.push_back(BlankImageKind{"prodos", "5.25 英寸 140 KB（ProDOS）", "po"});
     result.push_back(BlankImageKind{"prodos_160", "5.25 英寸 160 KB（ProDOS）", "po"});
-    result.push_back(BlankImageKind{"pyramid", "5.25 英寸 140 KB（金字塔 PEC-9588）", "nib"});
+    result.push_back(BlankImageKind{"pyramid", "5.25 英寸 140 KB（金字塔 PEC-9588）", "dsk"});
     return result;
   }();
   return kinds;
 }
 
-std::vector<std::uint8_t> createBlankImage(const std::string& kindId, const api::FloppyBitstreamCodec* codec) {
+std::vector<std::uint8_t> createBlankImage(const std::string& kindId) {
   for (const FatBlankParameters& parameters : FAT_BLANKS) {
     if (kindId == parameters.id) return createFatBlank(parameters);
   }
   if (kindId == "pyramid") {
-    // 先格式化成空盘再编成 .nib，建好就能直接用，不用在机器里 INIT
-    if (codec == nullptr) throw shared::CoreError(api::ERROR_UNSUPPORTED, "没有位流编解码器，不能新建金字塔镜像");
-    std::vector<std::uint8_t> linear(PYRAMID_IMAGE_SIZE, 0);
-    PyramidFileSystem::format(linear);
-    std::optional<std::vector<std::uint8_t>> nib = codec->encodePyramidNib(linear);
-    if (!nib) throw shared::CoreError(api::ERROR_UNSUPPORTED, "金字塔镜像编码失败");
-    return std::move(*nib);
+    // 先格式化成空盘，直接输出 .dsk（文件按物理扇区号存放，与文件系统一致），建好就能直接用
+    std::vector<std::uint8_t> image(PYRAMID_IMAGE_SIZE, 0);
+    PyramidFileSystem::format(image);
+    return image;
   }
   // 160 KB 的盘是 40 道，140 KB 是 35 道；每道 16 个扇区、每扇区 256 字节。
   const bool apple = kindId == "appledos33" || kindId == "appledos33_160" || kindId == "prodos" || kindId == "prodos_160";

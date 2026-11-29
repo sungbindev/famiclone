@@ -66,9 +66,10 @@ void PyramidFileSystem::format(std::vector<std::uint8_t>& image) {
   table[0x34] = PYRAMID_TRACKS;
   table[0x35] = 16;
   table[0x37] = 1;
-  // 空闲位图：每道只看前 14 位；系统占用 0 到 2 道与目录道
+  // 空闲位图：每道只看前 14 位。与真机 LM-DOS 的 INIT 一致：只占用 0 道（引导）
+  // 与目录道（17）整道，其余 38 道全部空闲（532 个扇区），1、2 道也空闲。
   for (unsigned track = 0; track < PYRAMID_TRACKS; ++track) {
-    const bool used = track <= 2 || track == VTOC_TRACK;
+    const bool used = track == 0 || track == VTOC_TRACK;
     table[0x38 + 4 * track] = used ? 0x00 : 0x3F;
     table[0x38 + 4 * track + 1] = used ? 0x00 : 0xFF;
   }

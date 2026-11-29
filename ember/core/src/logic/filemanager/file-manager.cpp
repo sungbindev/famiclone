@@ -619,7 +619,7 @@ api::FilemanagerCreateImageResult FileManager::createImage(const api::Filemanage
   const std::vector<BlankImageKind>& kinds = blankImageKinds();
   const auto kind = std::find_if(kinds.begin(), kinds.end(), [&params](const BlankImageKind& item) { return item.id == params.kind; });
   if (kind == kinds.end()) fail(api::ERROR_UNSUPPORTED, "没有这种空白镜像：" + params.kind);
-  const std::string path = storage_->create(root, params.directory, BLANK_IMAGE_NAME, kind->extension, createBlankImage(kind->id, codec_.get()));
+  const std::string path = storage_->create(root, params.directory, BLANK_IMAGE_NAME, kind->extension, createBlankImage(kind->id));
   requestScan();
   return api::FilemanagerCreateImageResult{path};
 }

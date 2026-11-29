@@ -56,11 +56,10 @@ struct BlankImageKind {
 [[nodiscard]] const std::vector<BlankImageKind>& blankImageKinds();
 
 /**
- * 生成空白镜像的内容（都已格式化，ProDOS 的卷名是 BLANK；金字塔的是已格式化的 266240 字节 .nib）。
+ * 生成空白镜像的内容（都已格式化，ProDOS 的卷名是 BLANK；金字塔的是已格式化的 143360 字节 .dsk）。
  * @param kindId 空白镜像的种类标识。
- * @param codec 位流编解码器，金字塔的 .nib 用它把格式化好的扇区镜像编成半字节；其他种类不用，可为空。
- * @throws shared::CoreError filemanager.unsupported：没有这种空白镜像，或金字塔种类没有给编解码器。
+ * @throws shared::CoreError filemanager.unsupported：没有这种空白镜像。
  */
-[[nodiscard]] std::vector<std::uint8_t> createBlankImage(const std::string& kindId, const contracts::filemanager::FloppyBitstreamCodec* codec);
+[[nodiscard]] std::vector<std::uint8_t> createBlankImage(const std::string& kindId);
 
 }  // namespace ember::logic::filemanager

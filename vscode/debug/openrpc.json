@@ -8456,7 +8456,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "标识：fat1440、fat720、fat2880、fat1200、fat360、appledos33（140 KB）、appledos33_160（160 KB）、prodos（140 KB）、prodos_160（160 KB）、pyramid（金字塔 PEC-9588，扩展名 nib，266240 字节，已格式化）"
+            "description": "标识：fat1440、fat720、fat2880、fat1200、fat360、appledos33（140 KB）、appledos33_160（160 KB）、prodos（140 KB）、prodos_160（160 KB）、pyramid（金字塔 PEC-9588，扩展名 dsk，143360 字节，已格式化）"
           },
           "title": {
             "type": "string",

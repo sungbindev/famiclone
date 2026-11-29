@@ -461,7 +461,10 @@ void FileManager::apply(const std::string& image, const std::string& description
   std::vector<std::uint8_t> work = before;
   {
     const std::unique_ptr<api::DiskFileSystem> fileSystem = openFileSystem(work, image);
-    if (!fileSystem->traits().writable) fail(api::ERROR_READ_ONLY, "位流格式（.nib、.woz）的镜像只能查看，不能修改");
+    if (!fileSystem->traits().writable) {
+      const std::string extension = extensionOf(image);
+      fail(api::ERROR_READ_ONLY, (extension == "nib" || extension == "woz") ? "位流格式（.nib、.woz）的镜像只能查看，不能修改" : fileSystem->traits().formatName + " 的镜像只能查看，不能修改");
+    }
     operation(*fileSystem);
   }
   std::vector<std::size_t> ends;

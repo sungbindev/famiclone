@@ -62,6 +62,8 @@ class OwningFileSystem final : public api::DiskFileSystem {
 std::unique_ptr<api::DiskFileSystem> openApple(std::vector<std::uint8_t>& image, const AppleIdentity& identity, bool writable) {
   if (identity.kind == AppleKind::ProDos) return ProDosFileSystem::open(image, identity, writable);
   if (identity.kind == AppleKind::Pascal) return PascalFileSystem::open(image, identity);
+  // DOS 3.2 只读：列目录与导出。
+  if (identity.kind == AppleKind::Dos32) return AppleDosFileSystem::open(image, identity, false);
   return AppleDosFileSystem::open(image, identity, writable);
 }
 

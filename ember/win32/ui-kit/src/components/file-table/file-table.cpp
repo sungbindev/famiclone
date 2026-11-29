@@ -662,9 +662,12 @@ void FileTable::paint(Canvas& canvas) {
   if (!footer.empty()) {
     const Rect base = rowRectAt(rows_.size());
     const double textWidth = std::max(0.0, base.width - kPaddingX - kRowMarginRight);
+    // 第一行是标题（格式），加粗；其余行（容量等）用普通字重。
+    TextStyle titleStyle = cellStyle;
+    titleStyle.fontWeight = static_cast<int>(tokens::heading_font_weight);
     double y = base.y + kFooterGap;
-    for (const std::string& text : footer) {
-      if (y + kRowHeight >= view.y && y <= view.bottom()) canvas.drawText(text, Rect{base.x + kPaddingX, y, textWidth, kRowHeight}, cellStyle, VerticalAlign::Center);
+    for (std::size_t i = 0; i < footer.size(); ++i) {
+      if (y + kRowHeight >= view.y && y <= view.bottom()) canvas.drawText(footer[i], Rect{base.x + kPaddingX, y, textWidth, kRowHeight}, i == 0 ? titleStyle : cellStyle, VerticalAlign::Center);
       y += kRowHeight;
     }
   }

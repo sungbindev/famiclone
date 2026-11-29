@@ -3165,7 +3165,7 @@
                       <td>是
                       </td>
 
-                      <td>格式标识：fat12、fat16、appledos33、prodos、pascal（Apple Pascal，只读）、pyramid（金字塔 PEC-9588，只读）
+                      <td>格式标识：fat12、fat16、appledos33、appledos32（Apple DOS 3.2，只读）、prodos、pascal（Apple Pascal，只读）、pyramid（金字塔 PEC-9588，只读）
                       </td>
 
                     </tr>
@@ -3214,6 +3214,22 @@
                       </td>
 
                       <td>有没有子目录：没有时不能新建文件夹，也不能移动文件
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>sectorsPerTrack</code>
+                      </td>
+
+                      <td><code>integer | null（1..）</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>每道的扇区数（苹果 DOS 3.3 是 16、DOS 3.2 是 13、金字塔 DOS 是 14）；不按苹果扇区算的文件系统（FAT、ProDOS、Pascal）为 null
                       </td>
 
                     </tr>
@@ -3413,7 +3429,7 @@
                       <td>是
                       </td>
 
-                      <td>标识：fat1440、fat720、fat2880、fat1200、fat360、appledos33、prodos、pyramid（金字塔 PEC-9588，扩展名 nib，266240 字节，已格式化）
+                      <td>标识：fat1440、fat720、fat2880、fat1200、fat360、appledos33（140 KB）、appledos33_160（160 KB）、prodos（140 KB）、prodos_160（160 KB）、pyramid（金字塔 PEC-9588，扩展名 dsk，143360 字节，已格式化）
                       </td>
 
                     </tr>

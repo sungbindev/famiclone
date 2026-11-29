@@ -613,4 +613,149 @@ TEST(Cpu6502Rdy, ThrowsWhenNobodyReleasesTheLine) {
   }
 }
 
+// ---------------------------------------------------------------- 非官方指令（nestest 覆盖之外的）
+
+TEST(Cpu6502Illegal, AncCopiesTheNegativeFlagIntoCarry) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0xF0, 0x0B, 0x90});  // LDA #$F0; ANC #$90
+  rig.step();
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.a, 0x90);
+  EXPECT_EQ(regs.status & (STATUS_N | STATUS_C), STATUS_N | STATUS_C);
+}
+
+TEST(Cpu6502Illegal, AlrAndsThenShiftsRight) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0xFF, 0x4B, 0x3C});  // LDA #$FF; ALR #$3C
+  rig.step();
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.a, 0x1E);
+  EXPECT_EQ(regs.status & STATUS_C, 0);
+}
+
+TEST(Cpu6502Illegal, ArrRotatesAndBuildsCarryAndOverflowFromBits) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0xC0, 0x6B, 0xFF});  // LDA #$C0; ARR #$FF（C=0）
+  rig.step();
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.a, 0x60);
+  EXPECT_EQ(regs.status & STATUS_C, STATUS_C) << "C=结果的位 6";
+  EXPECT_EQ(regs.status & STATUS_V, 0) << "V=位 6 异或位 5，$60 的两位相同";
+}
+
+TEST(Cpu6502Illegal, ArrInDecimalModeFixesTheNibblesOfAAndC) {
+  CpuRig rig;
+  rig.cpu.setDecimalMode(true);
+  startProgram(rig, {0xF8, 0xA9, 0x99, 0x6B, 0x01});  // SED; LDA #$99; ARR #$01（C=0）
+  rig.step();
+  rig.step();
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.a, 0x00) << "低半字节 0 加 1 不大于 5，不修正";
+  EXPECT_EQ(regs.status & STATUS_C, 0);
+}
+
+TEST(Cpu6502Illegal, XaaUsesXAndTheOperand) {
+  CpuRig rig;
+  startProgram(rig, {0xA2, 0x3F, 0x8B, 0xF5});  // LDX #$3F; XAA #$F5（A 视为全 1 的近似）
+  rig.step();
+  rig.step();
+  EXPECT_EQ(rig.cpu.registers().a, 0x35);
+}
+
+TEST(Cpu6502Illegal, AxsSubtractsFromAAndXWithoutBorrow) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0xFF, 0xA2, 0xF0, 0xCB, 0x01});  // LDA #$FF; LDX #$F0; AXS #$01
+  rig.step();
+  rig.step();
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.x, 0xEF) << "X=(A&X)-立即数";
+  EXPECT_EQ(regs.a, 0xFF) << "A 不变";
+  EXPECT_EQ(regs.status & STATUS_C, STATUS_C);
+}
+
+TEST(Cpu6502Illegal, LasAndsMemoryWithTheStackPointerIntoAXS) {
+  CpuRig rig;
+  startProgram(rig, {0xBB, 0x00, 0x04});  // LAS $0400,Y；复位后 S=$FD
+  rig.memory.poke(0x0400, 0xFF);
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.a, 0xFD);
+  EXPECT_EQ(regs.x, 0xFD);
+  EXPECT_EQ(regs.sp, 0xFD);
+}
+
+TEST(Cpu6502Illegal, ShaStoresAAndXMaskedByTheBaseHighBytePlusOne) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0xFF, 0xA2, 0xFF, 0xA0, 0x00, 0x93, 0x10});  // LDA/LDX #$FF; LDY #0; SHA ($10),Y
+  rig.memory.poke(0x0010, 0x00);
+  rig.memory.poke(0x0011, 0x80);
+  rig.step();
+  rig.step();
+  rig.step();
+  rig.step();
+  EXPECT_EQ(rig.memory.peek(0x8000), 0x81) << "存的值 =(A&X)&(基址高字节+1)=$FF&$81";
+}
+
+TEST(Cpu6502Illegal, ShyAcrossPagesLandsInTheStoredValuePage) {
+  CpuRig rig;
+  startProgram(rig, {0xA2, 0x01, 0xA0, 0xFF, 0x9C, 0xFF, 0x03});  // LDX #1; LDY #$FF; SHY $03FF,X
+  rig.step();
+  rig.step();
+  rig.step();
+  // 值=$FF&(高字节 3+1)=$04，跨页后目标高字节变成值：写到 $0400。
+  EXPECT_EQ(rig.memory.peek(0x0400), 0x04);
+  EXPECT_EQ(rig.memory.peek(0x03FF), 0);
+}
+
+TEST(Cpu6502Illegal, TasLoadsTheStackPointerBeforeStoring) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0xFF, 0xA2, 0xFF, 0xA0, 0x01, 0x9B, 0xFF, 0x03});  // LDA/LDX #$FF; LDY #1; TAS $03FF,Y
+  rig.step();
+  rig.step();
+  rig.step();
+  rig.step();
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.sp, 0xFF) << "S 先装入 A&X";
+  // 值=$FF&$04=$04，跨页后写到 $0400。
+  EXPECT_EQ(rig.memory.peek(0x0400), 0x04);
+}
+
+TEST(Cpu6502Illegal, KilJamsTheCpuUntilResetWhileTheClockKeepsRunning) {
+  CpuRig rig;
+  startProgram(rig, {0x02, 0xEA});  // KIL（其后是 NOP，永远执行不到）
+  rig.step();
+  const auto afterJam = rig.cpu.registers();
+  const std::size_t logSize = rig.memory.log.size();
+  rig.cpu.run(100);
+  const auto regs = rig.cpu.registers();
+  EXPECT_EQ(regs.pc, afterJam.pc) << "停机后不再取指";
+  EXPECT_EQ(rig.memory.log.size(), logSize) << "不再访问总线";
+  EXPECT_EQ(regs.cycles, afterJam.cycles + 100) << "周期照常计数";
+  EXPECT_EQ(rig.scheduler.now(), static_cast<hw::MasterTime>((afterJam.cycles + 100) * 12)) << "时钟照常走";
+  // 复位解除停机：把复位向量改指 $0300 的 LDA #$55，复位后能继续执行。
+  rig.memory.load(0x0300, {0xA9, 0x55});
+  rig.memory.poke(0xFFFC, 0x00);
+  rig.memory.poke(0xFFFD, 0x03);
+  rig.cpu.reset(false);
+  rig.step();
+  EXPECT_EQ(rig.cpu.registers().a, 0x55);
+}
+
+TEST(Cpu6502Timing, CycleTicksProviderStretchesIndividualCycles) {
+  CpuRig rig;
+  startProgram(rig, {0xA9, 0x01, 0xEA});
+  const hw::MasterTime start = rig.scheduler.now();
+  // 按时钟位置模拟苹果类机型的行末拉长：每 5 个周期（60 拍里的最后 12 拍）多占 2 拍。
+  rig.cpu.setCycleTicks([&rig] { return rig.scheduler.now() % 60 >= 48 ? 14 : 12; });
+  rig.step();  // LDA：周期起点 84、98（98%60=38，不拉长）
+  EXPECT_EQ(rig.scheduler.now() - start, 24);
+  rig.step();  // NOP：周期起点 108（%60=48，拉长 14 拍）、122
+  EXPECT_EQ(rig.scheduler.now() - start, 24 + 14 + 12);
+}
+
 }  // namespace

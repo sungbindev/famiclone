@@ -358,6 +358,7 @@ void Disk2::finishWrite() {
 
 void Disk2::onEvent(hw::MasterTime /*when*/, std::uint32_t /*tag*/) {
   motorEvent_ = hw::NO_EVENT;
+  // 停转这一刻马达还在转：先把盘片推进到此刻（锁存器照常更新），再停。
   advance();
   motorOn_ = false;
   updateMotor();

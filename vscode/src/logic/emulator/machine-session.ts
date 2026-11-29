@@ -69,6 +69,9 @@ export const BBG_MACHINE = 'bbg1';
 /** 中华学习机 CEC-I 的机型标识。 */
 export const CEC1_MACHINE = 'cec1';
 
+/** 苹果 II 原版与 II+ 的机型标识：软盘启动与 DOS 命令行的流程和 CEC-I 相同。 */
+export const APPLE2_MACHINES: readonly string[] = ['apple2', 'apple2plus'];
+
 /** CEC-I 开机到 DOS 3.3 系统盘启动完、停在命令行等键所需的帧数（实测约 670 帧，留余量）。 */
 const CEC1_DOS_FRAMES = 900;
 
@@ -172,17 +175,17 @@ export async function bootMachine(files: FileSystem, client: DebugSession, { mac
  * SB97 开机后按空格跳过开机画面，等菜单稳定后按左键选中 DOS，回车进入；裕兴开机后按空格进
  * 主菜单，选中
  * “学DOS”回车，等动画后按空格，选中“三.DOS系统操作”回车进入；步步高开机运行 1200 帧（系统盘的
- * 批处理跑完），按两次回车跳过可能出现的日期与时间；中华学习机 CEC-I 开机运行 900 帧，等 DOS 3.3
- * 从系统盘启动完，再输入 BRUN 加程序名。再输入程序名回车（裕兴的 DOS 必须带
+ * 批处理跑完），按两次回车跳过可能出现的日期与时间；中华学习机 CEC-I 与苹果 II/II+ 开机运行 900 帧，
+ * 等 DOS 从系统盘启动完，再输入 BRUN 加程序名。再输入程序名回车（裕兴的 DOS 必须带
  * 扩展名，这里补上 .EXE）。返回时程序刚被启动，机器仍是暂停的。
  * @param client 已连接的调试会话。
  * @param programName 程序名（不含扩展名）。
- * @param machine 机型；只支持 SB2000、SB97、裕兴、步步高与 CEC-I。
+ * @param machine 机型；只支持 SB2000、SB97、裕兴、步步高、CEC-I 与苹果 II/II+。
  * @throws FcdevError 机型没有进入 DOS 的流程（DOS_MACHINE_UNSUPPORTED），
  *   或程序名里有无法输入的字符。
  */
 export async function enterProgram(client: DebugSession, programName: string, machine: string): Promise<void> {
-  if (![SB2000_MACHINE, SB97_MACHINE, YUXING_MACHINE, BBG_MACHINE, CEC1_MACHINE].includes(machine)) {
+  if (![SB2000_MACHINE, SB97_MACHINE, YUXING_MACHINE, BBG_MACHINE, CEC1_MACHINE, ...APPLE2_MACHINES].includes(machine)) {
     throw new FcdevError(`机型 ${machine} 没有自动进入 DOS 并运行程序的流程`, {
       code: 'DOS_MACHINE_UNSUPPORTED',
       hint: '不给 program，只开机，再用 emu_input 手动操作'
@@ -215,8 +218,8 @@ export async function enterProgram(client: DebugSession, programName: string, ma
     await tapKey(client, 'Enter', DOS_KEY_FRAMES, DOS_KEY_FRAMES);
     await tapKey(client, 'Enter', DOS_KEY_FRAMES, DOS_KEY_FRAMES);
     await runFrames(client, BBG_PROMPT_FRAMES);
-  } else if (machine === CEC1_MACHINE) {
-    // DOS 3.3 启动完直接停在命令行，没有日期与时间的提示
+  } else if (machine === CEC1_MACHINE || APPLE2_MACHINES.includes(machine)) {
+    // DOS 启动完直接停在命令行，没有日期与时间的提示
     await runFrames(client, CEC1_DOS_FRAMES);
     codes.unshift(...CEC1_RUN_COMMAND_CODES);
   } else {

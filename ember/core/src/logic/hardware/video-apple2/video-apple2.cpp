@@ -70,8 +70,8 @@ constexpr std::uint16_t hiresLineOffset(int line) { return static_cast<std::uint
 
 }  // namespace
 
-VideoApple2::VideoApple2(hw::Scheduler& scheduler, const Apple2VideoSource& source, hw::MasterTime lineTicks)
-    : scheduler_(scheduler), source_(source), lineTicks_(lineTicks), pixels_(static_cast<std::size_t>(FRAME_WIDTH) * FRAME_HEIGHT, BLACK) {}
+VideoApple2::VideoApple2(hw::Scheduler& scheduler, const Apple2VideoSource& source, hw::MasterTime lineTicks, Apple2Charset charset)
+    : scheduler_(scheduler), source_(source), lineTicks_(lineTicks), charset_(charset), pixels_(static_cast<std::size_t>(FRAME_WIDTH) * FRAME_HEIGHT, BLACK) {}
 
 void VideoApple2::reset(bool power) {
   if (event_ != hw::NO_EVENT) scheduler_.cancel(event_);
@@ -140,17 +140,23 @@ void VideoApple2::renderTextLine(int line, std::uint16_t pageBase) {
   const int glyphLine = line % GLYPH_HEIGHT;
   for (int column = 0; column < TEXT_COLUMNS; ++column) {
     const std::uint8_t value = source_.readVideoByte(static_cast<std::uint16_t>(pageBase + textRowOffset(row) + column));
-    // 字符码：$E0 以上显示小写字母与符号，其余取低 6 位显示成 $20-$5F 的字符。
-    std::uint8_t ascii = 0;
-    if (value >= 0xE0) {
-      ascii = value & 0x7F;
-    } else {
-      const std::uint8_t index = value & 0x3F;
-      ascii = index < 0x20 ? static_cast<std::uint8_t>(index + 0x40) : index;
-    }
     const bool inverted = value < 0x40 || (value < 0x80 && flashOff);
-    const std::size_t glyph = static_cast<std::size_t>(std::clamp<int>(ascii, 0x20, 0x7F) - 0x20) * apple2::FONT_GLYPH_HEIGHT;
-    const std::uint8_t bits = apple2::TEXT_FONT[glyph + static_cast<std::size_t>(glyphLine)];
+    std::uint8_t bits = 0;
+    if (charset_ == Apple2Charset::Upper) {
+      // 只有大写字形：字形按低 6 位取，$80-$FF 与 $00-$7F 显示同样的字形。
+      bits = apple2::UPPER_TEXT_FONT[static_cast<std::size_t>(value & 0x3F) * apple2::FONT_GLYPH_HEIGHT + static_cast<std::size_t>(glyphLine)];
+    } else {
+      // 字符码：$E0 以上显示小写字母与符号，其余取低 6 位显示成 $20-$5F 的字符。
+      std::uint8_t ascii = 0;
+      if (value >= 0xE0) {
+        ascii = value & 0x7F;
+      } else {
+        const std::uint8_t index = value & 0x3F;
+        ascii = index < 0x20 ? static_cast<std::uint8_t>(index + 0x40) : index;
+      }
+      const std::size_t glyph = static_cast<std::size_t>(std::clamp<int>(ascii, 0x20, 0x7F) - 0x20) * apple2::FONT_GLYPH_HEIGHT;
+      bits = apple2::TEXT_FONT[glyph + static_cast<std::size_t>(glyphLine)];
+    }
     for (int dot = 0; dot < GLYPH_WIDTH; ++dot) {
       const bool lit = (((bits >> dot) & 1U) != 0) != inverted;
       putDot(column * GLYPH_WIDTH + dot, line, lit ? WHITE : BLACK);

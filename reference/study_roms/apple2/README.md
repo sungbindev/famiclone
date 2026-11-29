@@ -18,8 +18,15 @@ Apple 没有官方发布过这些 ROM 的二进制，版权仍属 Apple；这里
 
 | 文件 | 用途 | 大小 | 来源 | MD5 |
 | --- | --- | --- | --- | --- |
-| `Apple2_Video.rom` | Apple II/II+ 文本字符点阵 | 2048 | AppleWin `resource/Apple2_Video.rom` | `9AC0DC8C4D0002EB45B0B84BE0BDE5EC` |
-| `Apple2e_Enhanced_Video.rom` | 增强 //e 文本字符点阵（5×7，位 0 在最左），Ember 文本屏字模用它生成 | 4096 | AppleWin `resource/Apple2e_Enhanced_Video.rom` | `9123FFF3442C0E688CC6816BE88DD4AB` |
+| `Apple2_Video.rom` | Apple II/II+ 文本字符点阵（前 512 字节是 64 个大写字形，位 6 在最左），Ember 苹果 II 机型的文本屏字模用它生成 | 2048 | AppleWin `resource/Apple2_Video.rom` | `9AC0DC8C4D0002EB45B0B84BE0BDE5EC` |
+| `Apple2e_Enhanced_Video.rom` | 增强 //e 文本字符点阵（5×7，位 0 在最左），Ember 中华学习机文本屏字模用它生成 | 4096 | AppleWin `resource/Apple2e_Enhanced_Video.rom` | `9123FFF3442C0E688CC6816BE88DD4AB` |
+
+## Disk II 接口卡引导 PROM
+
+| 文件 | 用途 | 大小 | 地址范围 | 来源 | MD5 |
+| --- | --- | --- | --- | --- | --- |
+| `Disk2_13Sector.rom` | 13 扇区接口卡的引导程序（DOS 3.2），Ember 苹果 II 原版内置 | 256 | $C600–$C6FF | AppleWin `resource/DISK2-13sector.rom` | `4F80448507CF43AB40C17AC08D89E278` |
+| `Disk2_16Sector.rom` | 16 扇区接口卡的引导程序（DOS 3.3、ProDOS），Ember 苹果 II+ 内置 | 256 | $C600–$C6FF | AppleWin `resource/DISK2.rom` | `2020AA1413FF77FE29353F3EE72DC295` |
 
 ## 来源与核对说明
 
@@ -31,6 +38,7 @@ Apple 没有官方发布过这些 ROM 的二进制，版权仍属 Apple；这里
 - `Apple2_Plus.rom` 采用 AppleWin 版（II+ 主板标准 ROM，IRQ 向量 $FFFE 为 $FA40）；
   apple2js 的 `fpbasic.ts` 是 Applesoft 固件卡变体（IRQ 向量为 $FF59），两者仅差这 2 个字节。
 - `Apple2e_Enhanced_Video.rom` 是本目录最早收录的文件，与 AppleWin 现版逐字节一致，保留原件。
-- 核对时间：2026-11-28。上游若更新，按 MD5 复核。
+- 两块引导 PROM 与 apple2js `js/roms/cards/disk2.ts` 里的 `BOOTSTRAP_ROM_13`、`BOOTSTRAP_ROM_16` 逐字节一致（2026-11-29 核对）。
+- 核对时间：系统 ROM 与视频 ROM 2026-11-28，引导 PROM 2026-11-29。上游若更新，按 MD5 复核。
 
-Ember 的字模生成脚本在 `ember/tools/dev/gen-apple2-font.mjs`，输入即本目录的 `Apple2e_Enhanced_Video.rom`。
+Ember 的字模生成脚本在 `ember/tools/dev/gen-apple2-font.mjs`，输入是本目录的 `Apple2e_Enhanced_Video.rom`（中华学习机用）与 `Apple2_Video.rom`（苹果 II 用）；引导 PROM 的生成脚本在 `ember/tools/dev/gen-apple2-prom.mjs`，输入是本目录的两块 `Disk2_*Sector.rom`。

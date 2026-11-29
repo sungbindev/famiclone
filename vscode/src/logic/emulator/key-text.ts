@@ -7,7 +7,8 @@
 // 日期：2026-11-26
 // 备注：键位取 KeyboardEvent.code，由 Ember 里各机型的键盘模块换成各自的键码或扫描码；需要 Shift
 //       的符号靠先按下 ShiftLeft 实现；多数机型的键盘不按 Shift 出小写、按 Shift 出大写，金字塔
-//       与中华学习机 CEC-I 的键盘上电默认大写、按 Shift 才出小写，字母的 Shift 要反过来。
+//       与中华学习机 CEC-I 的键盘上电默认大写、按 Shift 才出小写，字母的 Shift 要反过来；
+//       苹果 II/II+ 没有小写字形，字母总是大写，同样按默认大写处理。
 // ------------------------------------------------------------------------
 
 import type { DebugSession } from '../../contracts/debug-client/debug-session';
@@ -23,8 +24,8 @@ export interface KeyStroke {
 /** 用来按住的 Shift 键位。 */
 const SHIFT_CODE = 'ShiftLeft';
 
-/** 键盘上电默认大写、按 Shift 才出小写的机型：金字塔两个型号与中华学习机 CEC-I。 */
-const UPPERCASE_DEFAULT_MACHINES: ReadonlySet<string> = new Set(['pec9588', 'pec586', 'cec1']);
+/** 键盘上电默认大写、按 Shift 才出小写的机型：金字塔两个型号与中华学习机 CEC-I；苹果 II/II+ 没有小写字形，字母总是大写，同样处理。 */
+const UPPERCASE_DEFAULT_MACHINES: ReadonlySet<string> = new Set(['pec9588', 'pec586', 'cec1', 'apple2', 'apple2plus']);
 
 /**
  * 机型的键盘是不是上电默认大写。

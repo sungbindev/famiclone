@@ -39,6 +39,8 @@ constexpr std::size_t YUXING_PRG_SIZE = 1024 * 1024;
 /** 中华学习机 CEC-I 的 ROM：64KB（U7 与 U35 两块 32KB 的芯片依次拼成），后面可以再接 256KB 的汉字字库。 */
 constexpr std::size_t CEC1_PRG_SIZE = 64 * 1024;
 constexpr std::size_t CEC1_LIBRARY_SIZE = 256 * 1024;
+/** 苹果 II 原版与 II+ 的系统 ROM：12KB（$D000-$FFFF）。 */
+constexpr std::size_t APPLE2_PRG_SIZE = 12 * 1024;
 
 /** 路径里最后一段（文件名）；两种分隔符都认。 */
 std::string baseName(const std::string& path) {
@@ -60,7 +62,9 @@ MachineManager::MachineManager(std::shared_ptr<api::RomStorage> storage, std::sh
                {"pec9588", "金字塔 PEC-9588", true, true, PYRAMID_PRG_SIZE},
                {"pec586", "金字塔 PEC-586(686)", true, true, PYRAMID_PRG_SIZE},
                {"yuxing", "裕兴", true, true, YUXING_PRG_SIZE},
-               {"cec1", "中华学习机 CEC-I", true, true, CEC1_PRG_SIZE, CEC1_LIBRARY_SIZE}} {}
+               {"cec1", "中华学习机 CEC-I", true, true, CEC1_PRG_SIZE, CEC1_LIBRARY_SIZE},
+               {"apple2", "苹果 II", true, true, APPLE2_PRG_SIZE},
+               {"apple2plus", "苹果 II+", true, true, APPLE2_PRG_SIZE}} {}
 
 const MachineManager::Entry& MachineManager::entry(const std::string& id) const {
   for (const Entry& candidate : entries_) {

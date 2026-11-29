@@ -116,7 +116,7 @@ TEST(RuntimeRules, AvailabilityFollowsStateAndSelectedMachine) {
 
 TEST(RuntimeRules, MachineChoicesExplainWhyAMachineCannotBePicked) {
   const auto choices = logic::machineChoices(logic::parseMachines(machinesJson()));
-  ASSERT_EQ(choices.size(), 8U);
+  ASSERT_EQ(choices.size(), 10U);
   EXPECT_EQ(choices[0].id, "sb97");
   EXPECT_EQ(choices[0].hint, "未添加 ROM");
   EXPECT_EQ(choices[1].id, "sb2000");

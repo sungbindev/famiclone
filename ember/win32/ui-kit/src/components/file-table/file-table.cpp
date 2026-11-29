@@ -124,6 +124,23 @@ void FileTable::setFooterText(std::string text) {
   invalidate();
 }
 
+std::vector<std::string> FileTable::footerLines() const {
+  if (footerText_.empty()) return {};
+  // 按换行符固定拆行：每个换行符起一新行。
+  std::vector<std::string> lines;
+  std::size_t start = 0;
+  while (true) {
+    const std::size_t breakAt = footerText_.find('\n', start);
+    if (breakAt == std::string::npos) {
+      lines.push_back(footerText_.substr(start));
+      break;
+    }
+    lines.push_back(footerText_.substr(start, breakAt - start));
+    start = breakAt + 1;
+  }
+  return lines;
+}
+
 std::vector<std::string> FileTable::selectedIds() const {
   std::vector<std::string> ids;
   for (const FileTableRow& row : rows_) {
@@ -279,7 +296,8 @@ Rect FileTable::nameCellRect(std::size_t index) const {
 }
 
 Size FileTable::measure(Size available) {
-  double height = kRowHeight * static_cast<double>(rows_.size() + 1) + (footerText_.empty() ? 0.0 : kFooterGap + kRowHeight);
+  const double footerHeight = static_cast<double>(footerLines().size()) * kRowHeight;
+  double height = kRowHeight * static_cast<double>(rows_.size() + 1) + (footerText_.empty() ? 0.0 : kFooterGap + footerHeight);
   // 内容不够高时撑满滚动区域，空白处也能点击与右键
   if (const auto* area = dynamic_cast<const ScrollArea*>(parent())) height = std::max(height, area->bounds().height);
   return Size{available.width, height};
@@ -633,16 +651,22 @@ void FileTable::paint(Canvas& canvas) {
     if (focusVisible() && i == focus && renameId_.empty()) canvas.strokeOutline(box, tokens::tree_radius, kFocusOffset, kFocusWidth, colors.focus_border);
   }
 
+  const std::vector<std::string> footer = footerLines();
+  const double footerHeight = static_cast<double>(footer.size()) * kRowHeight;
   if (rows_.empty() && !emptyText_.empty()) {
     const double width = host()->measureText(emptyText_, cellStyle, 0).width + 1.0;
-    const double top = view.y + kRowHeight + kEmptyTextTop + (footerText_.empty() ? 0.0 : kRowHeight + kFooterGap);
+    const double top = view.y + kRowHeight + kEmptyTextTop + (footer.empty() ? 0.0 : footerHeight + kFooterGap);
     canvas.drawText(emptyText_, Rect{view.x + std::max(0.0, (view.width - width) / 2.0), top, width, kRowHeight}, cellStyle, VerticalAlign::Center);
   }
 
-  if (!footerText_.empty()) {
-    const Rect footer = rowRectAt(rows_.size());
-    const Rect line{footer.x, footer.y + kFooterGap, footer.width, footer.height};
-    if (line.bottom() >= view.y && line.y <= view.bottom()) canvas.drawText(footerText_, Rect{line.x + kPaddingX, line.y, std::max(0.0, line.width - kPaddingX - kRowMarginRight), line.height}, cellStyle, VerticalAlign::Center);
+  if (!footer.empty()) {
+    const Rect base = rowRectAt(rows_.size());
+    const double textWidth = std::max(0.0, base.width - kPaddingX - kRowMarginRight);
+    double y = base.y + kFooterGap;
+    for (const std::string& text : footer) {
+      if (y + kRowHeight >= view.y && y <= view.bottom()) canvas.drawText(text, Rect{base.x + kPaddingX, y, textWidth, kRowHeight}, cellStyle, VerticalAlign::Center);
+      y += kRowHeight;
+    }
   }
 
   // 表头：固定在可见区域顶部，盖住下面滚过去的行

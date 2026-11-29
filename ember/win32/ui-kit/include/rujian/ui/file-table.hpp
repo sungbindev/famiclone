@@ -17,7 +17,7 @@
  *       最小宽度：minimumSize 是各列宽度之和（最后一列取它的最小宽度），放在允许横向滚动的滚动区域里时放不下就出现横向滚动条，表头跟着左右滚动。
  *       靠右对齐的列（如大小）在它不是最后一列时内容靠右，是最后一列时靠左；表头文字一律靠左，与竖线右边的起点对齐。
  *       重命名：文件（不是文件夹）打开输入框时只选中扩展名之前的部分，文件夹全选。
- *       说明行：setFooterText 在最后一行下面紧跟着画一行弱化色文字，不是行，不能选中，跟着内容一起滚动。
+ *       说明行：setFooterText 在最后一行下面紧跟着画弱化色文字，不是行，不能选中，跟着内容一起滚动；文字里的换行符起一新行，按换行符固定拆成多行。
  * ------------------------------------------------------------------------
  */
 
@@ -85,7 +85,10 @@ class FileTable : public Widget {
   void setDimmedIds(const std::vector<std::string>& ids);
   /** 没有行时在中间显示的说明文字。 */
   void setEmptyText(std::string text);
-  /** 紧跟在最后一行下面的一行弱化色说明（不是行，不能选中，也不在窗口最底下）；空串表示没有。 */
+  /**
+   * 紧跟在最后一行下面的弱化色说明（不是行，不能选中，也不在窗口最底下）；空串表示没有。
+   * 文字里的换行符起一新行，说明按换行符固定拆成多行。
+   */
   void setFooterText(std::string text);
 
   /** 此刻选中的行标识，按行的顺序。 */
@@ -151,6 +154,8 @@ class FileTable : public Widget {
   [[nodiscard]] std::size_t focusIndex() const;
   [[nodiscard]] bool selected(std::size_t index) const { return selection_.count(rows_[index].id) != 0; }
   [[nodiscard]] Rect nameCellRect(std::size_t index) const;
+  /** 说明行的各行文字：按换行符拆开，每个换行符起一新行。 */
+  [[nodiscard]] std::vector<std::string> footerLines() const;
 
   /** 只选中一行。 */
   void selectOnly(std::size_t index);

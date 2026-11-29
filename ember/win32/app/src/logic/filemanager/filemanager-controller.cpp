@@ -295,7 +295,8 @@ std::string FileManagerController::floppyInfo() const {
   if (!image_.selected || image_.kind != contracts::kKindFloppy || image_.failed || image_.loading || image_.formatName.empty()) return {};
   std::string info = image_.formatName;
   if (image_.sectorsPerTrack > 0) info += " · 每道 " + std::to_string(image_.sectorsPerTrack) + " 扇区";
-  return info + " · 容量 " + imageSizeText(image_.capacity) + " · 可用 " + imageSizeText(image_.freeSpace);
+  // 换行符分隔两行：格式与扇区数一行，容量与可用空间一行。
+  return info + "\n容量 " + imageSizeText(image_.capacity) + " · 可用 " + imageSizeText(image_.freeSpace);
 }
 
 void FileManagerController::loadKinds() {

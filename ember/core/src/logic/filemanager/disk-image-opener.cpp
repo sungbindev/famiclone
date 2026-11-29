@@ -194,7 +194,9 @@ const std::vector<BlankImageKind>& blankImageKinds() {
     std::vector<BlankImageKind> result;
     for (const FatBlankParameters& parameters : FAT_BLANKS) result.push_back(BlankImageKind{parameters.id, parameters.title, "img"});
     result.push_back(BlankImageKind{"appledos33", "5.25 英寸 140 KB（Apple DOS 3.3）", "dsk"});
+    result.push_back(BlankImageKind{"appledos33_160", "5.25 英寸 160 KB（Apple DOS 3.3）", "dsk"});
     result.push_back(BlankImageKind{"prodos", "5.25 英寸 140 KB（ProDOS）", "po"});
+    result.push_back(BlankImageKind{"prodos_160", "5.25 英寸 160 KB（ProDOS）", "po"});
     result.push_back(BlankImageKind{"pyramid", "5.25 英寸 140 KB（金字塔 PEC-9588）", "nib"});
     return result;
   }();
@@ -214,17 +216,20 @@ std::vector<std::uint8_t> createBlankImage(const std::string& kindId, const api:
     if (!nib) throw shared::CoreError(api::ERROR_UNSUPPORTED, "金字塔镜像编码失败");
     return std::move(*nib);
   }
-  constexpr unsigned tracks = 35;
-  std::vector<std::uint8_t> image(PYRAMID_IMAGE_SIZE, 0);
-  std::vector<std::uint8_t> linear(PYRAMID_IMAGE_SIZE, 0);
-  if (kindId == "appledos33") {
-    AppleDosFileSystem::format(linear, tracks);
-    appleFromLinear(image, linear, AppleOrder::Dos, AppleOrder::Dos, tracks);
-    return image;
-  }
-  if (kindId == "prodos") {
-    ProDosFileSystem::format(linear, "BLANK");
-    appleFromLinear(image, linear, AppleOrder::ProDos, AppleOrder::ProDos, tracks);
+  // 160 KB 的盘是 40 道，140 KB 是 35 道；每道 16 个扇区、每扇区 256 字节。
+  const bool apple = kindId == "appledos33" || kindId == "appledos33_160" || kindId == "prodos" || kindId == "prodos_160";
+  if (apple) {
+    const unsigned tracks = (kindId == "appledos33_160" || kindId == "prodos_160") ? 40 : 35;
+    const std::size_t size = static_cast<std::size_t>(tracks) * 16 * 256;
+    std::vector<std::uint8_t> image(size, 0);
+    std::vector<std::uint8_t> linear(size, 0);
+    if (kindId == "appledos33" || kindId == "appledos33_160") {
+      AppleDosFileSystem::format(linear, tracks);
+      appleFromLinear(image, linear, AppleOrder::Dos, AppleOrder::Dos, tracks);
+    } else {
+      ProDosFileSystem::format(linear, "BLANK");
+      appleFromLinear(image, linear, AppleOrder::ProDos, AppleOrder::ProDos, tracks);
+    }
     return image;
   }
   throw shared::CoreError(api::ERROR_UNSUPPORTED, "没有这种空白镜像：" + kindId);

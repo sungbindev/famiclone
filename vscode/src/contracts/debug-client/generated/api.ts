@@ -122,7 +122,7 @@ export interface FilemanagerEntryInfo {
 
 /** 一种能新建的空白镜像。 */
 export interface FilemanagerBlankKind {
-  /** 标识：fat1440、fat720、fat2880、fat1200、fat360、appledos33、prodos、pyramid（金字塔 PEC-9588，扩展名 nib，266240 字节，已格式化） */
+  /** 标识：fat1440、fat720、fat2880、fat1200、fat360、appledos33（140 KB）、appledos33_160（160 KB）、prodos（140 KB）、prodos_160（160 KB）、pyramid（金字塔 PEC-9588，扩展名 nib，266240 字节，已格式化） */
   id: string;
   /** 界面显示的名称 */
   title: string;

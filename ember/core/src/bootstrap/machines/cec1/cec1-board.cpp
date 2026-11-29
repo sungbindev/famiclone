@@ -11,12 +11,12 @@
 
 #include "bootstrap/machines/cec1/cec1-board.hpp"
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "bootstrap/machines/cec1/cec1-font.hpp"
+#include "bootstrap/machines/common/dram-power-up.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
@@ -123,8 +123,9 @@ Cec1Board::Cec1Board(std::vector<std::uint8_t> rom, const hw::Clock& clock, logi
 
 void Cec1Board::reset(bool power) {
   if (power) {
-    std::fill(ram_.begin(), ram_.end(), std::uint8_t{0});
-    std::fill(languageCard_.begin(), languageCard_.end(), std::uint8_t{0});
+    // 真机的 DRAM 上电不归零：填入固定种子的伪随机值（ROM 开机会自己清屏画封面）。
+    const std::uint32_t state = fillDramPowerUp(ram_, 0x7A9E31C5U);
+    fillDramPowerUp(languageCard_, state);
   }
   switches_ = Switches{};
   tapeOutput_ = false;

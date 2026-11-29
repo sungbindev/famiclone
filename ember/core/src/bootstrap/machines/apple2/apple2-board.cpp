@@ -11,11 +11,11 @@
 
 #include "bootstrap/machines/apple2/apple2-board.hpp"
 
-#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
 
+#include "bootstrap/machines/common/dram-power-up.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
@@ -73,8 +73,9 @@ Apple2Board::Apple2Board(std::vector<std::uint8_t> rom, const std::array<std::ui
 
 void Apple2Board::reset(bool power) {
   if (power) {
-    std::fill(ram_.begin(), ram_.end(), std::uint8_t{0});
-    std::fill(languageCard_.begin(), languageCard_.end(), std::uint8_t{0});
+    // 真机的 DRAM 上电不归零：填入固定种子的伪随机值，开机画面是每次相同的杂字符。
+    const std::uint32_t state = fillDramPowerUp(ram_, 0x1D872B41U);
+    fillDramPowerUp(languageCard_, state);
   }
   switches_ = Switches{};
   tapeOutput_ = false;

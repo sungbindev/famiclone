@@ -91,7 +91,7 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
 
   /**
    * 复位。
-   * @param power 上电时主存与语言卡存储清零，软开关回到默认值；软复位只让软开关回到默认值。
+   * @param power 上电时主存与语言卡存储填入伪随机值（真机的 DRAM 上电不归零），软开关回到默认值；软复位只让软开关回到默认值。
    */
   void reset(bool power);
 

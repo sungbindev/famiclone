@@ -72,6 +72,10 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
   static constexpr contracts::hardware::MasterTime CPU_TICKS_PER_CYCLE = 14;
   /** 每行的 CPU 周期数。 */
   static constexpr contracts::hardware::MasterTime CYCLES_PER_LINE = 65;
+  /** 每行末尾被拉长的周期多占的主时钟周期数（真机每 65 周期有一个长周期）。 */
+  static constexpr contracts::hardware::MasterTime LINE_STRETCH_TICKS = 2;
+  /** 一行占的主时钟周期数：64×14+16=912。 */
+  static constexpr contracts::hardware::MasterTime MASTER_TICKS_PER_LINE = CYCLES_PER_LINE * CPU_TICKS_PER_CYCLE + LINE_STRETCH_TICKS;
   /** 软驱盘片上一个位的时间：4 个 CPU 周期（主时钟周期数，带小数）。 */
   static constexpr double DISK_BIT_TICKS = 4.0 * CPU_TICKS_PER_CYCLE;
   /** 马达关指令之后到真正停转的时间：1 秒（主时钟周期数）。 */
@@ -101,7 +105,7 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
   void run(contracts::hardware::MasterTime ticks) override;
   void runFrame() override;
   [[nodiscard]] contracts::hardware::FrameBuffer frame() const override { return video_.frame(); }
-  [[nodiscard]] double framesPerSecond() const override { return MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE * CYCLES_PER_LINE * logic::hardware::VideoApple2::SCANLINES_PER_FRAME); }
+  [[nodiscard]] double framesPerSecond() const override { return MASTER_CLOCK_HZ / static_cast<double>(MASTER_TICKS_PER_LINE * logic::hardware::VideoApple2::SCANLINES_PER_FRAME); }
   [[nodiscard]] unsigned audioSampleRate() const override { return logic::hardware::Apu2a03::SAMPLE_RATE; }
   void takeAudio(std::vector<float>& samples) override;
   void setButtons(unsigned port, std::uint8_t buttons) override;

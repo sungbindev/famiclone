@@ -121,7 +121,8 @@ hw::BusRead Apple2Board::read(std::uint16_t address) {
     case Location::Kind::None:
       break;
   }
-  return hw::releaseBus();
+  // 空槽与扩展 ROM 区没有设备驱动数据线，读到的是视频扫描器正在取的字节（浮空总线）。
+  return hw::driveBus(floatingBus());
 }
 
 hw::BusRead Apple2Board::peek(std::uint16_t address) {
@@ -181,43 +182,47 @@ hw::BusRead Apple2Board::readIo(std::uint8_t reg, bool side) {
         tapeOutput_ = !tapeOutput_;
         tape_.drive(tapeOutput_);
       }
-      return hw::releaseBus();
+      return hw::driveBus(floatingBus());
     case GROUP_SPEAKER:
       if (side) speaker_.toggle(clock_.now());
-      return hw::releaseBus();
+      return hw::driveBus(floatingBus());
     case GROUP_VIDEO:
       if (side) accessVideoSwitch(reg);
-      return hw::releaseBus();
+      return hw::driveBus(floatingBus());
     case GROUP_INPUT: {
+      // 游戏输入只驱动位 7，低 7 位是浮空总线。
+      const auto input = [&](bool level) { return hw::driveBus(static_cast<std::uint8_t>((level ? 0x80U : 0U) | (floatingBus() & 0x7FU))); };
       switch (reg & 0x07U) {
         case 0x0:
-          return hw::driveBus(side && tape_.level() ? 0x80 : 0x00);
+          return input(side && tape_.level());
         case 0x1:
-          return hw::driveBus((button0_ || keyboard_.openApple()) ? 0x80 : 0x00);
+          return input(button0_ || keyboard_.openApple());
         case 0x2:
-          return hw::driveBus((button1_ || keyboard_.solidApple()) ? 0x80 : 0x00);
+          return input(button1_ || keyboard_.solidApple());
         case 0x3:
           // 第三个输入接的是 Shift 键。
-          return hw::driveBus(keyboard_.shiftDown() ? 0x80 : 0x00);
+          return input(keyboard_.shiftDown());
         default:
-          return hw::driveBus(paddleTiming((reg & 0x07U) - 4U) ? 0x80 : 0x00);
+          return input(paddleTiming((reg & 0x07U) - 4U));
       }
     }
     case GROUP_PADDLE_TRIGGER:
       if (side) paddleTrigger_ = clock_.now();
-      return hw::releaseBus();
+      return hw::driveBus(floatingBus());
     case GROUP_LANGUAGE_CARD:
-      if (side) accessLanguageCard(reg);
-      return hw::releaseBus();
+      if (side) accessLanguageCard(reg, false);
+      return hw::driveBus(floatingBus());
     case GROUP_DISK: {
       if (!side) return hw::releaseBus();
       const std::optional<std::uint8_t> value = disk_.read(reg & 0x0FU);
-      return value.has_value() ? hw::driveBus(*value) : hw::releaseBus();
+      return value.has_value() ? hw::driveBus(*value) : hw::driveBus(floatingBus());
     }
     default:
-      return hw::releaseBus();
+      return hw::driveBus(floatingBus());
   }
 }
+
+std::uint8_t Apple2Board::floatingBus() const { return video_ != nullptr ? video_->floatingBusByte() : 0; }
 
 void Apple2Board::writeIo(std::uint8_t reg, std::uint8_t value) {
   const std::uint8_t group = reg >> 4;
@@ -239,7 +244,7 @@ void Apple2Board::writeIo(std::uint8_t reg, std::uint8_t value) {
       paddleTrigger_ = clock_.now();
       break;
     case GROUP_LANGUAGE_CARD:
-      accessLanguageCard(reg);
+      accessLanguageCard(reg, true);
       break;
     case GROUP_DISK:
       disk_.write(reg & 0x0FU, value);
@@ -270,13 +275,21 @@ void Apple2Board::accessVideoSwitch(std::uint8_t reg) {
   }
 }
 
-void Apple2Board::accessLanguageCard(std::uint8_t reg) {
-  const bool odd = (reg & 1U) != 0;
+void Apple2Board::accessLanguageCard(std::uint8_t reg, bool write) {
   switches_.lcBank2 = (reg & 0x08U) == 0;
-  // A1A0 为 00 与 11 读 RAM，01 与 10 读 ROM；写允许就是地址位 0。
+  // 写访问只换 bank，不改读/写模式与写允许计数。
+  if (write) return;
+  // A1A0 为 00 与 11 读 RAM，01 与 10 读 ROM。
   const unsigned mode = reg & 3U;
   switches_.lcReadRam = mode == 0 || mode == 3;
-  switches_.lcWriteRam = odd;
+  // 真机规则：连续两次读奇数地址才打开写允许；读偶数地址立即禁止写并清零计数。
+  if ((reg & 1U) != 0) {
+    if (switches_.lcPreWrite < 2) ++switches_.lcPreWrite;
+    switches_.lcWriteRam = switches_.lcPreWrite >= 2;
+  } else {
+    switches_.lcPreWrite = 0;
+    switches_.lcWriteRam = false;
+  }
 }
 
 // ---------------------------------------------------------------- 视频与手柄

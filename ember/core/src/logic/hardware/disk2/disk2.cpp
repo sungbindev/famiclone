@@ -28,9 +28,6 @@ constexpr unsigned REGISTER_Q6_LOW = 12;
 constexpr unsigned REGISTER_Q6_HIGH = 13;
 constexpr unsigned REGISTER_Q7_LOW = 14;
 constexpr unsigned REGISTER_Q7_HIGH = 15;
-constexpr std::uint8_t WRITE_PROTECT_BIT = 0x80;
-/** 一个数据寄存器移出的位数。 */
-constexpr unsigned BITS_PER_BYTE = 8;
 /** 没有盘片时读头读到的杂波，一圈的位数。 */
 constexpr std::size_t NOISE_TRACK_BITS = 50000;
 
@@ -57,6 +54,7 @@ void Disk2::reset(bool power) {
   q6_ = false;
   q7_ = false;
   latch_ = 0;
+  readLatch_ = 0;
   cursor_ = 0;
   dropCaches();
   if (power) halfTrack_ = 0;
@@ -88,38 +86,44 @@ std::optional<std::uint8_t> Disk2::access(unsigned registerNumber, bool isWrite,
       updateMotor();
       break;
     case REGISTER_Q6_LOW:
+      // 切回移位态：写模式下移位寄存器从下一个位时间起自由移出，不重新装载。
       q6_ = false;
-      // 写模式下切回移位态：数据寄存器的 8 位从下一个位开始移出。
-      if (q7_) {
-        shiftReg_ = latch_;
-        shiftLeft_ = BITS_PER_BYTE;
-      }
       break;
     case REGISTER_Q6_HIGH:
       q6_ = true;
-      if (q7_ && isWrite) latch_ = value;
+      if (q7_ && isWrite) {
+        // 装入态写：数据同时进锁存器与移位寄存器。
+        latch_ = value;
+        shiftReg_ = value;
+      } else if (spinning()) {
+        // 检测写保护：锁存器饱和为全 1（写保护）或全 0，并清零移位寄存器与锁存保持；
+        // 盘片没转时锁存器保持现状不动。
+        readLatch_ = drive_->inserted() && drive_->writeProtected() ? 0xFFU : 0x00U;
+        readShift_ = 0;
+        latchDelay_ = 0;
+      }
       break;
     case REGISTER_Q7_LOW:
       if (q7_) finishWrite();
       q7_ = false;
-      readShift_ = 0;
-      readReady_ = false;
       break;
     case REGISTER_Q7_HIGH:
       if (!q7_) {
         q7_ = true;
-        shiftLeft_ = 0;
         sessionDirty_ = false;
       }
-      if (q6_ && isWrite) latch_ = value;
+      if (q6_ && isWrite) {
+        latch_ = value;
+        shiftReg_ = value;
+      }
       break;
     default:
       setPhase(registerNumber >> 1, (registerNumber & 1U) != 0);
       break;
   }
   if ((registerNumber & 1U) != 0) return std::nullopt;
+  // 偶数编号一律返回数据锁存器：检写保护时它已饱和为全 1 或全 0。
   if (q7_) return latch_;
-  if (q6_) return static_cast<std::uint8_t>(drive_ != nullptr && drive_->exists() && drive_->inserted() && drive_->writeProtected() ? WRITE_PROTECT_BIT : 0);
   return readData();
 }
 
@@ -135,8 +139,6 @@ void Disk2::setPhase(unsigned phase, bool on) {
   const int next = std::clamp(static_cast<int>(halfTrack_) + direction, 0, static_cast<int>(MAX_HALF_TRACK));
   if (static_cast<unsigned>(next) == halfTrack_) return;
   halfTrack_ = static_cast<unsigned>(next);
-  readShift_ = 0;
-  readReady_ = false;
   if (drive_ != nullptr) drive_->setCylinder(track());
 }
 
@@ -168,8 +170,8 @@ void Disk2::refreshMedia() {
 void Disk2::dropCaches() {
   for (auto& ring : rings_) ring.clear();
   readShift_ = 0;
-  readReady_ = false;
-  shiftLeft_ = 0;
+  latchDelay_ = 0;
+  headWindow_ = 0;
   sessionDirty_ = false;
 }
 
@@ -238,32 +240,29 @@ std::vector<std::uint8_t>& Disk2::trackBits(unsigned index) {
 void Disk2::advance() {
   const auto target = static_cast<std::int64_t>(static_cast<double>(scheduler_.now()) / ticksPerBit_);
   if (!spinning()) {
-    // 盘片没转：位置不重要，读写状态清掉。
+    // 盘片没转：位置不重要，锁存器保持现状（真机马达停转后数据寄存器保持）。
     cursor_ = target;
-    readShift_ = 0;
-    readReady_ = false;
-    shiftLeft_ = 0;
     return;
   }
   if (target <= cursor_) return;
   std::vector<std::uint8_t>& ring = trackBits(ringIndex());
   const auto ringBits = static_cast<std::int64_t>(ring.size());
-  // 读模式下隔了超过一圈没有访问：只需要转最后一圈。
-  if (!q7_ && target - cursor_ > ringBits) {
-    cursor_ = target - ringBits;
+  // 隔了很久没访问：只补最后一段（够移位器重新同步到下一个完整字节），位置不变。
+  constexpr std::int64_t RESYNC_BITS = 100;
+  if (target - cursor_ > RESYNC_BITS && !(q7_ && !q6_)) {
+    cursor_ = target - RESYNC_BITS;
     readShift_ = 0;
+    latchDelay_ = 0;
+    headWindow_ = 0;
   }
-  const bool writable = q7_ && hasDisk() && !drive_->writeProtected();
+  const bool writable = q7_ && !q6_ && hasDisk() && !drive_->writeProtected();
   for (; cursor_ < target; ++cursor_) {
     const auto position = static_cast<std::size_t>(cursor_ % ringBits);
     if (q7_) {
-      std::uint8_t out = 0;
-      if (shiftLeft_ > 0) {
-        out = static_cast<std::uint8_t>((shiftReg_ >> 7) & 1U);
-        shiftReg_ = static_cast<std::uint8_t>(shiftReg_ << 1);
-        --shiftLeft_;
-      }
+      // 移位态：每个位时间自由移出一位，移完后继续写 0 位；装入态不写。
       if (!writable) continue;
+      const std::uint8_t out = static_cast<std::uint8_t>((shiftReg_ >> 7) & 1U);
+      shiftReg_ = static_cast<std::uint8_t>(shiftReg_ << 1);
       ring[position] = out;
       if (!sessionDirty_) {
         sessionDirty_ = true;
@@ -274,23 +273,36 @@ void Disk2::advance() {
       ++sessionBits_;
       continue;
     }
-    // 读：数据寄存器从第一个 1 位起收满 8 位，读完的半字节最高位是 1。
+    // 读：读头位窗口里连续 4 个 0 时输出弱位（.woz 盘约三成概率为 1），否则输出前一个位。
     const unsigned bit = ring[position] != 0 ? 1U : 0U;
-    if (readShift_ == 0 && bit == 0) continue;
-    readShift_ = (readShift_ << 1) | bit;
-    if ((readShift_ & 0x80U) != 0) {
+    headWindow_ = static_cast<std::uint8_t>(((headWindow_ << 1) | bit) & 0x0FU);
+    unsigned out = 0;
+    if (headWindow_ != 0) {
+      out = (headWindow_ >> 1) & 1U;
+    } else if (woz_.has_value()) {
+      weakState_ ^= weakState_ << 13;
+      weakState_ ^= weakState_ >> 17;
+      weakState_ ^= weakState_ << 5;
+      out = weakState_ % 10U < 3U ? 1U : 0U;
+    }
+    readShift_ = ((readShift_ << 1) | out) & 0xFFU;
+    // 锁存保持：新字节收满后保持约 7 微秒；移位器全 0 时延长保持，不拿 0 覆盖锁存器。
+    if (latchDelay_ > 0) {
+      latchDelay_ -= 4;
+      if (latchDelay_ < 0) latchDelay_ = 0;
+      if (readShift_ == 0) latchDelay_ += 4;
+    }
+    if (latchDelay_ == 0) {
       readLatch_ = static_cast<std::uint8_t>(readShift_);
-      readReady_ = true;
-      readShift_ = 0;
+      if ((readShift_ & 0x80U) != 0) {
+        latchDelay_ = 7;
+        readShift_ = 0;
+      }
     }
   }
 }
 
-std::uint8_t Disk2::readData() {
-  if (!spinning() || !readReady_) return 0;
-  readReady_ = false;
-  return readLatch_;
-}
+std::uint8_t Disk2::readData() { return readLatch_; }
 
 void Disk2::finishWrite() {
   if (!sessionDirty_) return;

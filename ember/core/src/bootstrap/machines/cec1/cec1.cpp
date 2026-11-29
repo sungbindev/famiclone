@@ -46,11 +46,13 @@ Cec1Machine::Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::h
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       disk_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::appleFormatOf),
       board_(std::move(rom), scheduler_, keyboard_, disk_, speaker_, *tapeDeck_, parallel_, CPU_TICKS_PER_CYCLE),
-      video_(scheduler_, board_, CPU_TICKS_PER_CYCLE * CYCLES_PER_LINE),
+      video_(scheduler_, board_, MASTER_TICKS_PER_LINE, LINE_STRETCH_TICKS),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
   // 完整的 6502：ADC 与 SBC 支持十进制模式。
   cpu_.setDecimalMode(true);
+  // 真机每行 65 个周期里最后一个被拉长 2 拍：行内相位落在最后一格（≥64×14）的周期占 16 拍。
+  cpu_.setCycleTicks([this] { return scheduler_.now() % MASTER_TICKS_PER_LINE >= (CYCLES_PER_LINE - 1) * CPU_TICKS_PER_CYCLE ? CPU_TICKS_PER_CYCLE + LINE_STRETCH_TICKS : CPU_TICKS_PER_CYCLE; });
   board_.setVideo(video_);
   debug_.setVideoPosition([this] { return hw::VideoPosition{video_.frameCount(), video_.scanline(), 0}; });
   cpuBus_.mount(0x0000, 0xFFFF, board_);

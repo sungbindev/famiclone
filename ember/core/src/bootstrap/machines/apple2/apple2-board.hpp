@@ -14,8 +14,9 @@
  *         $D000-$FFFF：语言卡读 RAM 时读语言卡存储，否则读系统 ROM；
  *       写：$0000-$BFFF 写主存；$C000-$C0FF 写软开关与 I/O；$C100-$CFFF 忽略；
  *       $D000-$FFFF 语言卡写允许时写语言卡存储，否则忽略；
- *       语言卡（$C080-$C08F，读与写都算访问）：A3 为 0 选 bank 2（$D000-$DFFF），为 1 选 bank 1；
- *       A1A0 为 00 与 11 读 RAM、01 与 10 读 ROM；写允许就是 A0（奇数地址允许写、偶数地址禁止）；
+ *       语言卡（$C080-$C08F）：A3 为 0 选 bank 2（$D000-$DFFF），为 1 选 bank 1；
+ *       读访问：A1A0 为 00 与 11 读 RAM、01 与 10 读 ROM；连续两次读奇数地址才打开写允许，
+ *       读偶数地址立即禁止写并清零计数；写访问只换 bank，不改读/写模式与计数（真机规则）；
  *       软开关：$C000-$C00F 读键盘，写没有作用（//e 的存储开关在这两种机型上不存在）；
  *       $C010 读写清键盘标志，$C011-$C01F 读状态（位 7）：只有 $C011（语言卡 bank 2）与
  *       $C012（语言卡读 RAM）有定义，其余位读 0；
@@ -65,6 +66,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
     bool lcReadRam{false};
     bool lcWriteRam{false};
     bool lcBank2{true};
+    /** 连续读奇数地址的次数，到 2 打开写允许；读偶数地址清零。 */
+    unsigned lcPreWrite{0};
   };
 
   /** CPU 地址所在的位置，调试用。 */
@@ -114,6 +117,9 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
    */
   void setPaddles(std::uint8_t buttons);
 
+  /** 接入视频生成器（浮空总线读它扫描器正在取的字节）；不接时浮空总线读 0。 */
+  void setVideo(const logic::hardware::VideoApple2* video) { video_ = video; }
+
   /** CPU 读这个地址时读到的位置。 */
   [[nodiscard]] Location locateRead(std::uint16_t address) const;
 
@@ -128,8 +134,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   /** 读 $C000-$C0FF；side 为假时不产生副作用。 */
   contracts::hardware::BusRead readIo(std::uint8_t reg, bool side);
   void writeIo(std::uint8_t reg, std::uint8_t value);
-  /** 语言卡的一次访问（读或写）。 */
-  void accessLanguageCard(std::uint8_t reg);
+  /** 语言卡的一次访问：读访问改读/写模式与写允许计数，写访问只换 bank。 */
+  void accessLanguageCard(std::uint8_t reg, bool write);
   /** 显示开关与信号输出（$C050-$C05F）的访问。 */
   void accessVideoSwitch(std::uint8_t reg);
   /** $C011-$C01F 的状态位 7。 */
@@ -138,6 +144,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   [[nodiscard]] std::size_t languageCardOffset(std::uint16_t address) const;
   /** 模拟手柄 n 的计时是否还没结束。 */
   [[nodiscard]] bool paddleTiming(unsigned paddle) const;
+  /** 浮空总线：视频扫描器此刻正在取的字节；没接视频时读 0。 */
+  [[nodiscard]] std::uint8_t floatingBus() const;
 
   const contracts::hardware::Clock& clock_;
   logic::hardware::KeyboardApple2& keyboard_;
@@ -151,6 +159,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   std::vector<std::uint8_t> ram_;
   std::vector<std::uint8_t> languageCard_;
   Switches switches_;
+  /** 视频生成器，浮空总线用；不拥有。 */
+  const logic::hardware::VideoApple2* video_{nullptr};
 
   /** 磁带输出线当前的电平。 */
   bool tapeOutput_{false};

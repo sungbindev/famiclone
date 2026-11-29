@@ -98,6 +98,8 @@ struct DiskImageView {
   /** 文件系统的格式标识与显示名称。 */
   std::string format;
   std::string formatName;
+  /** 每道的扇区数（苹果 DOS 与金字塔 DOS）；不按苹果扇区算的文件系统为 0，概况行不显示。 */
+  int sectorsPerTrack{0};
   /** 文件系统的容量与可用空间（字节）。 */
   std::uint64_t capacity{0};
   std::uint64_t freeSpace{0};

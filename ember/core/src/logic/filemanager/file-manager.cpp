@@ -398,7 +398,8 @@ api::FilemanagerListResult FileManager::list(const api::FilemanagerListParams& p
   const std::unique_ptr<api::DiskFileSystem> fileSystem = openFileSystem(source.bytes, params.image);
   api::FilemanagerListResult result;
   const api::FileSystemTraits& traits = fileSystem->traits();
-  result.fileSystem = api::FileSystemInfo{traits.formatId, traits.formatName, traits.writable, traits.subdirectories};
+  result.fileSystem = api::FileSystemInfo{traits.formatId, traits.formatName, traits.writable, traits.subdirectories,
+                                          traits.sectorsPerTrack != 0 ? std::optional<std::int64_t>(traits.sectorsPerTrack) : std::nullopt};
   const api::FileSystemSpace space = fileSystem->space();
   result.capacity = static_cast<std::int64_t>(space.capacity);
   result.freeSpace = static_cast<std::int64_t>(space.free);

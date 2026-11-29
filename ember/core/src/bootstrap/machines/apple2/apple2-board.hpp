@@ -71,7 +71,10 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   struct Location {
     enum class Kind : std::uint8_t { Ram, LanguageCard, Rom, BootProm, Register, None };
     Kind kind{Kind::None};
-    /** 存储区里的偏移：Rom 是 ROM 文件里的偏移，BootProm 是引导 PROM 里的偏移，Register 是 $C000 起的偏移。 */
+    /**
+     * 存储区里的偏移：Rom 是 ROM 文件里的偏移，BootProm 是引导 PROM 里的偏移，
+     * Register 是 $C000 起的偏移。
+     */
     std::size_t offset{0};
   };
 
@@ -91,7 +94,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
 
   /**
    * 复位。
-   * @param power 上电时主存与语言卡存储填入伪随机值（真机的 DRAM 上电不归零），软开关回到默认值；软复位只让软开关回到默认值。
+   * @param power 上电时主存与语言卡存储填入伪随机值（真机的 DRAM 上电不归零），
+   * 软开关回到默认值；软复位只让软开关回到默认值。
    */
   void reset(bool power);
 

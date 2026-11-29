@@ -90,7 +90,7 @@ export interface FilemanagerImageNode {
 
 /** 一个镜像的文件系统。 */
 export interface FilemanagerFileSystemInfo {
-  /** 格式标识：fat12、fat16、appledos33、prodos、pascal（Apple Pascal，只读）、pyramid（金字塔 PEC-9588，只读） */
+  /** 格式标识：fat12、fat16、appledos33、appledos32（Apple DOS 3.2，只读）、prodos、pascal（Apple Pascal，只读）、pyramid（金字塔 PEC-9588，只读） */
   format: string;
   /** 界面显示的格式名称 */
   formatName: string;
@@ -98,6 +98,8 @@ export interface FilemanagerFileSystemInfo {
   writable: boolean;
   /** 有没有子目录：没有时不能新建文件夹，也不能移动文件 */
   subdirectories: boolean;
+  /** 每道的扇区数（苹果 DOS 3.3 是 16、DOS 3.2 是 13、金字塔 DOS 是 14）；不按苹果扇区算的文件系统（FAT、ProDOS、Pascal）为 null */
+  sectorsPerTrack: number | null;
 }
 
 /** 镜像里的一个文件或文件夹。 */

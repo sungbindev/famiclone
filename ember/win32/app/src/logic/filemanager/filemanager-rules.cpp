@@ -111,6 +111,7 @@ std::optional<ParsedList> parseList(const nlohmann::json& result) {
   const auto system = result.find("fileSystem");
   if (system == result.end() || !system->is_object()) return std::nullopt;
   if (!readString(*system, "format", list.format) || !readString(*system, "formatName", list.formatName) || !readBool(*system, "writable", list.writable) || !readBool(*system, "subdirectories", list.subdirectories)) return std::nullopt;
+  if (const auto sectors = system->find("sectorsPerTrack"); sectors != system->end() && sectors->is_number_integer()) list.sectorsPerTrack = static_cast<int>(sectors->get<std::int64_t>());
   if (const auto drive = result.find("drive"); drive != result.end() && drive->is_number_integer()) list.drive = static_cast<int>(drive->get<std::int64_t>());
   if (const auto reason = result.find("readOnlyReason"); reason != result.end() && reason->is_string()) list.readOnlyReason = reason->get<std::string>();
   std::uint64_t depth = 0;

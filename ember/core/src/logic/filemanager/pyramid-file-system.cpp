@@ -49,6 +49,7 @@ PyramidFileSystem::PyramidFileSystem(std::vector<std::uint8_t>& image) : image_(
   traits_.formatName = "金字塔 DOS";
   traits_.writable = false;
   traits_.subdirectories = false;
+  traits_.sectorsPerTrack = PYRAMID_SECTORS;
 }
 
 void PyramidFileSystem::format(std::vector<std::uint8_t>& image) {

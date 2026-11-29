@@ -293,7 +293,9 @@ void FileManagerController::showFolder(const std::string& folder) {
 
 std::string FileManagerController::floppyInfo() const {
   if (!image_.selected || image_.kind != contracts::kKindFloppy || image_.failed || image_.loading || image_.formatName.empty()) return {};
-  return image_.formatName + " · 容量 " + imageSizeText(image_.capacity) + " · 可用 " + imageSizeText(image_.freeSpace);
+  std::string info = image_.formatName;
+  if (image_.sectorsPerTrack > 0) info += " · 每道 " + std::to_string(image_.sectorsPerTrack) + " 扇区";
+  return info + " · 容量 " + imageSizeText(image_.capacity) + " · 可用 " + imageSizeText(image_.freeSpace);
 }
 
 void FileManagerController::loadKinds() {
@@ -324,6 +326,7 @@ void FileManagerController::loadImage() {
       image_.entries.clear();
       image_.format.clear();
       image_.formatName.clear();
+      image_.sectorsPerTrack = 0;
       image_.info.clear();
       image_.writable = false;
       image_.subdirectories = false;
@@ -337,6 +340,7 @@ void FileManagerController::loadImage() {
     image_.message.clear();
     image_.format = parsed->format;
     image_.formatName = parsed->formatName;
+    image_.sectorsPerTrack = parsed->sectorsPerTrack;
     image_.writable = parsed->writable;
     image_.subdirectories = parsed->subdirectories;
     image_.capacity = parsed->capacity;

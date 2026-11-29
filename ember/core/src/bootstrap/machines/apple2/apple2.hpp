@@ -49,7 +49,10 @@
 
 namespace ember::bootstrap {
 
-/** 苹果 II 主板的型号：原版（Integer BASIC、13 扇区引导 PROM）或 II+（Applesoft、16 扇区引导 PROM）。 */
+/**
+ * 苹果 II 主板的型号：原版（Integer BASIC、13 扇区引导 PROM）或 II+（Applesoft、
+ * 16 扇区引导 PROM）。
+ */
 struct Apple2Variant {
   /** 是否 II+。 */
   bool isPlus{false};

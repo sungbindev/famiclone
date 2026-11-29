@@ -59,6 +59,7 @@ AppleDosFileSystem::AppleDosFileSystem(std::vector<std::uint8_t>& image, const A
   traits_.formatName = identity.kind == AppleKind::Dos32 ? "Apple DOS 3.2" : "Apple DOS 3.3";
   traits_.writable = writable_;
   traits_.subdirectories = false;
+  traits_.sectorsPerTrack = static_cast<unsigned>(sectors_);
 }
 
 void AppleDosFileSystem::format(std::vector<std::uint8_t>& linear, unsigned tracks) {

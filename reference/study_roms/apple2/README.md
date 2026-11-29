@@ -19,7 +19,7 @@ Apple 没有官方发布过这些 ROM 的二进制，版权仍属 Apple；这里
 | 文件 | 用途 | 大小 | 来源 | MD5 |
 | --- | --- | --- | --- | --- |
 | `Apple2_Video.rom` | Apple II/II+ 原配文本字符点阵（前 512 字节是 64 个大写字形，位 6 在最左）；Ember 的苹果 II 机型用含小写的字库（增强 //e 的字形），没有采用这份 | 2048 | AppleWin `resource/Apple2_Video.rom` | `9AC0DC8C4D0002EB45B0B84BE0BDE5EC` |
-| `Apple2e_Enhanced_Video.rom` | 增强 //e 文本字符点阵（5×7，位 0 在最左），Ember 中华学习机文本屏字模用它生成 | 4096 | AppleWin `resource/Apple2e_Enhanced_Video.rom` | `9123FFF3442C0E688CC6816BE88DD4AB` |
+| `Apple2e_Enhanced_Video.rom` | 增强 //e 文本字符点阵（5×7，位 0 在最左），Ember 中华学习机与苹果 II 机型的文本屏字模都用它生成 | 4096 | AppleWin `resource/Apple2e_Enhanced_Video.rom` | `9123FFF3442C0E688CC6816BE88DD4AB` |
 
 ## Disk II 接口卡引导 PROM
 

@@ -45,7 +45,7 @@ struct DiskEntry {
 
 /** 一个文件系统的特性。 */
 struct FileSystemTraits {
-  /** 格式标识：fat12、fat16、appledos33、prodos、pascal、pyramid。 */
+  /** 格式标识：fat12、fat16、appledos33、appledos32、prodos、pascal、pyramid。 */
   std::string formatId;
   /** 界面显示的格式名称，如 FAT12、Apple DOS 3.3、ProDOS。 */
   std::string formatName;
@@ -53,6 +53,8 @@ struct FileSystemTraits {
   bool writable{true};
   /** 有没有子目录：没有时不能新建文件夹，也不能移动文件。 */
   bool subdirectories{true};
+  /** 每道的扇区数（苹果 DOS 与金字塔 DOS）；不按苹果扇区算的文件系统为 0，界面不显示。 */
+  unsigned sectorsPerTrack{0};
 };
 
 /** 文件系统的容量与可用空间（字节）：容量是能存放文件内容的全部空间（FAT 按簇、DOS 3.3 与金字塔 DOS 按扇区、ProDOS 按块）。 */

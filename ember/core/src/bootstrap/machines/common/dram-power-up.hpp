@@ -21,8 +21,8 @@ namespace ember::bootstrap {
 /**
  * 用伪随机字节填充一块 DRAM（上电内容）。
  * @param bytes 要填充的存储。
- * @param state 伪随机发生器的状态（非零种子）；填充后带出新状态，多块存储依次填充时传入上一次的返回值，
- * 各块的内容不同。
+ * @param state 伪随机发生器的状态（非零种子）；填充后带出新状态，
+ * 多块存储依次填充时传入上一次的返回值，各块的内容不同。
  * @return 填充后的发生器状态。
  */
 inline std::uint32_t fillDramPowerUp(std::span<std::uint8_t> bytes, std::uint32_t state) {

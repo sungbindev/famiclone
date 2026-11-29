@@ -47,7 +47,7 @@ Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> ro
       disk_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::appleFormatOf),
       bootProm_(variant.isPlus ? apple2_prom::BOOT_16 : apple2_prom::BOOT_13),
       board_(std::move(rom), bootProm_, scheduler_, keyboard_, disk_, speaker_, *tapeDeck_, CPU_TICKS_PER_CYCLE),
-      video_(scheduler_, board_, CPU_TICKS_PER_CYCLE * CYCLES_PER_LINE, logic::hardware::Apple2Charset::Upper),
+      video_(scheduler_, board_, CPU_TICKS_PER_CYCLE * CYCLES_PER_LINE),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
   // 完整的 6502：ADC 与 SBC 支持十进制模式。

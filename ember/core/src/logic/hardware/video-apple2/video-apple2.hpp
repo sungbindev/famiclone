@@ -8,12 +8,9 @@
  * 日期：2026-11-25
  * 备注：画面按扫描线结算：每过一条扫描线的时间（调度器事件）按此刻的显示开关与主存画出这一行，
  *       所以帧中间切换文本、图形、第 2 页与混合模式的效果都能显示；
- *       文本：每个字符 7×8 个点（见 apple2-font.hpp），字符发生器有两种（构造时选定）：
- *       含小写的（Apple2Charset::Full）字节的高两位决定显示方式：$00-$3F 反相、
+ *       文本：每个字符 7×8 个点（见 apple2-font.hpp），字节的高两位决定显示方式：$00-$3F 反相、
  *       $40-$7F 闪烁（约每 16 帧翻转一次）、$80-$FF 正常，
  *       $E0-$FF 显示小写字母与符号，其余显示大写字母与符号；
- *       只有大写的（Apple2Charset::Upper）没有小写字形，字形按字节的低 6 位取，
- *       $00-$3F 反相、$40-$7F 闪烁、$80-$FF 正常；
  *       高分辨率：每字节 7 个点（低位在左），每个点占两个半点，位 7 为 1 的字节整体延后半个点；
  *       颜色按理想方式取：连续亮三个半点以上显示为白，单独的点按起点相位显示为紫、蓝、绿、橙，
  *       两个同色的单独点之间补成同色，得到实心色块，不模拟电视机造成的色边；
@@ -48,9 +45,6 @@ struct Apple2VideoMode {
   bool colorEnabled{true};
 };
 
-/** 字符发生器：含小写字形的，或只有大写字形的。 */
-enum class Apple2Charset : std::uint8_t { Full, Upper };
-
 /** 视频生成器读取显示开关与主存的来源。 */
 class Apple2VideoSource {
  public:
@@ -78,9 +72,8 @@ class VideoApple2 final : public contracts::hardware::EventListener {
    * @param scheduler 调度器：每条扫描线结束时的事件登记在它上面。
    * @param source 主存与显示开关的来源，必须活到本对象销毁。
    * @param lineTicks 一条扫描线占的主时钟周期数。
-   * @param charset 字符发生器：含小写字形的，或只有大写字形的。
    */
-  VideoApple2(contracts::hardware::Scheduler& scheduler, const Apple2VideoSource& source, contracts::hardware::MasterTime lineTicks, Apple2Charset charset = Apple2Charset::Full);
+  VideoApple2(contracts::hardware::Scheduler& scheduler, const Apple2VideoSource& source, contracts::hardware::MasterTime lineTicks);
 
   VideoApple2(const VideoApple2&) = delete;
   VideoApple2& operator=(const VideoApple2&) = delete;
@@ -124,8 +117,6 @@ class VideoApple2 final : public contracts::hardware::EventListener {
   contracts::hardware::Scheduler& scheduler_;
   const Apple2VideoSource& source_;
   contracts::hardware::MasterTime lineTicks_;
-  /** 字符发生器。 */
-  Apple2Charset charset_;
   contracts::hardware::EventId event_{contracts::hardware::NO_EVENT};
   contracts::hardware::MasterTime frameStart_{0};
   /** 下一个要结算的扫描线（0 到 261）。 */

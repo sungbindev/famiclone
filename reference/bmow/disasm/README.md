@@ -1,6 +1,6 @@
 # Floppy Emu 固件反汇编工程
 
-BMOW Floppy Emu Model B 统一固件 `femu.bin`（250225A）的反汇编工程。目标是摸清固件结构，为「新增金字塔 40 磁道模拟模式」提供依据。方案见上级目录 `方案文档.md`，笔记见 `NOTES.md`。
+BMOW Floppy Emu Model B 统一固件 `femu.bin`（250225A）的反汇编工程。目标是摸清固件结构，为「新增金字塔 DSK 模拟模式」提供依据。补丁做法见上级目录 `patch/README.md`，笔记见 `NOTES.md`。
 
 ## 目录
 

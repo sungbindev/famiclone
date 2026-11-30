@@ -11,6 +11,8 @@
 
 #include "bootstrap/machines/cec1/cec1-board.hpp"
 
+#include "bootstrap/machines/common/z80-card.hpp"
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -232,7 +234,11 @@ void Cec1Board::write(std::uint16_t address, std::uint8_t value) {
     writeIo(static_cast<std::uint8_t>(address - IO_FIRST), value);
     return;
   }
-  if (address < HIGH_FIRST) return;
+  if (address < HIGH_FIRST) {
+    // 槽 1 的 Z80 卡：写 $C100-$C1FF 翻转活动 CPU；其余槽 ROM 区的写忽略。
+    if (z80Card_ != nullptr) z80Card_->toggle();
+    return;
+  }
   // 辅助零页开关为 1 时这段空间是辅存里的 ROM，写不进去。
   if (switches_.lcWriteRam && !switches_.altZeroPage) languageCard_[languageCardOffset(address)] = value;
 }

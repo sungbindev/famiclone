@@ -11,6 +11,8 @@
 
 #include "bootstrap/machines/apple2/apple2-board.hpp"
 
+#include "bootstrap/machines/common/z80-card.hpp"
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -140,7 +142,11 @@ void Apple2Board::write(std::uint16_t address, std::uint8_t value) {
     writeIo(static_cast<std::uint8_t>(address - IO_FIRST), value);
     return;
   }
-  if (address < HIGH_FIRST) return;
+  if (address < HIGH_FIRST) {
+    // 槽 4 的 Z80 卡：写 $C400-$C4FF 翻转活动 CPU；其余槽 ROM 区的写忽略。
+    if (z80Card_ != nullptr && address >= 0xC400 && address <= 0xC4FF) z80Card_->toggle();
+    return;
+  }
   if (switches_.lcWriteRam) languageCard_[languageCardOffset(address)] = value;
 }
 

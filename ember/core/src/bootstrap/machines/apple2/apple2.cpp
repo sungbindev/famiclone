@@ -38,7 +38,7 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 // ---------------------------------------------------------------- 装配
 
 Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, hw::FloppyActivity* floppyActivity,
-                             std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive)
+                             std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, bool withZ80Card)
     : cartridgeIrq_(irq_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
@@ -55,6 +55,12 @@ Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> ro
   // 真机每行 65 个周期里最后一个被拉长 2 拍：行内相位落在最后一格（≥64×14）的周期占 16 拍。
   cpu_.setCycleTicks([this] { return scheduler_.now() % MASTER_TICKS_PER_LINE >= (CYCLES_PER_LINE - 1) * CPU_TICKS_PER_CYCLE ? CPU_TICKS_PER_CYCLE + LINE_STRETCH_TICKS : CPU_TICKS_PER_CYCLE; });
   board_.setVideo(&video_);
+  if (withZ80Card) {
+    // Z80 每个 T 状态占 7 个主时钟拍（约 2.045 MHz，6502 的 2 倍），卡挂在槽 4。
+    z80Card_.emplace(cpuBus_, scheduler_, 4, 7);
+    board_.setZ80Card(&*z80Card_);
+    cpu_.setYield([this] { return z80Card_->z80Active(); });
+  }
   debug_.setVideoPosition([this] { return hw::VideoPosition{video_.frameCount(), video_.scanline(), 0}; });
   cpuBus_.mount(0x0000, 0xFFFF, board_);
   disk_.attachDrive(floppy_.get());
@@ -82,6 +88,7 @@ void Apple2Machine::powerOn() {
   board_.reset(true);
   disk_.reset(true);
   video_.reset(true);
+  if (z80Card_) z80Card_->reset();
   poweredOn_ = true;
   debug_.clearStopState();
   cpu_.reset(true);
@@ -101,14 +108,27 @@ void Apple2Machine::softReset() {
   board_.reset(false);
   disk_.reset(false);
   video_.reset(false);
+  if (z80Card_) z80Card_->reset();
   cpu_.reset(false);
   debug_.clearStopState();
 }
 
+void Apple2Machine::advanceCpu(hw::MasterTime ticks) {
+  const hw::MasterTime end = scheduler_.now() + ticks;
+  while (scheduler_.now() < end) {
+    const hw::MasterTime remain = end - scheduler_.now();
+    if (z80Card_ && z80Card_->z80Active()) {
+      z80Card_->runZ80(remain);
+    } else {
+      const hw::MasterTime cycles = (remain + CPU_TICKS_PER_CYCLE - 1) / CPU_TICKS_PER_CYCLE;
+      cpu_.run(static_cast<std::uint32_t>(cycles));
+    }
+  }
+}
+
 void Apple2Machine::run(hw::MasterTime ticks) {
   if (!poweredOn_ || ticks <= 0) return;
-  const hw::MasterTime cycles = (ticks + CPU_TICKS_PER_CYCLE - 1) / CPU_TICKS_PER_CYCLE;
-  cpu_.run(static_cast<std::uint32_t>(cycles));
+  advanceCpu(ticks);
 }
 
 void Apple2Machine::runFrame() {
@@ -116,6 +136,11 @@ void Apple2Machine::runFrame() {
   const std::uint64_t target = video_.frameCount() + 1;
   while (video_.frameCount() < target) {
     if (debug_.stopAtExecuteBreakpoint()) return;
+    if (z80Card_ && z80Card_->z80Active()) {
+      z80Card_->runZ80(MASTER_TICKS_PER_LINE);
+      if (debug_.hasPendingHit()) return;
+      continue;
+    }
     debug_.beforeInstruction();
     cpu_.run(1);
     if (debug_.hasPendingHit()) return;
@@ -217,10 +242,25 @@ hw::AddressTarget Apple2Machine::resolve(std::string_view space, std::uint32_t a
   return {"none", "", 0, "没有设备，读到总线上最近的值"};
 }
 
-std::vector<std::string> Apple2Machine::stateModules() const { return {"cpu", "board", "disk"}; }
+std::vector<std::string> Apple2Machine::stateModules() const {
+  if (z80Card_) return {"cpu", "z80", "board", "disk"};
+  return {"cpu", "board", "disk"};
+}
 
 std::vector<hw::StateField> Apple2Machine::readState(std::string_view module) const {
   if (module == "cpu") return debug_.readCpuState();
+  if (module == "z80" && z80Card_) {
+    const auto r = z80Card_->core().registers();
+    return {field("active", z80Card_->z80Active() ? 1 : 0, "Z80 是否活动（6502 挂起）"),
+            field("pc", r.pc, "程序计数器"),
+            field("sp", r.sp, "栈指针"),
+            field("af", (r.a << 8) | r.f, "A 与标志"),
+            field("bc", (r.b << 8) | r.c, "BC"),
+            field("de", (r.d << 8) | r.e, "DE"),
+            field("hl", (r.h << 8) | r.l, "HL"),
+            field("ix", r.ix, "IX"),
+            field("iy", r.iy, "IY")};
+  }
   if (module == "board") {
     const Apple2Board::Switches& state = board_.switches();
     return {field("text", state.text ? 1 : 0, "文本模式（$C050 关、$C051 开）"),
@@ -244,13 +284,37 @@ std::vector<hw::StateField> Apple2Machine::readState(std::string_view module) co
 
 void Apple2Machine::writeState(std::string_view module, std::span<const hw::StateField> fields) {
   if (module == "board" || module == "disk") throw shared::CoreError(hw::ERROR_INVALID_STATE, std::string(module) + " 的状态只读");
+  if (module == "z80" && z80Card_) {
+    auto r = z80Card_->core().registers();
+    for (const auto& f : fields) {
+      const auto v = static_cast<std::uint16_t>(f.value);
+      if (f.name == "pc") r.pc = v;
+      else if (f.name == "sp") r.sp = v;
+      else if (f.name == "af") { r.a = static_cast<std::uint8_t>(v >> 8); r.f = static_cast<std::uint8_t>(v); }
+      else if (f.name == "bc") { r.b = static_cast<std::uint8_t>(v >> 8); r.c = static_cast<std::uint8_t>(v); }
+      else if (f.name == "de") { r.d = static_cast<std::uint8_t>(v >> 8); r.e = static_cast<std::uint8_t>(v); }
+      else if (f.name == "hl") { r.h = static_cast<std::uint8_t>(v >> 8); r.l = static_cast<std::uint8_t>(v); }
+      else if (f.name == "ix") r.ix = v;
+      else if (f.name == "iy") r.iy = v;
+    }
+    z80Card_->core().setRegisters(r);
+    return;
+  }
   if (module != "cpu") throw shared::CoreError(hw::ERROR_INVALID_STATE, "没有这个状态模块：" + std::string(module));
   debug_.writeCpuState(fields);
 }
 
 hw::StepResult Apple2Machine::step(hw::StepUnit unit, std::uint64_t count, bool stopAtBreakpoints) {
   if (!poweredOn_ || count == 0) return {};
-  return debug_.step(unit, count, stopAtBreakpoints, {[&] { cpu_.run(1); }, [&] { return cpu_.registers().cycles; }, [&] { return video_.frameCount(); }, [&] { return video_.scanline(); }});
+  return debug_.step(unit, count, stopAtBreakpoints,
+                     {[&] {
+                       if (z80Card_ && z80Card_->z80Active()) {
+                         z80Card_->runZ80(7);  // 一个 T 状态的预算：恰好跑一条 Z80 指令
+                       } else {
+                         cpu_.run(1);
+                       }
+                     },
+                      [&] { return scheduler_.now(); }, [&] { return video_.frameCount(); }, [&] { return video_.scanline(); }});
 }
 
 std::vector<std::uint32_t> Apple2Machine::colorTable() const { return logic::hardware::VideoApple2::loresColors(); }

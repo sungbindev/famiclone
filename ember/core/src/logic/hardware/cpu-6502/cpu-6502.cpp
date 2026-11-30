@@ -92,6 +92,8 @@ void Cpu6502::reset(bool power) {
 std::uint32_t Cpu6502::run(std::uint32_t cycles) {
   const std::uint64_t start = cycles_;
   while (cycles_ - start < cycles) {
+    // 协处理卡接管总线时让出，在指令边界提前返回。
+    if (yield_ && yield_()) break;
     // KIL 停机：不再取指与访问总线，时钟照常走（画面与声音的事件继续触发），只能复位解除。
     if (jammed_) {
       clock_.advance(cycleTicks());

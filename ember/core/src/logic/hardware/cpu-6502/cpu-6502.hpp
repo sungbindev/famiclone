@@ -65,6 +65,12 @@ class Cpu6502 final : public contracts::hardware::Cpu {
    */
   void setCycleTicks(std::function<contracts::hardware::MasterTime()> provider) { cycleTicks_ = std::move(provider); }
 
+  /**
+   * 设置让出条件：每条指令执行前检查，成立时 run 提前返回（协处理卡接管总线时用）；
+   * 传空函数取消。
+   */
+  void setYield(std::function<bool()> predicate) { yield_ = std::move(predicate); }
+
  private:
   /** 内存操作的访问方式：决定带索引的寻址是否一定做一次修正前的空读。 */
   enum class Access : std::uint8_t { Read, Write, Modify };
@@ -134,6 +140,8 @@ class Cpu6502 final : public contracts::hardware::Cpu {
   bool jammed_{false};
   /** 逐周期时长的提供者，空时按时钟域固定分频。 */
   std::function<contracts::hardware::MasterTime()> cycleTicks_;
+  /** 让出条件，空时不让出。 */
+  std::function<bool()> yield_;
 
   // 中断采样：每个周期结束时更新，“prev”是上一个周期结束时的值。
   contracts::hardware::InterruptObserver* observer_{nullptr};

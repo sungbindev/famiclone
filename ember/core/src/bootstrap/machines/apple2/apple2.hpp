@@ -31,6 +31,7 @@
 
 #include "bootstrap/machines/apple2/apple2-board.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/machines/common/z80-card.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/machine.hpp"
 #include "logic/hardware/apu-2a03/apu-2a03.hpp"
@@ -92,7 +93,7 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
    * @throws shared::CoreError hardware.invalidArgument：ROM 大小不对。
    */
   explicit Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
-                         std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr);
+                         std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, bool withZ80Card = false);
   ~Apple2Machine() override;
 
   Apple2Machine(const Apple2Machine&) = delete;
@@ -185,10 +186,15 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
   Apple2Board board_;
   logic::hardware::VideoApple2 video_;
   logic::hardware::Cpu6502 cpu_;
+  /** Z80 协处理卡（槽 4）；装卡时才有。 */
+  std::optional<Z80Card> z80Card_;
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 
   bool poweredOn_{false};
+
+  /** 按活动 CPU 推进主时钟：Z80 活动时跑卡，否则跑 6502。 */
+  void advanceCpu(contracts::hardware::MasterTime ticks);
 };
 
 }  // namespace ember::bootstrap

@@ -70,6 +70,8 @@
 
 namespace ember::bootstrap {
 
+class Z80Card;
+
 /** 中华学习机 CEC-I 的主板。 */
 class Cec1Board final : public contracts::hardware::BusDevice, public logic::hardware::Apple2VideoSource {
  public:
@@ -162,6 +164,9 @@ class Cec1Board final : public contracts::hardware::BusDevice, public logic::har
   /** 接上视频生成器，$C019 的垂直消隐位从它取；必须活到本对象销毁。 */
   void setVideo(const logic::hardware::VideoApple2& video) { video_ = &video; }
 
+  /** 接入 Z80 协处理卡（槽 1，真机唯一的扩展槽）：写 $C100-$C1FF 翻转活动 CPU；不接时这些写忽略。 */
+  void setZ80Card(Z80Card* card) { z80Card_ = card; }
+
   /**
    * 模拟手柄与按键：按手柄的按键掩码设置（方向键对应模拟手柄 0 的横向与手柄 1 的纵向，
    * A 与 B 是按键 0 与 1，选择与开始是按键 2）。
@@ -211,6 +216,8 @@ class Cec1Board final : public contracts::hardware::BusDevice, public logic::har
   logic::hardware::PrinterText text_;
   contracts::hardware::MasterTime cpuTicksPerCycle_;
   const logic::hardware::VideoApple2* video_{nullptr};
+  /** Z80 协处理卡（槽 1）；不拥有，为空时没有卡。 */
+  Z80Card* z80Card_{nullptr};
 
   std::vector<std::uint8_t> rom_;
   std::vector<std::uint8_t> ram_;

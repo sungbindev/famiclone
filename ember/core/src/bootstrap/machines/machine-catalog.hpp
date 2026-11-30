@@ -43,11 +43,16 @@ class MachineCatalog final : public contracts::runtime::MachineFactory {
   [[nodiscard]] std::unique_ptr<contracts::hardware::Machine> create(const std::string& host) const override;
   [[nodiscard]] std::unique_ptr<contracts::hardware::Machine> createWithRom(const std::string& machine, std::vector<std::uint8_t> rom) const override;
 
+  /** 下一次创建苹果类机型（apple2、apple2plus、cec1）时是否装 Z80 卡；由 machines 模块按机型状态设置。 */
+  void setZ80Card(bool enabled) { z80Card_ = enabled; }
+
  private:
   std::shared_ptr<contracts::hardware::PrinterOutput> printerOutput_;
   std::shared_ptr<contracts::hardware::FloppyActivity> floppyActivity_;
   std::shared_ptr<logic::hardware::TapeDeck> tapeDeck_ = std::make_shared<logic::hardware::TapeDeck>();
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive_ = std::make_shared<logic::hardware::StandardFloppyDrive>();
+  /** 创建苹果类机型时是否装 Z80 卡。 */
+  bool z80Card_{false};
 };
 
 }  // namespace ember::bootstrap

@@ -44,6 +44,8 @@
 
 namespace ember::bootstrap {
 
+class Z80Card;
+
 /** 苹果 II/II+ 的主板。 */
 class Apple2Board final : public contracts::hardware::BusDevice, public logic::hardware::Apple2VideoSource {
  public:
@@ -120,6 +122,9 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   /** 接入视频生成器（浮空总线读它扫描器正在取的字节）；不接时浮空总线读 0。 */
   void setVideo(const logic::hardware::VideoApple2* video) { video_ = video; }
 
+  /** 接入 Z80 协处理卡（槽 4）：写 $C400-$C4FF 翻转活动 CPU；不接时这些写忽略。 */
+  void setZ80Card(Z80Card* card) { z80Card_ = card; }
+
   /** CPU 读这个地址时读到的位置。 */
   [[nodiscard]] Location locateRead(std::uint16_t address) const;
 
@@ -161,6 +166,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   Switches switches_;
   /** 视频生成器，浮空总线用；不拥有。 */
   const logic::hardware::VideoApple2* video_{nullptr};
+  /** Z80 协处理卡（槽 4）；不拥有，为空时没有卡。 */
+  Z80Card* z80Card_{nullptr};
 
   /** 磁带输出线当前的电平。 */
   bool tapeOutput_{false};

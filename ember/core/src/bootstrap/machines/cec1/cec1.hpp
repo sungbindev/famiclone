@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "bootstrap/machines/cec1/cec1-board.hpp"
+#include "bootstrap/machines/common/z80-card.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/machine.hpp"
@@ -81,7 +82,7 @@ class Cec1Machine final : public contracts::hardware::Machine, private contracts
    * @throws shared::CoreError hardware.invalidArgument：ROM 大小不对。
    */
   explicit Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
-                       std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::PrinterOutput* printerOutput = nullptr);
+                       std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::PrinterOutput* printerOutput = nullptr, bool withZ80Card = false);
   ~Cec1Machine() override;
 
   Cec1Machine(const Cec1Machine&) = delete;
@@ -178,10 +179,15 @@ class Cec1Machine final : public contracts::hardware::Machine, private contracts
   Cec1Board board_;
   logic::hardware::VideoApple2 video_;
   logic::hardware::Cpu6502 cpu_;
+  /** Z80 协处理卡（槽 1）；装卡时才有。 */
+  std::optional<Z80Card> z80Card_;
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 
   bool poweredOn_{false};
+
+  /** 按活动 CPU 推进主时钟：Z80 活动时跑卡，否则跑 6502。 */
+  void advanceCpu(contracts::hardware::MasterTime ticks);
 };
 
 }  // namespace ember::bootstrap

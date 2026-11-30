@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "../support/real-rom-support.hpp"
+#include "logic/filemanager/pyramid-file-system.hpp"
 
 namespace {
 
@@ -169,5 +170,30 @@ TEST_P(Pec586Roms, AKeyPressLeavesTheSplashForAMenuInTextMode) {
 }
 
 INSTANTIATE_TEST_SUITE_P(Pyramid, Pec586Roms, ::testing::Values("pec586.rom", "pec686f.rom"));
+
+// 空白 .dsk 上 SAVE 一个 BASIC 程序：写盘后回读要能认出扇区（数据道被写回镜像），不能报 I/O ERROR。
+// 回归：写模式下移位器若只在移位态（Q6L）移出、装入态停顿，每个半字节会缺尾，写出的数据场解不出，回读找不到地址场。
+TEST(Pyramid, SavingToABlankDskWritesTheDataTrackBack) {
+  const auto rom = readMachineRom("pec9588.rom");
+  if (rom.empty()) GTEST_SKIP() << "没有找到 ember/roms/pec9588.rom";
+  RealRomBench bench;
+  bench.bootMachine("pec9588", rom);
+  ASSERT_TRUE(bench.run(300));
+  bench.tap("Enter", 8, 200);
+  bench.tap("Digit6", 8, 300);  // 主菜单 6：磁盘操作系统
+  std::vector<std::uint8_t> blank(143360, 0);
+  ember::logic::filemanager::PyramidFileSystem::format(blank);
+  bench.runtime->useMachine([&](hw::Machine& machine) { machine.floppyDrive(0)->insertImage(blank, false, "blank.dsk"); });
+  for (const char* key : {"KeyS", "KeyA", "KeyV", "KeyE", "Space", "KeyH", "KeyE", "KeyL", "KeyL", "KeyO"}) bench.tap(key, 8, 8);
+  bench.tap("Enter", 8, 8);
+  ASSERT_TRUE(bench.run(400));
+  bench.dump("pec9588-save-blank");
+  std::vector<std::uint8_t> image;
+  bench.runtime->useMachine([&](hw::Machine& machine) { image = machine.floppyDrive(0)->image(); });
+  // 数据道（1 到 16 道）里应有写回的程序内容；写坏时 finishWrite 解不出扇区，这些道保持全 0。
+  bool dataWritten = false;
+  for (std::size_t index = 14 * 256; index < 17 * 14 * 256 && !dataWritten; ++index) dataWritten = image[index] != 0;
+  EXPECT_TRUE(dataWritten) << "SAVE 之后数据道应被写回镜像（回读能认出扇区）";
+}
 
 }  // namespace

@@ -164,15 +164,14 @@ TEST(Disk2Lss, ShiftWritePutsBitsOnTheTrackAndWritesBack) {
   EXPECT_EQ(image[15], 0xFF);
 }
 
-TEST(Disk2Lss, LoadModeDoesNotWriteWhileHeld) {
+TEST(Disk2Lss, WriteModeShiftsEvenWhileLoadModeIsHeld) {
   Rig rig;
   rig.disk.read(Q7_HIGH);
-  rig.disk.write(Q6_HIGH, 0xFF);  // 装入态保持不切换
-  rig.scheduler.advance(32);
+  rig.disk.write(Q6_HIGH, 0xD5);  // 装入态保持不切换回 Q6L
+  rig.scheduler.advance(8);  // 真机写磁头不停：装入态也照常移出这 8 位
   rig.disk.read(Q7_LOW);
   const std::vector<std::uint8_t>& image = rig.drive.image();
-  EXPECT_EQ(image[0], 0) << "装入态不移出，磁道不被改写";
-  EXPECT_EQ(image[15], 0);
+  EXPECT_EQ(image[0], 0xD5) << "写模式下移位与 Q6 无关，装入态停顿不得丢掉半字节的尾位";
 }
 
 // ---------------------------------------------------------------- .woz 弱位

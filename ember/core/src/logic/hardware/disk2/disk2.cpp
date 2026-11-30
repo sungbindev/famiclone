@@ -86,7 +86,7 @@ std::optional<std::uint8_t> Disk2::access(unsigned registerNumber, bool isWrite,
       updateMotor();
       break;
     case REGISTER_Q6_LOW:
-      // 切回移位态：写模式下移位寄存器从下一个位时间起自由移出，不重新装载。
+      // 读模式切回移位态；写模式的移位与 Q6 无关，这里不重新装载。
       q6_ = false;
       break;
     case REGISTER_Q6_HIGH:
@@ -249,17 +249,19 @@ void Disk2::advance() {
   const auto ringBits = static_cast<std::int64_t>(ring.size());
   // 隔了很久没访问：只补最后一段（够移位器重新同步到下一个完整字节），位置不变。
   constexpr std::int64_t RESYNC_BITS = 100;
-  if (target - cursor_ > RESYNC_BITS && !(q7_ && !q6_)) {
+  if (target - cursor_ > RESYNC_BITS && !q7_) {
     cursor_ = target - RESYNC_BITS;
     readShift_ = 0;
     latchDelay_ = 0;
     headWindow_ = 0;
   }
-  const bool writable = q7_ && !q6_ && hasDisk() && !drive_->writeProtected();
+  // 写模式下移位器自由逐位移出，与 Q6 无关：Q6H 只是并行装入新字节，不停止移位。
+  // 装入态也照常移出（真机写磁头不停），否则每个字节装入窗口里的位被丢掉，写出的半字节缺尾、磁道读不回。
+  const bool writable = q7_ && hasDisk() && !drive_->writeProtected();
   for (; cursor_ < target; ++cursor_) {
     const auto position = static_cast<std::size_t>(cursor_ % ringBits);
     if (q7_) {
-      // 移位态：每个位时间自由移出一位，移完后继续写 0 位；装入态不写。
+      // 每个位时间自由移出一位，移完后继续写 0 位。
       if (!writable) continue;
       const std::uint8_t out = static_cast<std::uint8_t>((shiftReg_ >> 7) & 1U);
       shiftReg_ = static_cast<std::uint8_t>(shiftReg_ << 1);

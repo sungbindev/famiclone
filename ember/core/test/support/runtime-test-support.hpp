@@ -143,9 +143,10 @@ class FrameCapture final : public platform::FrameOutput {
   bool numberGap_{false};
 };
 
-/** 轮询等待条件成立，最长 10 秒；返回条件是否成立。 */
+/** 轮询等待条件成立；返回条件是否成立。上限只是保险丝：并行跑整套时模拟线程分到的 CPU 时间少，
+ *  按帧数推进的等待可能要几十秒，上限太短会把负载慢误报成行为错。 */
 inline bool waitFor(const std::function<bool()>& condition) {
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
   while (std::chrono::steady_clock::now() < deadline) {
     if (condition()) return true;
     std::this_thread::sleep_for(std::chrono::milliseconds(1));

@@ -49,6 +49,50 @@ class BoxLayer final : public Widget {
   Rect box_;
 };
 
+/** 画一个纯色盒子的弹层，用来检查画没画进宿主画面。 */
+class PaintedLayer final : public Widget {
+ public:
+  PaintedLayer(Rect box, Color color) : box_(box), color_(color) {}
+  void arrangeBox() { arrange(box_); }
+  void paint(Canvas& canvas) override { canvas.fillRect(box_, color_); }
+
+ private:
+  Rect box_;
+  Color color_;
+};
+
+/** 只记录填充矩形的画布，其余操作空实现：检查 paintLayer 画了什么。 */
+class RecordingCanvas final : public Canvas {
+ public:
+  std::vector<std::pair<Rect, Color>> fills;
+
+  double scale() const override { return 1.0; }
+  void clear(Color) override {}
+  void pushClip(const Rect&, double) override {}
+  void popClip() override {}
+  void fillRect(const Rect& rect, Color color) override { fills.emplace_back(rect, color); }
+  void fillRectSmooth(const Rect&, Color) override {}
+  void drawBox(const Rect&, const BoxStyle&) override {}
+  void strokeOutline(const Rect&, double, double, double, Color) override {}
+  void strokeLine(Point, Point, double, Color) override {}
+  void fillPolygon(const std::vector<Point>&, Color) override {}
+  void fillRotatedCorner(double, double, double, double, double, double, double, Color) override {}
+  void fillInsetShadow(const Rect&, double, const Insets&, Point, Color) override {}
+  void drawShadow(const Rect&, double, const ShadowList&) override {}
+  void drawLine(const Rect&, Color) override {}
+  void drawText(std::string_view, const Rect&, const TextStyle&, VerticalAlign) override {}
+  void drawText16(std::u16string_view, const Rect&, const TextStyle&, VerticalAlign) override {}
+  TextMetrics measureText(std::string_view, const TextStyle&, double) override { return {}; }
+  void drawIcon(IconId, const Rect&, Color, double, Color) override {}
+  void drawBitmap(const std::uint32_t*, int, int, const Rect&) override {}
+};
+
+/** 读离屏画面的一个像素（0xAARRGGBB）。 */
+std::uint32_t pixelAt(const std::vector<std::uint8_t>& data, int width, int x, int y) {
+  const std::size_t i = (static_cast<std::size_t>(y) * width + x) * 4;
+  return (static_cast<std::uint32_t>(data[i + 3]) << 24) | (static_cast<std::uint32_t>(data[i + 2]) << 16) | (static_cast<std::uint32_t>(data[i + 1]) << 8) | data[i];
+}
+
 }  // namespace
 
 TEST(LayerRects, NoLayersGiveNoReportUntilSomethingChanges) {
@@ -115,6 +159,49 @@ TEST(LayerRects, TheNotificationCenterOnlyReportsToastsAndAnOpenPanel) {
   s.paint();
   ASSERT_FALSE(s.reports.empty());
   EXPECT_EQ(s.reports.back().back(), center.panelRect());
+}
+
+TEST(LayerRects, FloatingLayersAreHandedToTheWindowWhenExternalPresentationIsOn) {
+  Scene s;
+  s.root.setExternalLayersEnabled(true);
+  PaintedLayer layer(Rect{10, 20, 100, 50}, Color::rgba(255, 0, 0));
+  s.root.showLayer(&layer, [](Widget*) {}, true);
+  layer.arrangeBox();
+  s.paint();
+  // 声明为 floating 的弹层列在 floatingLayers 里，不画进宿主画面、不计入盖住的区域
+  EXPECT_EQ(s.root.floatingLayers(), (std::vector<Widget*>{&layer}));
+  EXPECT_TRUE(s.reports.empty());
+  EXPECT_EQ(pixelAt(s.surface.pixels(), 600, 50, 40), 0xFF000000U) << "弹层区域还是背景色";
+  // 窗口用 paintLayer 把它画到自己的小窗口画布上
+  RecordingCanvas canvas;
+  s.root.paintLayer(&layer, canvas);
+  ASSERT_EQ(canvas.fills.size(), 1u);
+  EXPECT_EQ(canvas.fills[0].first, (Rect{10, 20, 100, 50}));
+  // 关闭后不再列出
+  s.root.hideLayer(&layer);
+  EXPECT_TRUE(s.root.floatingLayers().empty());
+}
+
+TEST(LayerRects, FloatingLayersBehaveLikeOrdinaryOnesWhenExternalPresentationIsOff) {
+  Scene s;
+  PaintedLayer layer(Rect{10, 20, 100, 50}, Color::rgba(255, 0, 0));
+  s.root.showLayer(&layer, [](Widget*) {}, true);
+  layer.arrangeBox();
+  s.paint();
+  // 离屏绘制（外部呈现关闭）时 floating 弹层与普通弹层一样画在窗口里、计入区域
+  EXPECT_EQ(s.root.floatingLayers(), (std::vector<Widget*>{&layer}));
+  ASSERT_EQ(s.reports.size(), 1u);
+  ASSERT_EQ(s.reports[0].size(), 1u);
+  EXPECT_EQ(s.reports[0][0], (Rect{10, 20, 100, 50}));
+  EXPECT_EQ(pixelAt(s.surface.pixels(), 600, 50, 40), 0xFFFF0000U);
+}
+
+TEST(LayerRects, TheLayerViewportProviderReplacesTheWindowContentArea) {
+  Scene s;
+  s.root.setLayerViewportProvider([] { return Rect{100, 50, 300, 200}; });
+  EXPECT_EQ(s.root.layerViewport(), (Rect{100, 50, 300, 200}));
+  s.root.setLayerViewportProvider({});
+  EXPECT_EQ(s.root.layerViewport(), (Rect{0, 0, 600, 400}));
 }
 
 TEST(LayerRects, TheTooltipReportsItsBoxWithTheArrowOnlyWhileShown) {

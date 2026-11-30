@@ -38,6 +38,21 @@ struct Reply {
   nlohmann::json payload;
 };
 
+/** 从 Schema 文件收集全部核心请求名（数量类断言的推导来源，不写死）：requests 是短名到定义的映射，前缀是 module。 */
+std::vector<std::string> schemaRequestNames() {
+  std::vector<std::string> names;
+  for (const auto& entry : std::filesystem::directory_iterator(EMBER_SCHEMA_DIR)) {
+    if (entry.path().extension() != ".json") continue;
+    std::ifstream file(entry.path());
+    const auto schema = nlohmann::json::parse(file);
+    if (!schema.contains("requests")) continue;
+    const std::string module = schema["module"].get<std::string>();
+    for (const auto& [shortName, definition] : schema["requests"].items()) names.push_back(module + "." + shortName);
+  }
+  std::sort(names.begin(), names.end());
+  return names;
+}
+
 /** 同步等待请求结果。 */
 Reply call(Core& core, const std::string& id, const std::string& name, const std::string& params) {
   std::promise<Reply> promise;
@@ -80,14 +95,11 @@ TEST_F(CoreTest, StartsAndAnswersSystemVersion) {
   Core core;
   const auto info = nlohmann::json::parse(core.start(options()));
   EXPECT_FALSE(info["coreVersion"].get<std::string>().empty());
-  const auto& requests = info["requests"];
-  EXPECT_EQ(requests.size(), 77U);
-  for (const char* name : {"system.version", "preferences.list", "preferences.set", "preferences.reset", "input.getBindings", "input.setBindings", "input.resetBindings", "input.getFamilyKeyboard", "input.setFamilyKeyboard", "mappers.list", "mappers.info", "mappers.install", "mappers.uninstall", "mappers.setEnabled",
-                           "mappers.reload", "output.setVolume", "runtime.status", "runtime.powerOn", "runtime.powerOff", "runtime.reset", "runtime.pause", "runtime.resume", "cartridges.load",
-                           "cartridges.eject", "cartridges.info", "debug.hello", "debug.subscribe", "debug.unsubscribe", "debug.status", "machines.list", "machines.boot", "media.floppyInsert",
-                           "media.floppyWriteProtect", "media.printerFlush", "media.tapeLoad", "media.tapeEject", "media.tapePlay", "media.tapeRecord", "media.tapeStop", "media.tapeStatus", "media.tapeSeek", "media.tapeTimeline"}) {
-    EXPECT_NE(std::find(requests.begin(), requests.end(), nlohmann::json(name)), requests.end()) << name;
-  }
+  // 登记的请求与 Schema 里的全部核心请求一一对应（不写死数量）。
+  std::vector<std::string> registered;
+  for (const auto& name : info["requests"]) registered.push_back(name.get<std::string>());
+  std::sort(registered.begin(), registered.end());
+  EXPECT_EQ(registered, schemaRequestNames());
 
   const auto reply = call(core, "1", "system.version", "{}");
   ASSERT_TRUE(reply.ok);
@@ -157,10 +169,17 @@ TEST_F(CoreTest, PreferencesListSetAndResetThroughTheRequests) {
   ASSERT_TRUE(listed.ok);
   std::vector<std::string> groups;
   for (const auto& group : listed.payload["groups"]) groups.push_back(group["id"]);
-  EXPECT_EQ(groups, (std::vector<std::string>{"appearance", "display", "update", "app", "sound", "input", "printer", "debug"}));
+  // 分组清单与设置项的标识前缀一致（按登记顺序，不写死清单与数量）。
+  std::vector<std::string> prefixes;
   std::map<std::string, nlohmann::json> byId;
-  for (const auto& setting : listed.payload["settings"]) byId[setting["id"]] = setting;
-  EXPECT_EQ(byId.size(), 17U);
+  for (const auto& setting : listed.payload["settings"]) {
+    const std::string id = setting["id"];
+    byId[id] = setting;
+    const std::string prefix = id.substr(0, id.find('.'));
+    if (std::find(prefixes.begin(), prefixes.end(), prefix) == prefixes.end()) prefixes.push_back(prefix);
+  }
+  EXPECT_EQ(groups, prefixes);
+  EXPECT_EQ(byId.size(), listed.payload["settings"].size());
   EXPECT_EQ(byId["update.autoCheck"]["kind"], "switch");
   EXPECT_EQ(byId["update.autoCheck"]["value"], true);
   EXPECT_EQ(byId["app.allowMultipleInstances"]["kind"], "switch");

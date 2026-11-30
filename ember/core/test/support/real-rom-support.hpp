@@ -22,6 +22,8 @@
 #include <string>
 #include <vector>
 
+#include <gtest/gtest.h>
+
 #include "../support/runtime-test-support.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/hardware/button-input.hpp"
@@ -173,12 +175,12 @@ struct RealRomBench {
     return waitFor([&] { return frames->count() >= target; });
   }
 
-  /** 按住一个键 hold 帧再松开，松开后留 gap 帧。 */
+  /** 按住一个键 hold 帧再松开，松开后留 gap 帧；帧没跑完就报错，不让后面的断言拿错画面背锅。 */
   void tap(const char* code, std::uint64_t hold = 4, std::uint64_t gap = 4) {
     runtime->sendInput(contracts::hardware::KeyInput{code, true});
-    run(hold);
+    EXPECT_TRUE(run(hold)) << "按下 " << code << " 后没跑完 " << hold << " 帧";
     runtime->sendInput(contracts::hardware::KeyInput{code, false});
-    run(gap);
+    EXPECT_TRUE(run(gap)) << "松开 " << code << " 后没跑完 " << gap << " 帧";
   }
 
   /** 按住 Shift 敲一个键。 */

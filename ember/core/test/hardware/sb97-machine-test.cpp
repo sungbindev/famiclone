@@ -23,6 +23,7 @@
 #include "bootstrap/machines/sb97/sb97.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/input-event.hpp"
+#include "logic/hardware/ppu-2c02/ppu-palette.hpp"
 #include "shared/errors/core-error.hpp"
 
 namespace {
@@ -300,12 +301,15 @@ std::vector<std::uint8_t> realBios() {
   return file;
 }
 
-/** 画面里白色像素的个数。 */
+/** 画面里白色像素的个数：调色板的两个白项，$20（浅灰白，菜单按钮用）与 $30（纯白，标志的字用），取值从调色板表推导。 */
 std::size_t whitePixels(const hw::FrameBuffer& picture, int firstRow = 0, int lastRow = 239) {
+  static const std::array<std::uint32_t, 512> palette = ember::logic::hardware::buildPpuPalette();
+  const std::uint32_t whites[2] = {palette[0x20] & 0xFFFFFFU, palette[0x30] & 0xFFFFFFU};
   std::size_t count = 0;
   for (int row = firstRow; row <= lastRow; ++row) {
     for (int column = 0; column < 256; ++column) {
-      if ((picture.pixels[static_cast<std::size_t>(row) * 256 + static_cast<std::size_t>(column)] & 0xFFFFFFU) == 0xFFFFFFU) ++count;
+      const std::uint32_t rgb = picture.pixels[static_cast<std::size_t>(row) * 256 + static_cast<std::size_t>(column)] & 0xFFFFFFU;
+      if (rgb == whites[0] || rgb == whites[1]) ++count;
     }
   }
   return count;

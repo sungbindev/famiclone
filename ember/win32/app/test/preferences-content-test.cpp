@@ -140,11 +140,10 @@ struct Scene {
     root.mouseUp(at, rujian::ui::MouseButton::Left, 0);
   }
 
-  /** 点左边导航里的第 index 个分组。 */
+  /** 点左边导航里的第 index 个分组：行位置取控件公开的定位接口（固定行高），不按总高均分。 */
   void selectGroup(std::size_t index) {
-    const auto& box = content->tree().bounds();
-    const double rowHeight = box.height / static_cast<double>(preferences.current.groups.size());
-    const rujian::ui::Point at{box.x + box.width / 2, box.y + rowHeight * (static_cast<double>(index) + 0.5)};
+    const rujian::ui::Rect row = content->tree().rowRect(index);
+    const rujian::ui::Point at{row.x + row.width / 2, row.y + row.height / 2};
     root.mouseDown(at, rujian::ui::MouseButton::Left, 0, 0);
     root.mouseUp(at, rujian::ui::MouseButton::Left, 0);
   }

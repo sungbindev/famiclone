@@ -125,10 +125,13 @@ TEST(RuntimeRules, MachineChoicesExplainWhyAMachineCannotBePicked) {
   EXPECT_EQ(choices[2].hint, "暂未支持");
   EXPECT_EQ(choices[3].id, "bbg98");
   EXPECT_EQ(choices[3].hint, "暂未支持");
-  EXPECT_EQ(choices[4].id, "pec9588");
-  EXPECT_EQ(choices[4].label, "金字塔 PEC-9588");
-  EXPECT_EQ(choices[5].id, "pec586");
-  EXPECT_EQ(choices[5].label, "金字塔 PEC-586(686)");
+  // 金字塔组里 PEC-586(686) 在前、PEC-9588 在后，分隔线在组的第一个机型上
+  EXPECT_EQ(choices[4].id, "pec586");
+  EXPECT_EQ(choices[4].label, "金字塔 PEC-586(686)");
+  EXPECT_TRUE(choices[4].separatorBefore);
+  EXPECT_EQ(choices[5].id, "pec9588");
+  EXPECT_EQ(choices[5].label, "金字塔 PEC-9588");
+  EXPECT_FALSE(choices[5].separatorBefore);
   EXPECT_EQ(choices[6].id, "yuxing");
   EXPECT_EQ(choices[6].label, "裕兴");
   EXPECT_EQ(choices[7].id, "cec1");
@@ -592,7 +595,8 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   ASSERT_EQ(menus[1].items.size(), 7U);
   EXPECT_EQ(menus[1].items[0].label, "选择机型");
   EXPECT_FALSE(menus[1].items[0].separatorBefore);
-  ASSERT_EQ(menus[1].items[0].items.size(), 8U);
+  // 子菜单项数与机型清单一致（不写死数量）
+  ASSERT_EQ(menus[1].items[0].items.size(), logic::machineChoices({}).size());
   EXPECT_FALSE(menus[1].items[0].items[1].disabled);
   EXPECT_TRUE(menus[1].items[0].items[0].disabled);
   EXPECT_EQ(menus[1].items[0].items[0].hint, "未添加 ROM");

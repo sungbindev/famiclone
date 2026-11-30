@@ -210,7 +210,8 @@ TEST(PyramidBoard, Pec586ReadsTheTapeInBitTwoOfRegister5300InsteadOf5500) {
   Rig rig(PyramidBoard::Model::Pec586);
   rig.tape.level_ = true;
   const hw::BusRead tapeRead = rig.board.cpuSide().read(0x5300);
-  EXPECT_EQ(tapeRead.drivenMask, 0x04);
+  // $5300 驱动两位：位 2 是磁带信号，位 0 是打印机就绪（没接打印机时为 0）
+  EXPECT_EQ(tapeRead.drivenMask, 0x05);
   EXPECT_EQ(tapeRead.value & 0x04, 0x04);
   rig.tape.level_ = false;
   EXPECT_EQ(rig.board.cpuSide().read(0x5300).value & 0x04, 0);

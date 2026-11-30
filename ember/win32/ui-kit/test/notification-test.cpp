@@ -11,11 +11,13 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "base/theme-tokens.hpp"
 #include "rujian/ui/notification.hpp"
 #include "rujian/ui/root.hpp"
 #include "rujian/ui/status-bar.hpp"
@@ -78,11 +80,37 @@ TEST(Notification, EmptyTextIsNotSent) {
   EXPECT_TRUE(s.center->records().empty());
 }
 
+TEST(Notification, OwnBoundsAreTheUnionOfVisibleToastsAndEmptyWhenNone) {
+  Scene s;
+  EXPECT_EQ(s.center->bounds(), Rect{}) << "没有内容时自身范围为空（独立小窗口隐藏）";
+  s.center->notify("第一条");
+  s.center->notify("第二条");
+  const Rect first = s.center->toastRect(0);
+  const Rect second = s.center->toastRect(1);
+  const Rect box = s.center->bounds();
+  EXPECT_DOUBLE_EQ(box.x, std::min(first.x, second.x));
+  EXPECT_DOUBLE_EQ(box.y, first.y);
+  EXPECT_DOUBLE_EQ(box.right(), std::max(first.right(), second.right()));
+  EXPECT_DOUBLE_EQ(box.bottom(), second.bottom());
+}
+
+TEST(Notification, ClicksBetweenToastsFallThroughToTheWindow) {
+  Scene s;
+  s.center->notify("第一条");
+  s.center->notify("第二条");
+  const Rect first = s.center->toastRect(0);
+  const Rect second = s.center->toastRect(1);
+  // 两条通知之间的空白不命中，事件穿到下面的控件
+  const Point gap{first.x + 10, (first.bottom() + second.y) / 2};
+  EXPECT_EQ(s.center->hitTest(gap), nullptr);
+  EXPECT_NE(s.center->hitTest(Point{first.x + 10, first.y + 2}), nullptr);
+}
+
 TEST(Notification, ToastIsAnchoredToTheBottomRightWithTheTokenWidth) {
   Scene s;
   s.center->notify("一条通知");
   const Rect toast = s.center->toastRect(0);
-  EXPECT_DOUBLE_EQ(toast.width, 340.0);
+  EXPECT_DOUBLE_EQ(toast.width, tokens::notice_width);
   EXPECT_DOUBLE_EQ(toast.right(), 600.0 - 10.0);
   EXPECT_DOUBLE_EQ(toast.bottom(), 400.0 - 10.0);
 }
@@ -182,7 +210,7 @@ TEST(Notification, PanelIsAnchoredToTheBottomRightAndNoTallerThanTheLimit) {
   for (int i = 0; i < 30; ++i) s.center->notify("一条通知 " + std::to_string(i));
   s.center->setOpen(true);
   const Rect panel = s.center->panelRect();
-  EXPECT_DOUBLE_EQ(panel.width, 340.0);
+  EXPECT_DOUBLE_EQ(panel.width, tokens::notice_width);
   EXPECT_DOUBLE_EQ(panel.right(), 590.0);
   EXPECT_DOUBLE_EQ(panel.bottom(), 390.0);
   EXPECT_LE(panel.height, 480.0);

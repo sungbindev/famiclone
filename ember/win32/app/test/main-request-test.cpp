@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：main-request-test.cpp
- * 说明：请求路由与外壳自己处理的 16 个请求的测试：路由的拒绝规则、参数校验、取消与失败的结果形状、先记入再加载、拖入文件的核对。
+ * 说明：请求路由与外壳自己处理的请求的测试：路由的拒绝规则、参数校验、取消与失败的结果形状、先记入再加载、拖入文件的核对。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -13,6 +13,7 @@
 
 #include "contracts/core-gateway/request-lookup.hpp"
 #include "entry/cartridges/cartridge-handlers.hpp"
+#include "entry/filemanager/filemanager-handlers.hpp"
 #include "entry/machines/machine-handlers.hpp"
 #include "entry/main-requests/main-request-router.hpp"
 #include "entry/mappers/mapper-handlers.hpp"
@@ -39,6 +40,7 @@ struct Fixture {
   test::FakeErrorLogger logger;
   test::FakeUpdater updater;
   test::FakeHelp help;
+  test::FakeShellState shellState;
   infra::MemoryDroppedFilesService dropped;
   entry::MainRequestRouter router{core, logger};
 
@@ -49,6 +51,7 @@ struct Fixture {
     router.add(entry::createMediaHandlers({core, dialog, dropped, directories}));
     router.add(entry::createPreferenceHandlers({dialog}));
     router.add(entry::createSystemHandlers({logDirectory, help, updater}));
+    router.add(entry::createFileManagerHandlers({core, dialog, dropped, directories, shellState, recent}));
   }
 
   /** 发出请求并取回复（处理函数都是同步给出回复的）。 */
@@ -60,14 +63,21 @@ struct Fixture {
   }
 };
 
-TEST(RequestCatalog, ComesFromTheSchemaAndHasTheSeventeenShellRequests) {
-  EXPECT_EQ(std::size(contracts::kShellRequests), 17u);
+TEST(RequestCatalog, ComesFromTheSchemaAndEveryShellRequestIsRegistered) {
   EXPECT_EQ(contracts::coreRequestKind("runtime.status"), contracts::RequestKind::Ui);
   EXPECT_EQ(contracts::coreRequestKind("cartridges.load"), contracts::RequestKind::MainOnly);
   EXPECT_EQ(contracts::coreRequestKind("inspector.readMemory"), contracts::RequestKind::DebugOnly);
   EXPECT_FALSE(contracts::coreRequestKind("nope.nothing"));
   EXPECT_TRUE(contracts::isShellRequest("cartridges.open"));
   EXPECT_FALSE(contracts::isShellRequest("runtime.status"));
+  // 目录里的每个外壳请求都有处理函数（不写死数量）：空参数调用要么成功、要么报参数错，
+  // 但不能是“未登记”；异步的请求（如下载 ROM）不当场回复，只要不被拒绝就说明登记了。
+  Fixture f;
+  for (const auto& name : contracts::kShellRequests) {
+    std::optional<contracts::CoreReply> reply;
+    f.router.request(std::string(name), json::object(), [&](contracts::CoreReply value) { reply = std::move(value); });
+    if (reply) EXPECT_NE(reply->error.code, "core.unknownRequest") << name;
+  }
 }
 
 TEST(MainRequestRouter, ForwardsUiRequestsToTheCore) {
@@ -245,7 +255,7 @@ TEST(MachineHandlers, OpenRomPassesTheMachineAndThePickedFileToTheCore) {
   EXPECT_EQ(reply.result["machine"]["id"], "sb2000");
   EXPECT_EQ(f.core.calls[0].params, json({{"machine", "sb2000"}, {"path", "D:\\rom\\sb2000_bios.rom"}}));
   EXPECT_EQ(f.dialog.fileCalls[0].purpose, "rom");
-  EXPECT_EQ(f.dialog.fileCalls[0].filters[0].extensions, (std::vector<std::string>{"bin"}));
+  EXPECT_EQ(f.dialog.fileCalls[0].filters[0].extensions, (std::vector<std::string>{"rom"}));
 }
 
 TEST(MachineHandlers, OpenRomsPassesThePickedDirectoryToTheCoreAndReturnsTheSummary) {

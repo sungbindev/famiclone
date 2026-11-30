@@ -91,14 +91,27 @@ class MinimumBody final : public rujian::ui::Widget {
   [[nodiscard]] rujian::ui::Size minimumSize() override { return rujian::ui::Size{400, 250}; }
 };
 
+/** 用普通对话框量出本机的缩放比例。 */
+double displayScale(Owner& owner, int& closes) {
+  platform::DialogWindow reference(optionsFor(owner, &closes), makeFrame());
+  RECT rect{};
+  GetWindowRect(static_cast<HWND>(reference.handle()), &rect);
+  return static_cast<double>(rect.right - rect.left) / kWidth;
+}
+
+/** 同样内容的最小窗口尺寸（期望值经控件公开接口推导，不写死标题栏高度）。 */
+rujian::ui::Size minimumFit() {
+  rujian::ui::DialogFrame frame;
+  frame.setTitle("测试");
+  frame.setContent(std::make_unique<MinimumBody>());
+  return frame.minimumWindowSize();
+}
+
 TEST(DialogWindow, FitMinimumSizeFollowsTheContentsMinimumAndRaisesTheInitialSize) {
   Owner owner;
   int closes = 0;
-  // 先用普通对话框量出本机的缩放比例
-  platform::DialogWindow reference(optionsFor(owner, &closes), makeFrame());
-  RECT referenceRect{};
-  GetWindowRect(static_cast<HWND>(reference.handle()), &referenceRect);
-  const double scale = static_cast<double>(referenceRect.right - referenceRect.left) / kWidth;
+  const double scale = displayScale(owner, closes);
+  const rujian::ui::Size fit = minimumFit();
 
   platform::DialogWindowOptions options = optionsFor(owner, &closes);
   options.width = 300;
@@ -116,16 +129,17 @@ TEST(DialogWindow, FitMinimumSizeFollowsTheContentsMinimumAndRaisesTheInitialSiz
   SendMessageW(hwnd, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&info));
   RECT rect{};
   GetWindowRect(hwnd, &rect);
-  // 正文四周各留 10、标题栏高 32，另有半个像素的余量；窗口的初始大小不小于它
-  EXPECT_EQ(info.ptMinTrackSize.x, std::ceil(420.5 * scale - 1e-6));
-  EXPECT_EQ(info.ptMinTrackSize.y, std::ceil(302.5 * scale - 1e-6));
+  // 最小尺寸由 DialogFrame::minimumWindowSize 给出（正文加内边距与标题栏）；初始大小不小于它
+  EXPECT_EQ(info.ptMinTrackSize.x, std::ceil(fit.width * scale - 1e-6));
+  EXPECT_EQ(info.ptMinTrackSize.y, std::ceil(fit.height * scale - 1e-6));
   EXPECT_GE(rect.right - rect.left, info.ptMinTrackSize.x - 1);
   EXPECT_GE(rect.bottom - rect.top, info.ptMinTrackSize.y - 1);
 }
 
-TEST(DialogWindow, FitMinimumWidthOpensAtTheMinimumAndFitMinimumHeightOpensAtTheLargerOfRequestedAndMinimum) {
+TEST(DialogWindow, FitMinimumWithALargerRegisteredSizeOpensAtTheRegisteredSize) {
   Owner owner;
   int closes = 0;
+  const double scale = displayScale(owner, closes);
   platform::DialogWindowOptions options = optionsFor(owner, &closes);
   options.width = 900;
   options.height = 700;
@@ -142,16 +156,16 @@ TEST(DialogWindow, FitMinimumWidthOpensAtTheMinimumAndFitMinimumHeightOpensAtThe
   SendMessageW(hwnd, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&info));
   RECT rect{};
   GetWindowRect(hwnd, &rect);
-  EXPECT_EQ(rect.right - rect.left, info.ptMinTrackSize.x);
-  // 请求的高度比最小高度大，用请求的
+  // 登记了比最小尺寸大的初始尺寸：取初始与最小中大的，不缩到最小
+  EXPECT_EQ(rect.right - rect.left, static_cast<int>(std::ceil(900 * scale - 1e-6)));
   EXPECT_GT(rect.bottom - rect.top, info.ptMinTrackSize.y);
 }
 
-TEST(DialogWindow, FitMinimumHeightOpensAtTheMinimumWhenNoHeightIsRequested) {
+TEST(DialogWindow, FitMinimumOpensAtTheMinimumWhenNoInitialSizeIsRegistered) {
   Owner owner;
   int closes = 0;
   platform::DialogWindowOptions options = optionsFor(owner, &closes);
-  options.width = 900;
+  options.width = 0;
   options.height = 0;
   options.minimumWidth = 0;
   options.minimumHeight = 0;
@@ -173,8 +187,9 @@ TEST(DialogWindow, FitMinimumHeightOpensAtTheMinimumWhenNoHeightIsRequested) {
 TEST(DialogWindow, OnlyTheFitDirectionOpensAtTheMinimum) {
   Owner owner;
   int closes = 0;
+  const double scale = displayScale(owner, closes);
   platform::DialogWindowOptions options = optionsFor(owner, &closes);
-  options.width = 900;
+  options.width = 0;
   options.height = 700;
   options.minimumWidth = 0;
   options.minimumHeight = 0;
@@ -188,9 +203,10 @@ TEST(DialogWindow, OnlyTheFitDirectionOpensAtTheMinimum) {
   SendMessageW(hwnd, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&info));
   RECT rect{};
   GetWindowRect(hwnd, &rect);
+  // 没登记初始宽度：宽度打开在最小值
   EXPECT_EQ(rect.right - rect.left, info.ptMinTrackSize.x);
   // 高度没有按内容算，仍用请求的高度
-  EXPECT_GT(rect.bottom - rect.top, info.ptMinTrackSize.y);
+  EXPECT_EQ(rect.bottom - rect.top, static_cast<int>(std::lround(700 * scale)));
 }
 
 TEST(DialogWindow, CloseMessageOnlyRequestsClosingAndDoesNotDestroyTheWindow) {

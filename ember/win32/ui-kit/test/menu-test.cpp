@@ -211,8 +211,8 @@ TEST(Menu, HoveringASubmenuItemOpensTheSubmenuBesideIt) {
   s.click(s.buttonCenter(1));
   s.root.mouseMove(s.itemCenter(1), 0);
   ASSERT_NE(s.bar->popup()->sub(), nullptr);
-  const Rect parent = s.bar->popup()->itemRect(1);
-  EXPECT_DOUBLE_EQ(s.bar->popup()->sub()->bounds().x, parent.right());
+  // 子菜单贴父弹层的外框右缘（不是父项区域，父项外还有边框与内边距），不盖住父弹层
+  EXPECT_DOUBLE_EQ(s.bar->popup()->sub()->bounds().x, s.bar->popup()->bounds().right());
   EXPECT_EQ(s.bar->popup()->sub()->active(), -1);
   s.click(s.subItemCenter(1));
   ASSERT_EQ(s.selections.size(), 1u);
@@ -371,35 +371,76 @@ TEST(Menu, MenuItemTextAppendsTheMnemonicInUpperCase) {
   EXPECT_EQ(menuItemText(MenuItem{.label = "文件"}), "文件");
 }
 
-TEST(Menu, ASubmenuThatFitsNeitherSideCoversPartOfTheParentAndIsNarrowed) {
+/** 只有一个“选择机型”菜单的菜单栏，子菜单项带长提示（自然宽度约 400）。 */
+struct NarrowScene {
   Root root{ThemeName::Dark, 1.0};
-  auto holder = std::make_unique<Holder>();
-  auto menuBar = std::make_unique<MenuBar>();
-  MenuBar* bar = menuBar.get();
-  holder->addChild(std::move(menuBar));
-  root.setContent(std::move(holder));
-  MenuItem machine = item("machine", "选择机型");
-  MenuItem first = item("a", "小霸王 2000");
-  first.hint = "未添加 BIOS，请在设置里添加";
-  MenuItem second = item("b", "步步高软驱一号");
-  second.hint = "未添加 BIOS，请在设置里添加";
-  machine.items = {first, second};
-  bar->setMenus({MenuBarMenu{.id = "file", .label = "文件", .items = {machine}}});
-  // 窗口只有 400 宽：子菜单（约 400 宽）在父菜单两侧都放不下
-  root.layout(Size{400, 300});
-  const Rect button = bar->buttonRect(0);
-  root.mouseMove(Point{button.x + button.width / 2, button.y + button.height / 2}, 0);
-  root.mouseDown(Point{button.x + button.width / 2, button.y + button.height / 2}, MouseButton::Left, 0);
-  root.mouseUp(Point{button.x + button.width / 2, button.y + button.height / 2}, MouseButton::Left, 0);
-  ASSERT_NE(bar->popup(), nullptr);
-  const Rect parentItem = bar->popup()->itemRect(0);
-  root.mouseMove(Point{parentItem.x + parentItem.width / 2, parentItem.y + parentItem.height / 2}, 0);
-  MenuPopup* sub = bar->popup()->sub();
+  MenuBar* bar{nullptr};
+
+  explicit NarrowScene(double windowWidth, const std::string& firstLabel = "文件") {
+    auto holder = std::make_unique<Holder>();
+    auto menuBar = std::make_unique<MenuBar>();
+    bar = menuBar.get();
+    holder->addChild(std::move(menuBar));
+    root.setContent(std::move(holder));
+    MenuItem machine = item("machine", "选择机型");
+    MenuItem first = item("a", "小霸王 2000");
+    first.hint = "未添加 BIOS，请在设置里添加";
+    MenuItem second = item("b", "步步高软驱一号");
+    second.hint = "未添加 BIOS，请在设置里添加";
+    machine.items = {first, second};
+    if (firstLabel == "文件") {
+      bar->setMenus({MenuBarMenu{.id = "file", .label = "文件", .items = {machine}}});
+    } else {
+      // 第一个菜单名很长，把“选择机型”所在的第二个按钮挤到窗口右侧
+      bar->setMenus({MenuBarMenu{.id = "pad", .label = firstLabel, .items = {item("x", "占位")}}, MenuBarMenu{.id = "file", .label = "文件", .items = {machine}}});
+    }
+    root.layout(Size{windowWidth, 300});
+    const std::size_t index = firstLabel == "文件" ? 0 : 1;
+    const Rect button = bar->buttonRect(index);
+    const Point center{button.x + button.width / 2, button.y + button.height / 2};
+    root.mouseMove(center, 0);
+    root.mouseDown(center, MouseButton::Left, 0);
+    root.mouseUp(center, MouseButton::Left, 0);
+  }
+
+  /** 悬停到“选择机型”项上打开子菜单。 */
+  MenuPopup* openSub() {
+    const Rect parentItem = bar->popup()->itemRect(0);
+    root.mouseMove(Point{parentItem.x + parentItem.width / 2, parentItem.y + parentItem.height / 2}, 0);
+    return bar->popup()->sub();
+  }
+};
+
+TEST(Menu, ASubmenuTooWideForTheRightRoomIsNarrowedBesideTheParent) {
+  // 窗口 400 宽、父弹层靠左：右侧空间不够自然宽度但够最小宽度，子菜单贴父弹层右缘缩窄，不盖父弹层
+  NarrowScene s(400);
+  ASSERT_NE(s.bar->popup(), nullptr);
+  MenuPopup* sub = s.openSub();
   ASSERT_NE(sub, nullptr);
-  // 子菜单盖住父菜单的右边一部分，父菜单左侧仍露出至少 40，右边不超出窗口，宽度被缩窄
-  const Rect parentBox = bar->popup()->bounds();
-  EXPECT_LT(sub->bounds().x, parentBox.right());
-  EXPECT_GE(sub->bounds().x, parentBox.x + 40.0);
+  const Rect parentBox = s.bar->popup()->bounds();
+  EXPECT_DOUBLE_EQ(sub->bounds().x, parentBox.right());
   EXPECT_LE(sub->bounds().right(), 400.0 - 8.0 + 0.001);
   EXPECT_GE(sub->bounds().width, 120.0);
+}
+
+TEST(Menu, ASubmenuWithNoRoomOnTheRightMovesLeftAndNarrows) {
+  // 父弹层靠右（第一个菜单名很长）：右侧放不下，换左侧并缩窄到放得下，贴父弹层左缘，不盖父弹层
+  NarrowScene s(400, "第一个很长的菜单名称用来占位置");
+  ASSERT_NE(s.bar->popup(), nullptr);
+  MenuPopup* sub = s.openSub();
+  ASSERT_NE(sub, nullptr);
+  const Rect parentBox = s.bar->popup()->bounds();
+  EXPECT_DOUBLE_EQ(sub->bounds().right(), parentBox.x);
+  EXPECT_GE(sub->bounds().x, 8.0 - 0.001);
+  EXPECT_GE(sub->bounds().width, 120.0);
+}
+
+TEST(Menu, ASubmenuOnAVeryNarrowWindowKeepsTheMinimumWidth) {
+  // 窗口极窄（两侧都不足最小宽度）：仍保不小于 120 的宽度，放空间大的一侧
+  NarrowScene s(200);
+  ASSERT_NE(s.bar->popup(), nullptr);
+  MenuPopup* sub = s.openSub();
+  ASSERT_NE(sub, nullptr);
+  EXPECT_GE(sub->bounds().width, 120.0);
+  EXPECT_DOUBLE_EQ(sub->bounds().x, s.bar->popup()->bounds().right());
 }

@@ -218,3 +218,21 @@ TEST(TimelinePopup, DrawsTheEnvelopeTheBlanksAndTheNotice) {
   ASSERT_TRUE(surface.render(s.root, Color::rgba(0, 0, 0)));
   EXPECT_NE(withEnvelope, surface.pixels()) << "清除包络后轨道是空的";
 }
+
+TEST(TimelinePopup, HorizontallyCenteredInTheHostWindow) {
+  // 锚点在窗口左半边，弹层仍在宿主窗口的水平中间
+  Scene s;
+  s.open();
+  const Rect box = s.popup.bounds();
+  EXPECT_DOUBLE_EQ(box.x + box.width / 2, 400.0);
+}
+
+TEST(TimelinePopup, ClampedIntoTheLayerViewportWhenCenterIsOutside) {
+  Scene s;
+  // 弹层可用范围只有窗口右边一小条：水平中心在范围外，收进范围内
+  s.root.setLayerViewportProvider([] { return Rect{500, 0, 200, 300}; });
+  s.open();
+  const Rect box = s.popup.bounds();
+  EXPECT_GE(box.x, 500.0 + 8.0 - 0.001);
+  EXPECT_DOUBLE_EQ(box.right(), 700.0 - 8.0);
+}

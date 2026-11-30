@@ -93,8 +93,10 @@ if(EMBER_BUILD_TESTS)
     test/facts-test.cpp
     test/feedback-test.cpp
     test/field-test.cpp
+    test/file-table-test.cpp
+    test/host-window-test.cpp
     test/label-test.cpp
-  test/layer-rects-test.cpp
+    test/layer-rects-test.cpp
     test/layout-test.cpp
     test/line-editor-test.cpp
     test/list-test.cpp

@@ -197,10 +197,15 @@ if(EMBER_BUILD_TESTS)
     test/debug-logic-test.cpp
     test/dialog-test.cpp
     test/display-test.cpp
+    test/filemanager-content-test.cpp
+    test/filemanager-rules-test.cpp
     test/gamepad-settings-content-test.cpp
     test/gamepad-settings-logic-test.cpp
     test/help-test.cpp
+    test/http-rom-archive-test.cpp
     test/infra-test.cpp
+    test/infra-logging-test.cpp
+    test/infra-user-data-test.cpp
     test/launch-args-test.cpp
     test/machines-content-test.cpp
     test/machines-logic-test.cpp
@@ -219,6 +224,7 @@ if(EMBER_BUILD_TESTS)
     test/shared-rules-test.cpp
     test/shell-logic-test.cpp
     test/shell-test.cpp
+    test/shell-view-test.cpp
     test/system-logic-test.cpp
     test/update-test.cpp)
   target_include_directories(ember_app_tests PRIVATE test)

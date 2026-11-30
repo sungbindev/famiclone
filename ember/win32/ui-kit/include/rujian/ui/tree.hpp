@@ -119,6 +119,8 @@ class Tree : public Widget {
   [[nodiscard]] std::size_t visibleCount() const { return rows_.size(); }
   /** 第 index 个显示的行的条目标识。 */
   [[nodiscard]] const std::string& visibleId(std::size_t index) const { return items_[rows_[index]].id; }
+  /** 第 index 个显示行的区域（固定行高），定位用。 */
+  [[nodiscard]] Rect rowRect(std::size_t visibleIndex) const;
 
   [[nodiscard]] Size measure(Size available) override;
   [[nodiscard]] Size minimumSize() override;
@@ -137,7 +139,6 @@ class Tree : public Widget {
   void onStateChanged() override;
 
  private:
-  [[nodiscard]] Rect rowRect(std::size_t visibleIndex) const;
   [[nodiscard]] int indexAt(Point point) const;
   /** 第 visibleIndex 行的展开箭头的区域。 */
   [[nodiscard]] Rect arrowRect(std::size_t visibleIndex) const;

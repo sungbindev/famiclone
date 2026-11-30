@@ -14,6 +14,7 @@
 #include <memory>
 #include <vector>
 
+#include "rujian/ui/offscreen.hpp"
 #include "rujian/ui/root.hpp"
 #include "rujian/ui/row-list.hpp"
 #include "rujian/ui/toolbar.hpp"
@@ -72,6 +73,40 @@ TEST(RowListItem, HeightHasAMinimumAndColumnsAreLaidOutInOrder) {
   EXPECT_DOUBLE_EQ(s.at(3).y, (26 - 22) / 2.0);
   // 主文字占满中间剩余的宽度
   EXPECT_DOUBLE_EQ(s.at(1).width, 400 - 20 - 96 - 64 - 60 - 3 * 10);
+}
+
+TEST(RowListItem, PressingAnInfoRowDoesNotChangeItsBackground) {
+  Scene<RowListItem> s;
+  s.widget->setTitle("标题");
+  s.widget->addCell({"信息", 64, true});
+  s.layout(400);
+  OffscreenSurface surface(Size{400, 300}, 1.0);
+  const Point inside{200, 10};
+  s.root.mouseMove(inside, 0);
+  ASSERT_TRUE(surface.render(s.root, Color::rgba(0, 0, 0)));
+  const auto hovered = surface.pixels();
+  s.root.mouseDown(inside, MouseButton::Left, 0);
+  ASSERT_TRUE(surface.render(s.root, Color::rgba(0, 0, 0)));
+  EXPECT_EQ(hovered, surface.pixels()) << "信息行不是按钮，按下时行底色不变";
+  s.root.mouseUp(inside, MouseButton::Left, 0);
+}
+
+TEST(RowListItem, PressingAClickableCellDeepensThatCell) {
+  Scene<RowListItem> s;
+  s.widget->setTitle("标题");
+  s.widget->addCell({"信息", 64, true});
+  s.widget->setCellAction(0, [](const Rect&) {});
+  s.layout(400);
+  OffscreenSurface surface(Size{400, 300}, 1.0);
+  const Rect cell = s.at(2);
+  const Point inside{cell.x + cell.width / 2, cell.y + cell.height / 2};
+  s.root.mouseMove(inside, 0);
+  ASSERT_TRUE(surface.render(s.root, Color::rgba(0, 0, 0)));
+  const auto hovered = surface.pixels();
+  s.root.mouseDown(inside, MouseButton::Left, 0);
+  ASSERT_TRUE(surface.render(s.root, Color::rgba(0, 0, 0)));
+  EXPECT_NE(hovered, surface.pixels()) << "可点击的列按下时底色更深";
+  s.root.mouseUp(inside, MouseButton::Left, 0);
 }
 
 TEST(RowListItem, LeadingWithAnIconAndAWidthPutsTheTextAfterTheIcon) {

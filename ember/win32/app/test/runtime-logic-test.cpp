@@ -573,7 +573,8 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   test::FakeShellDialogs dialogs;
   test::FakeNotifier notifier;
   test::FakeDroppedFiles dropped;
-  logic::ShellController shell(logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(f.controller)}), window, dialogs, notifier, f.state, dropped);
+  test::FakeShellTimer timer;
+  logic::ShellController shell(logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(f.controller)}), window, dialogs, notifier, f.state, dropped, timer);
   shell.attachModules();
   const auto& registry = shell.registry();
   EXPECT_EQ(registry.screenOwner, "runtime");

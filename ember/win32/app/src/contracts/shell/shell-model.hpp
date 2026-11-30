@@ -67,6 +67,8 @@ struct ShellStatusItemModel {
   ShellTone tone{ShellTone::Normal};
   bool clickable{false};
   bool secondary{false};
+  /** 图标帧：空是没有图标；多帧是动画，界面层循环播放。 */
+  std::vector<ShellIcon> icons;
 };
 
 /** 标题栏项此刻的内容。 */

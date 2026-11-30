@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -49,13 +50,18 @@ class MainWindowView : public rujian::ui::Widget {
   /** 是否自绘 1 像素窗口边框（系统关闭窗口合成、没有阴影时）。 */
   void setBorderVisible(bool visible);
 
+  /** 定时器到点的转发（外壳界面的状态项动画用）。 */
+  void setOnTimer(std::function<void(unsigned)> handler) { onTimer_ = std::move(handler); }
+
   void paintChildren(rujian::ui::Canvas& canvas) override;
+  void onTimer(unsigned id) override;
 
  private:
   rujian::ui::AppFrame* frame_{nullptr};
   rujian::ui::TitleBar* titleBar_{nullptr};
   bool maximized_{false};
   bool borderVisible_{false};
+  std::function<void(unsigned)> onTimer_;
 };
 
 }  // namespace ember::win32::ui

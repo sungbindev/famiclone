@@ -50,7 +50,8 @@ struct Scene {
   test::FakeShellDialogs dialogs;
   test::FakeNotifier notifier;
   test::FakeDroppedFiles dropped;
-  logic::ShellController shell{logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(controller)}), window, dialogs, notifier, state, dropped};
+  test::FakeShellTimer timer;
+  logic::ShellController shell{logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(controller)}), window, dialogs, notifier, state, dropped, timer};
   rujian::ui::Root root{rujian::ui::ThemeName::Dark, 1.0};
   ui::MainWindowView* view{nullptr};
   std::unique_ptr<ui::ShellView> shellView;

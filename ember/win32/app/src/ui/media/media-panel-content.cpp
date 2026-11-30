@@ -87,10 +87,17 @@ MediaPanelContent::MediaPanelContent(contracts::MediaModel& model, std::function
   // 位置列（第 0 个信息列）可点击，打开时间轴弹层
   tape_.item->setCellAction(0, [this](const rujian::ui::Rect& anchor) { toggleTimeline(anchor); });
 
-  auto printer = std::make_unique<rujian::ui::RowListItem>();
-  printer->setLeading({"打印机", IconId::Printer, kLeadingWidth, true});
-  printer->setTitle(view.printer);
-  printer_ = static_cast<rujian::ui::RowListItem*>(list->addChild(std::move(printer)));
+  auto expansion = std::make_unique<rujian::ui::RowListItem>();
+  expansion->setLeading({"扩展槽", IconId::Cpu, kLeadingWidth, true});
+  expansion->setTitle(view.expansion.text);
+  auto expansionActions = std::make_unique<rujian::ui::Actions>();
+  auto z80 = std::make_unique<rujian::ui::Checkbox>("Z80 卡");
+  z80->setChecked(view.expansion.z80Installed);
+  z80->setVisible(view.expansion.z80Available);
+  z80->setOnChange([this](bool installed) { model_.setZ80Card(installed); });
+  expansionZ80_ = static_cast<rujian::ui::Checkbox*>(expansionActions->addChild(std::move(z80)));
+  expansion->setActions(std::move(expansionActions));
+  expansion_ = static_cast<rujian::ui::RowListItem*>(list->addChild(std::move(expansion)));
 
   list_ = static_cast<rujian::ui::RowList*>(addChild(std::move(list)));
   refresh();
@@ -143,7 +150,13 @@ void MediaPanelContent::refresh() {
   tape_.record->setEnabled(view.tape.canRecord);
   tape_.stop->setEnabled(view.tape.canStop);
   tape_.item->setCellActionEnabled(0, view.tape.canOpenTimeline);
-  printer_->setTitle(view.printer);
+  expansion_->setTitle(view.expansion.text);
+  if (expansionZ80_->visible() != view.expansion.z80Available) {
+    expansionZ80_->setVisible(view.expansion.z80Available);
+    // 显隐改变行尾的布局占用，按控件库约定由使用方请求重新布局
+    requestLayout();
+  }
+  expansionZ80_->setChecked(view.expansion.z80Installed);
   syncTimeline();
 }
 

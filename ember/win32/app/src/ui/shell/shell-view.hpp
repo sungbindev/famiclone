@@ -80,6 +80,8 @@ class ShellView final : public contracts::ShellNotifier {
   void scheduleRefresh();
   void rebuildMenus();
   void rebuildStatusBar();
+  /** 状态项动画换帧：定时器到点时调用。 */
+  void advanceStatusAnim();
   void rebuildTitleBarItems();
   void rebuildPanel();
   void applyFullScreen();
@@ -102,6 +104,10 @@ class ShellView final : public contracts::ShellNotifier {
   std::string panelSignature_;
   bool refreshPending_{false};
   bool fullScreen_{false};
+  /** 状态项动画的换帧定时器编号；0 表示没有登记。 */
+  unsigned statusAnimTimer_{0};
+  /** 状态项动画的累计帧数。 */
+  unsigned statusAnimFrame_{0};
   /** 对象存在期间为 true：推迟的重建执行时对象已经销毁就不处理。 */
   std::shared_ptr<bool> alive_{std::make_shared<bool>(true)};
 };

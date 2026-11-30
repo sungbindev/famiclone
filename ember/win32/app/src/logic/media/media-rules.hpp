@@ -114,7 +114,8 @@ struct TapeAvailability {
 [[nodiscard]] TapeAvailability tapeAvailability(const std::optional<TapeState>& tape);
 
 /** 设备面板此刻的内容：软驱至少列出软驱 A，还没读到状态时按钮置灰。 */
-[[nodiscard]] contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const std::optional<PrinterMode>& printer);
+[[nodiscard]] contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const std::optional<PrinterMode>& printer,
+                                                   const contracts::MediaExpansionRow& expansion = {});
 
 /** 时间轴需要（重新）读取吗：里面有磁带，而且还没读过、读到的不是这盘磁带的、或还在分析中（要更新进度）。 */
 [[nodiscard]] bool timelineNeedsRefresh(const std::optional<TapeState>& tape, const std::optional<TimelineState>& timeline);

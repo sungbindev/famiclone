@@ -38,7 +38,7 @@ class ShellController final : public contracts::ShellApi, public contracts::Shel
    * @param dropped 拖入文件的登记服务。
    */
   ShellController(ShellRegistry registry, contracts::ShellWindowControl& window, contracts::ShellDialogOpener& dialogs, contracts::ShellNotifier& notifier, contracts::ShellStateService& state,
-                  contracts::DroppedFilesService& dropped);
+                  contracts::DroppedFilesService& dropped, contracts::ShellTimer& timer);
   ~ShellController() override;
   ShellController(const ShellController&) = delete;
   ShellController& operator=(const ShellController&) = delete;
@@ -67,6 +67,8 @@ class ShellController final : public contracts::ShellApi, public contracts::Shel
   void runCommand(const std::string& commandId) override;
   void refreshCommands() override;
   void notify(const std::string& text, contracts::NotificationLevel level, contracts::NotificationAction action) override;
+  unsigned startTimer(unsigned milliseconds, std::function<void()> task) override;
+  void stopTimer(unsigned id) override;
 
   // ---- ShellModel ----
   [[nodiscard]] std::vector<contracts::ShellMenuModel> menus() override;
@@ -100,6 +102,7 @@ class ShellController final : public contracts::ShellApi, public contracts::Shel
   contracts::ShellNotifier& notifier_;
   contracts::ShellStateService& state_;
   contracts::DroppedFilesService& dropped_;
+  contracts::ShellTimer& timer_;
   KeybindingsController keybindings_;
   contracts::ShellViewState view_;
   /** 用户手动关掉“自动收缩”的面板标识。 */

@@ -16,6 +16,8 @@ namespace ember::win32::logic {
 namespace {
 
 constexpr const char* kOpenPrinterDirectory = "打开图片目录";
+/** 运行期间读取打印机状态的间隔（毫秒）；系统栏的打印中动画也按这个节奏换帧。 */
+constexpr unsigned kPrinterPollMilliseconds = 400;
 
 std::string failedText(const std::string& action, const std::string& reason) { return action + "失败：" + reason; }
 
@@ -35,6 +37,7 @@ MediaController::~MediaController() {
 
 std::function<void()> MediaController::attach(contracts::ShellApi& shell) {
   const auto stopAll = [this] {
+    stopPrinterPoll();
     for (const auto& stop : stops_) stop();
     stops_.clear();
     shell_ = nullptr;
@@ -52,7 +55,7 @@ std::function<void()> MediaController::attach(contracts::ShellApi& shell) {
   return stopAll;
 }
 
-contracts::MediaView MediaController::view() const { return buildMediaView(floppies_, tape_, printer_); }
+contracts::MediaView MediaController::view() const { return buildMediaView(floppies_, tape_, printer_, expansion_); }
 
 void MediaController::changed() {
   // 回调里可能取消订阅，先复制一份再逐个调用
@@ -159,9 +162,25 @@ void MediaController::handleEvent(const std::string& name, const nlohmann::json&
 void MediaController::handleCoreStatus(const contracts::CoreStatus& status) {
   if (status.state == contracts::CoreState::Running) {
     refreshAll();
+    startPrinterPoll();
     return;
   }
   clear();
+}
+
+void MediaController::startPrinterPoll() {
+  if (printerPollTimer_ != 0 || shell_ == nullptr) return;
+  printerPollTimer_ = shell_->startTimer(kPrinterPollMilliseconds, [this] {
+    printerPollTimer_ = 0;
+    if (shell_ == nullptr) return;
+    refreshPrinter();
+    startPrinterPoll();
+  });
+}
+
+void MediaController::stopPrinterPoll() {
+  if (printerPollTimer_ != 0 && shell_ != nullptr) shell_->stopTimer(printerPollTimer_);
+  printerPollTimer_ = 0;
 }
 
 void MediaController::openPrinterDirectory() {
@@ -175,6 +194,46 @@ void MediaController::refreshAll() {
   refreshFloppies();
   refreshPrinter();
   refreshTape();
+  refreshExpansion();
+}
+
+void MediaController::refreshExpansion() {
+  if (shell_ == nullptr) return;
+  const auto current = ++expansionRequest_;
+  ask("runtime.status", nlohmann::json::object(), [this, current](const contracts::CoreReply& reply) {
+    if (!reply.ok || expansionRequest_ != current) return;
+    std::string machine;
+    if (reply.result.is_object() && reply.result.contains("machine") && reply.result["machine"].is_string()) machine = reply.result["machine"].get<std::string>();
+    ask("machines.list", nlohmann::json::object(), [this, current, machine](const contracts::CoreReply& listReply) {
+      if (!listReply.ok || expansionRequest_ != current) return;
+      contracts::MediaExpansionRow next;
+      if (listReply.result.is_object() && listReply.result.contains("machines") && listReply.result["machines"].is_array()) {
+        for (const auto& item : listReply.result["machines"]) {
+          if (!item.is_object() || item.value("id", std::string()) != machine) continue;
+          next.slots = item.value("expansionSlots", 0U);
+          next.z80Available = item.value("z80CardAvailable", false);
+          next.z80Installed = item.value("z80Card", false);
+        }
+      }
+      currentMachine_ = machine;
+      if (next == expansion_) return;
+      expansion_ = std::move(next);
+      changed();
+    });
+  });
+}
+
+void MediaController::setZ80Card(bool installed) {
+  if (shell_ == nullptr || currentMachine_.empty()) return;
+  const std::string machine = currentMachine_;
+  ask("machines.setCard", {{"machine", machine}, {"card", "z80"}, {"installed", installed}}, [this, machine](const contracts::CoreReply& reply) {
+    if (!reply.ok) {
+      report("Z80 卡", reply.error.message);
+      return;
+    }
+    // 插拔卡是硬件配置变化：重新装配开机生效
+    perform("开机", "machines.boot", {{"machine", machine}});
+  });
 }
 
 void MediaController::refreshFloppies() {
@@ -230,12 +289,16 @@ void MediaController::refreshTimeline() {
 }
 
 void MediaController::clear() {
+  stopPrinterPoll();
   ++floppyRequest_;
   ++printerRequest_;
+  ++expansionRequest_;
   ++tapeRequest_;
   ++timelineRequest_;
   floppies_.clear();
   printer_.reset();
+  expansion_ = {};
+  currentMachine_.clear();
   tape_.reset();
   timeline_.reset();
   changed();

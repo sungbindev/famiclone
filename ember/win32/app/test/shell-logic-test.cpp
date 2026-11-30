@@ -156,6 +156,7 @@ struct Fixture {
   test::FakeShellWindow window;
   test::FakeShellDialogs dialogs;
   test::FakeNotifier notifier;
+  test::FakeShellTimer timer;
   int runs{0};
   int opened{0};
   std::string lastDropped;
@@ -214,7 +215,7 @@ struct Fixture {
     sample.statusItems.push_back(host);
     sample.fileHandlers.push_back({"sample.cartridge", {"nes"}, [this](const contracts::DroppedFile& file) { lastDropped = file.name; }});
     sample.attach = [this](ShellApi&) { return std::function<void()>([this] { ++detached; }); };
-    controller = std::make_unique<logic::ShellController>(logic::buildShellRegistry({logic::createShellModule(), sample}), window, dialogs, notifier, state, dropped);
+    controller = std::make_unique<logic::ShellController>(logic::buildShellRegistry({logic::createShellModule(), sample}), window, dialogs, notifier, state, dropped, timer);
   }
 
   int detached{0};

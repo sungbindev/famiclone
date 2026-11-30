@@ -67,4 +67,8 @@ void MainWindowView::paintChildren(rujian::ui::Canvas& canvas) {
   if (borderVisible_ && !maximized_) canvas.strokeOutline(bounds(), 0, -kBorderWidth, kBorderWidth, rujian::ui::windowBorderColor(host()->theme()));
 }
 
+void MainWindowView::onTimer(unsigned id) {
+  if (onTimer_) onTimer_(id);
+}
+
 }  // namespace ember::win32::ui

@@ -35,9 +35,16 @@ IconId iconOf(contracts::ShellIcon icon) {
     case contracts::ShellIcon::PlayerPlay: return IconId::PlayOne;
     case contracts::ShellIcon::PlayerPause: return IconId::Pause;
     case contracts::ShellIcon::DeviceFloppy: return IconId::HardDiskOne;
+    case contracts::ShellIcon::Printer: return IconId::Printer;
+    case contracts::ShellIcon::PrinterFeed1: return IconId::PrinterFeed1;
+    case contracts::ShellIcon::PrinterFeed2: return IconId::PrinterFeed2;
+    case contracts::ShellIcon::PrinterFeed3: return IconId::PrinterFeed3;
   }
   return IconId::PlayOne;
 }
+
+/** 状态项动画的换帧间隔（毫秒）。 */
+constexpr unsigned kStatusAnimMilliseconds = 300;
 
 StatusItemTone toneOf(contracts::ShellTone tone) {
   switch (tone) {
@@ -172,10 +179,15 @@ ShellView::ShellView(Root& root, MainWindowView& view, contracts::ShellModel& mo
     });
   });
   model_.setOnChanged([this] { scheduleRefresh(); });
+  const auto alive = alive_;
+  view_.setOnTimer([this, alive](unsigned) {
+    if (*alive) advanceStatusAnim();
+  });
 }
 
 ShellView::~ShellView() {
   *alive_ = false;
+  if (statusAnimTimer_ != 0 && view_.host() != nullptr) view_.host()->stopTimer(statusAnimTimer_);
   model_.setOnChanged({});
   view_.frame().setNotificationCenter(nullptr);
 }
@@ -241,8 +253,14 @@ void ShellView::rebuildStatusBar() {
     if (button.lamp) signature += (button.lamp->lit ? 'L' : 'l') + button.lamp->label;
     signature += '\x1e';
   }
-  const auto addItems = [&signature](const std::vector<contracts::ShellStatusItemModel>& items) {
-    for (const auto& item : items) signature += item.id + '\x1f' + item.text + '\x1f' + item.title + std::to_string(static_cast<int>(item.tone)) + (item.secondary ? 's' : '-') + '\x1e';
+  const auto addItems = [&signature, this](const std::vector<contracts::ShellStatusItemModel>& items) {
+    for (const auto& item : items) {
+      signature += item.id + '\x1f' + item.text + '\x1f' + item.title + std::to_string(static_cast<int>(item.tone)) + (item.secondary ? 's' : '-') + '\x1f';
+      for (const auto icon : item.icons) signature += std::to_string(static_cast<int>(icon)) + ',';
+      // 多帧图标把当前帧也放进签名：换帧时签名变化才重建
+      if (item.icons.size() > 1) signature += std::to_string(statusAnimFrame_ % item.icons.size());
+      signature += '\x1e';
+    }
     signature += '\x1d';
   };
   addItems(start);
@@ -274,6 +292,11 @@ void ShellView::rebuildStatusBar() {
     auto item = std::make_unique<StatusBarItem>(model.text);
     item->setTone(toneOf(model.tone));
     item->setSecondary(model.secondary);
+    if (!model.icons.empty()) {
+      const std::size_t frame = model.icons.size() > 1 ? statusAnimFrame_ % model.icons.size() : 0;
+      item->setIcon(iconOf(model.icons[frame]));
+      if (model.text.empty()) item->setIconOnly(true);
+    }
     if (!model.title.empty()) item->setTooltip(model.title);
     if (model.clickable) {
       const std::string id = model.id;
@@ -287,6 +310,22 @@ void ShellView::rebuildStatusBar() {
   auto notificationButton = std::make_unique<NotificationButton>(*center_);
   center_->setToggleWidget(notificationButton.get());
   bar->addEndWidget(std::move(notificationButton));
+  // 有动画状态项时按固定间隔换帧；没有时停掉定时器
+  bool animated = false;
+  for (const auto& item : start) animated = animated || item.icons.size() > 1;
+  for (const auto& item : end) animated = animated || item.icons.size() > 1;
+  if (animated && statusAnimTimer_ == 0 && view_.host() != nullptr) {
+    statusAnimTimer_ = view_.host()->startTimer(&view_, kStatusAnimMilliseconds);
+  } else if (!animated && statusAnimTimer_ != 0) {
+    view_.host()->stopTimer(statusAnimTimer_);
+    statusAnimTimer_ = 0;
+  }
+}
+
+void ShellView::advanceStatusAnim() {
+  ++statusAnimFrame_;
+  statusAnimTimer_ = 0;
+  rebuildStatusBar();
 }
 
 void ShellView::rebuildTitleBarItems() {

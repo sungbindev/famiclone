@@ -7,7 +7,8 @@
  * 日期：2026-11-19
  * 备注：状态变化时通知订阅者并让外壳重算命令与重画状态栏（软驱读写灯与软盘名取自这里的状态），所以设备面板没有展开时状态也是最新的；
  *       学习机写盘后核心会自动把镜像写回文件，界面没有保存操作；自动写回失败（media.floppySaveFailed）时用通知给出原因；
- *       软驱的读写状态与磁道、磁带的位置、打印机的状态随机器运行不断变化，核心不推送，所以设备面板展开期间由界面经 refresh 定时读取，面板没有展开时不读取；
+ *       软驱的读写状态与磁道、磁带的位置随机器运行不断变化，核心不推送，所以设备面板展开期间由界面经 refresh 定时读取，面板没有展开时不读取；
+ *       打印机的状态在系统栏显示，运行期间由控制器经外壳定时器周期读取（打印中图标动画的帧由界面层推进）；
  *       失败时用通知提示；打印机每输出一页，用通知告知文件名，通知里带“打开图片目录”链接（规则见 docs/05-界面.md 第 4.3 节）。
  *       磁带的时间轴（声音大小与空白段）由核心在后台分析：读到磁带后、磁带的序号变了或还在分析中（读进度）时读取，收到 media.tapeAnalyzed 时立即再读；没有磁带时清空。
  * ------------------------------------------------------------------------
@@ -54,6 +55,8 @@ class MediaController final : public contracts::MediaModel {
   [[nodiscard]] const std::vector<FloppyState>& floppies() const { return floppies_; }
   /** 磁带机的状态；还没读到时没有值。 */
   [[nodiscard]] const std::optional<TapeState>& tape() const { return tape_; }
+  /** 打印机的状态；主机没有打印机或还没读到时没有值。 */
+  [[nodiscard]] const std::optional<PrinterMode>& printer() const { return printer_; }
 
   // ---- 操作 ----
   /** 把拖入窗口的软盘镜像载入软驱（编号来自外壳登记的拖入文件），不弹文件选择窗口。 */
@@ -72,6 +75,7 @@ class MediaController final : public contracts::MediaModel {
   void stopTape() override;
   void seekTape(double seconds) override;
   [[nodiscard]] contracts::MediaTimelineView timelineView() const override;
+  void setZ80Card(bool installed) override;
   void refresh() override { refreshAll(); }
   [[nodiscard]] std::function<void()> subscribe(std::function<void()> handler) override;
 
@@ -86,11 +90,16 @@ class MediaController final : public contracts::MediaModel {
   void refreshAll();
   void refreshFloppies();
   void refreshPrinter();
+  /** 读当前主机的扩展槽能力与装卡状态（先 runtime.status 拿机型，再 machines.list）。 */
+  void refreshExpansion();
   void refreshTape();
   /** 读取磁带的时间轴（分析结果由核心在后台算出，结果出来时核心发 media.tapeAnalyzed）。 */
   void refreshTimeline();
   void clear();
   void changed();
+  /** 运行期间周期读取打印机状态（系统栏的打印机项用）；每次到点后再登记下一次。 */
+  void startPrinterPoll();
+  void stopPrinterPoll();
   /** 请求：回复只在仍接着外壳时处理。 */
   void ask(const std::string& name, nlohmann::json params, std::function<void(const contracts::CoreReply&)> done);
 
@@ -105,16 +114,23 @@ class MediaController final : public contracts::MediaModel {
 
   std::vector<FloppyState> floppies_;
   std::optional<PrinterMode> printer_;
+  /** 当前主机的扩展槽能力与装卡状态。 */
+  contracts::MediaExpansionRow expansion_;
+  /** 当前主机机型标识；没有主机时为空。 */
+  std::string currentMachine_;
   std::optional<TapeState> tape_;
   /** 磁带的时间轴；没有磁带、还没读到时没有值，内容里的序号与磁带的序号不同时说明是上一盘的。 */
   std::optional<TimelineState> timeline_;
   /** 最近一次读取的编号：迟到的旧结果不覆盖新结果。 */
   std::uint64_t floppyRequest_{0};
   std::uint64_t printerRequest_{0};
+  std::uint64_t expansionRequest_{0};
   std::uint64_t tapeRequest_{0};
   std::uint64_t timelineRequest_{0};
   std::map<int, std::function<void()>> listeners_;
   int nextListener_{1};
+  /** 打印机状态的轮询定时器编号；0 表示没有登记。 */
+  unsigned printerPollTimer_{0};
 };
 
 }  // namespace ember::win32::logic

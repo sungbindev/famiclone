@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：media-panel-content.hpp
- * 说明：底部面板“设备”的内容：紧凑的信息行，每个设备一行，没有边框与表格线，鼠标悬停时整行变底色。软驱一行依次是名称（带图标）、盘片、状态、行尾的四个图标按钮（媒体库、写保护、载入镜像、取出）；磁带机一行是名称（带图标）、磁带、位置、状态与行尾的四个图标按钮（播放、录音、停止、取出）；打印机一行是名称（带图标）与状态。
+ * 说明：底部面板“设备”的内容：紧凑的信息行，每个设备一行，没有边框与表格线，鼠标悬停时整行变底色。软驱一行依次是名称（带图标）、盘片、状态、行尾的四个图标按钮（媒体库、写保护、载入镜像、取出）；磁带机一行是名称（带图标）、磁带、位置、状态与行尾的四个图标按钮（播放、录音、停止、取出）；扩展槽一行是名称（带图标）与右侧内容：没有槽显示“不支持”，有槽没有可装的卡显示“暂无可用扩展卡”，有可装的卡时每张卡一个开关（目前只有 Z80 卡）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -19,6 +19,7 @@
 
 #include "contracts/media/media-model.hpp"
 #include "rujian/ui/button.hpp"
+#include "rujian/ui/checkbox.hpp"
 #include "rujian/ui/row-list.hpp"
 #include "rujian/ui/timeline-popup.hpp"
 #include "rujian/ui/widget.hpp"
@@ -55,7 +56,9 @@ class MediaPanelContent final : public rujian::ui::Widget {
   };
   [[nodiscard]] const std::vector<FloppyWidgets>& floppies() const { return floppies_; }
   [[nodiscard]] const TapeWidgets& tape() const { return tape_; }
-  [[nodiscard]] rujian::ui::RowListItem& printerRow() { return *printer_; }
+  [[nodiscard]] rujian::ui::RowListItem& expansionRow() { return *expansion_; }
+  /** 扩展槽行里的 Z80 卡开关（测试用）。 */
+  [[nodiscard]] rujian::ui::Checkbox& z80CardSwitch() { return *expansionZ80_; }
   /** 磁带时间轴弹层（测试用）；还没有打开过时为空。 */
   [[nodiscard]] rujian::ui::TimelinePopup* timelinePopup() const { return timeline_.get(); }
 
@@ -72,7 +75,8 @@ class MediaPanelContent final : public rujian::ui::Widget {
   rujian::ui::RowList* list_{nullptr};
   std::vector<FloppyWidgets> floppies_;
   TapeWidgets tape_;
-  rujian::ui::RowListItem* printer_{nullptr};
+  rujian::ui::RowListItem* expansion_{nullptr};
+  rujian::ui::Checkbox* expansionZ80_{nullptr};
   unsigned timer_{0};
   std::function<void()> unsubscribe_;
   std::unique_ptr<rujian::ui::TimelinePopup> timeline_;

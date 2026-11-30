@@ -34,8 +34,8 @@ struct ShellMenuInfo {
 
 inline constexpr ShellMenuInfo kShellMenus[] = {{"file", "文件", 'F'}, {"machine", "机器", 'M'}, {"settings", "设置", 'S'}, {"help", "帮助", 'H'}};
 
-/** 面板按钮与状态项用到的图标。 */
-enum class ShellIcon { PlayerPlay, PlayerPause, DeviceFloppy };
+/** 面板按钮与状态项用到的图标。PrinterFeed1 到 3 是打印机走纸动画的三帧。 */
+enum class ShellIcon { PlayerPlay, PlayerPause, DeviceFloppy, Printer, PrinterFeed1, PrinterFeed2, PrinterFeed3 };
 
 /** 状态项与面板按钮的等级：success 改文字颜色，图标有强调部分时（如播放三角形）强调部分也填成成功色；warning 与 error 配对应的图标。 */
 enum class ShellTone { Normal, Success, Warning, Error };
@@ -59,6 +59,16 @@ struct ShellViewState {
   bool alwaysOnTop{false};
   /** 现在打开着的对话框标识；每次渲染菜单与执行命令前由外壳重新取。 */
   std::set<std::string> openDialogs;
+};
+
+/** 外壳的一次性定时器：到点在界面线程执行任务；模块用它做周期任务（每次到点后再登记下一次）。 */
+class ShellTimer {
+ public:
+  virtual ~ShellTimer() = default;
+  /** 登记一次性定时器，返回编号。 */
+  virtual unsigned schedule(unsigned milliseconds, std::function<void()> task) = 0;
+  /** 取消还没到点的定时器；已经到点或不存在时什么都不做。 */
+  virtual void cancel(unsigned id) = 0;
 };
 
 /** 外壳接口：显示区、面板与命令经它调用外壳。 */
@@ -85,6 +95,10 @@ class ShellApi {
   virtual void refreshCommands() = 0;
   /** 弹出通知；给出 action 时消息下面带一个链接。 */
   virtual void notify(const std::string& text, NotificationLevel level, NotificationAction action = {}) = 0;
+  /** 登记一次性定时器（界面线程执行），返回编号；模块的周期任务用它。 */
+  virtual unsigned startTimer(unsigned milliseconds, std::function<void()> task) = 0;
+  /** 取消还没到点的定时器。 */
+  virtual void stopTimer(unsigned id) = 0;
 };
 
 /** 对话框：独立的系统窗口，同一个对话框同时只开一个，再次打开时聚焦已有的；内容由界面层按标识提供。 */
@@ -205,6 +219,8 @@ struct ShellStatusItemView {
   ShellTone tone{ShellTone::Normal};
   /** 次要项：跟在前一项后面的补充说明（如机型后的 ROM 版本），用弱化的文字色并带前导分隔圆点。 */
   bool secondary{false};
+  /** 图标帧：空是没有图标；一帧是静态图标；多帧是动画，外壳按固定间隔循环播放；text 为空时只画图标。 */
+  std::vector<ShellIcon> icons;
 };
 
 /** 状态栏项：放在系统栏左侧或右侧，左侧的状态项排在面板按钮之后，右侧最后一项是通知按钮。 */

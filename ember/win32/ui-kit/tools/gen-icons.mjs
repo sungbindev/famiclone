@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：gen-icons.mjs
- * 说明：图标生成器：从 rujian-ui-kit 的图标数据里取出界面与已登记组件用到的图标，加上 third_party/iconpark/icon-data.json 里的全部图标，生成公共的图标编号 icon-id.hpp 与路径数据 icon-data.generated.cpp。
+ * 说明：图标生成器：从 rujian-ui-kit 的图标数据里取出界面与已登记组件用到的图标，加上 third_party/iconpark/icon-data.json 里的全部图标与 tools/local-icons.json 里的本地补充图标，生成公共的图标编号 icon-id.hpp 与路径数据 icon-data.generated.cpp。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -26,6 +26,8 @@ export const DATA_FILE = join(KIT_ROOT, 'src', 'generated', 'icon-data.generated
 export const RULES_FILE = join(KIT_ROOT, 'src', 'generated', 'icon-rules.generated.cpp');
 /** 另一套图标的路径数据。 */
 const ICON_SET_FILE = join(KIT_ROOT, 'third_party', 'iconpark', 'icon-data.json');
+/** 本地补充图标（Ember 自有，24×24 画布，不缩放）。 */
+const LOCAL_ICON_FILE = join(KIT_ROOT, 'tools', 'local-icons.json');
 
 /**
  * 递归列出目录里的源码文件（.ts 与 .tsx，排除示例与测试）。
@@ -83,6 +85,21 @@ function readIconSet() {
   for (const [name, paths] of Object.entries(data.icons)) {
     const identifier = `icon${name.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join('')}`;
     icons.set(identifier, paths.map((path) => ({ ...path, d: scalePath(path.d, factor) })));
+  }
+  return icons;
+}
+
+/**
+ * 读取本地补充图标：标识符写成 icon<名称>（名称由连字符分隔的单词转大驼峰），画布必须是 24×24，路径原样使用。
+ * @returns {Map<string, (string | object)[]>} 标识符到路径数组。
+ */
+function readLocalIcons() {
+  const data = JSON.parse(readFileSync(LOCAL_ICON_FILE, 'utf8'));
+  if (data.viewBox !== 24) throw new Error('local-icons.json 的画布必须是 24×24');
+  const icons = new Map();
+  for (const [name, paths] of Object.entries(data.icons)) {
+    const identifier = `icon${name.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join('')}`;
+    icons.set(identifier, paths);
   }
   return icons;
 }
@@ -181,6 +198,11 @@ function readLabelRules(webKit, known) {
 export function generate() {
   const webKit = findWebKit();
   const icons = readIconData(join(webKit, 'src', 'third_party', 'tabler-icons', 'icon-data.ts'));
+  const localIcons = readLocalIcons();
+  for (const name of localIcons.keys()) {
+    if (icons.has(name)) throw new Error(`本地补充图标 ${name} 与组件库图标同名`);
+    icons.set(name, localIcons.get(name));
+  }
   const iconSet = readIconSet();
   const used = [...findUsedIcons(webKit, new Set(icons.keys())), ...iconSet.keys()].toSorted();
   if (new Set(used).size !== used.length) throw new Error('两套图标里有同名的图标');

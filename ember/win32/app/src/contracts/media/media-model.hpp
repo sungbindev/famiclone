@@ -81,12 +81,26 @@ struct MediaTimelineView {
   std::vector<MediaTimelineBlank> blanks;
 };
 
-/** 设备面板此刻要显示的内容；软驱一直至少有一行，磁带机与打印机一直各有一行。 */
+/** 设备面板的扩展槽行：当前主机的扩展槽与可装的卡。 */
+struct MediaExpansionRow {
+  /** 扩展槽数量；没有主机或没有槽时为 0。 */
+  unsigned slots{0};
+  /** 是否有可装的 Z80 卡。 */
+  bool z80Available{false};
+  /** Z80 卡是否已装。 */
+  bool z80Installed{false};
+  /** 行右侧的文字：没有槽是“不支持”，有槽没有可装的卡是“暂无可用扩展卡”，有开关时为空。 */
+  std::string text;
+  bool operator==(const MediaExpansionRow&) const = default;
+};
+
+/** 设备面板此刻要显示的内容；软驱一直至少有一行，磁带机与扩展槽一直各有一行。 */
 struct MediaView {
   std::vector<MediaFloppyRow> floppies;
   MediaTapeRow tape;
-  /** 打印机的状态文字：空闲、打印中、打印完成。 */
+  /** 打印机的状态文字：空闲、打印中、打印完成（系统栏的打印机项用）。 */
   std::string printer;
+  MediaExpansionRow expansion;
   bool operator==(const MediaView&) const = default;
 };
 
@@ -113,6 +127,8 @@ class MediaModel {
   virtual void stopTape() = 0;
   /** 把磁带定位到某个位置（秒）；停止与播放时都可以，录音时不能。 */
   virtual void seekTape(double seconds) = 0;
+  /** 装上或卸下当前主机的 Z80 卡；正在运行这个机型时接着重新开机生效。 */
+  virtual void setZ80Card(bool installed) = 0;
   /** 磁带时间轴弹层此刻要显示的内容。 */
   [[nodiscard]] virtual MediaTimelineView timelineView() const = 0;
 

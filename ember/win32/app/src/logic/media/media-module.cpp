@@ -44,6 +44,26 @@ contracts::ShellStatusItemDefinition floppyStatusItem(MediaController& controlle
   return item;
 }
 
+/** 打印机状态项：系统栏右侧、通知按钮左边的纯图标项；打印中是走纸动画的三帧。 */
+contracts::ShellStatusItemDefinition printerStatusItem(MediaController& controller) {
+  contracts::ShellStatusItemDefinition item;
+  item.id = "media.printer";
+  item.alignEnd = true;
+  item.view = [&controller]() -> std::optional<contracts::ShellStatusItemView> {
+    const auto& printer = controller.printer();
+    if (!printer) return std::nullopt;
+    contracts::ShellStatusItemView view;
+    view.title = "打印机：" + printerStateText(printer);
+    if (*printer == PrinterMode::Printing) {
+      view.icons = {contracts::ShellIcon::PrinterFeed1, contracts::ShellIcon::PrinterFeed2, contracts::ShellIcon::PrinterFeed3};
+    } else {
+      view.icons = {contracts::ShellIcon::Printer};
+    }
+    return view;
+  };
+  return item;
+}
+
 }  // namespace
 
 contracts::ShellModule createMediaModule(MediaController& controller) {
@@ -64,6 +84,7 @@ contracts::ShellModule createMediaModule(MediaController& controller) {
   module.bottomPanels.push_back(std::move(panel));
 
   for (int drive = 0; drive < kMaxFloppyDrives; ++drive) module.statusItems.push_back(floppyStatusItem(controller, drive));
+  module.statusItems.push_back(printerStatusItem(controller));
 
   module.fileHandlers.push_back({"media.floppyImage", kFloppyExtensions, [&controller](const contracts::DroppedFile& file) { controller.insertDroppedFloppy(kDropFloppyDrive, file.id); }});
   module.fileHandlers.push_back({"media.tapeSound", kSoundExtensions, [&controller](const contracts::DroppedFile& file) { controller.loadDroppedTape(file.id); }});

@@ -94,6 +94,11 @@ struct Format {
   Layout layout{Layout::sector};
   /** 数据场的半字节编码（只对按扇区存放的镜像有意义）。 */
   Encoding encoding{Encoding::sixAndTwo};
+  /**
+   * 读是否用位级时序模型：苹果机的 RWTS 每次读消费一个整半字节，用半字节索引模型（默认 false）；
+   * 金字塔学习机的 RWTS 靠锁存保持逐位读，要用位级模型（true）。.woz 不论此标志都用位级。
+   */
+  bool bitRead{false};
 
   /** 一个磁道在镜像里的字节数。 */
   [[nodiscard]] constexpr std::size_t trackBytes() const { return sectorsPerTrack * SECTOR_SIZE; }

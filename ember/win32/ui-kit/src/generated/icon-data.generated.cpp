@@ -149,6 +149,19 @@ constexpr IconPath CopyPaths[] = {
     {"M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1", "", "", 1},
 };
 
+constexpr IconPath CpuPaths[] = {
+    {"M5 6a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -12", "", "", 1},
+    {"M9 9h6v6h-6l0 -6", "", "", 1},
+    {"M3 10h2", "", "", 1},
+    {"M3 14h2", "", "", 1},
+    {"M10 3v2", "", "", 1},
+    {"M14 3v2", "", "", 1},
+    {"M21 10h-2", "", "", 1},
+    {"M21 14h-2", "", "", 1},
+    {"M14 21v-2", "", "", 1},
+    {"M10 21v-2", "", "", 1},
+};
+
 constexpr IconPath CutPaths[] = {
     {"M4 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "", "", 1},
     {"M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "", "", 1},
@@ -365,6 +378,24 @@ constexpr IconPath PrinterPaths[] = {
     {"M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4", "", "", 1},
 };
 
+constexpr IconPath PrinterFeed1Paths[] = {
+    {"M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2", "", "", 1},
+    {"M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4", "", "", 1},
+    {"M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -2", "", "", 1},
+};
+
+constexpr IconPath PrinterFeed2Paths[] = {
+    {"M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2", "", "", 1},
+    {"M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4", "", "", 1},
+    {"M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4", "", "", 1},
+};
+
+constexpr IconPath PrinterFeed3Paths[] = {
+    {"M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2", "", "", 1},
+    {"M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4", "", "", 1},
+    {"M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -6", "", "", 1},
+};
+
 constexpr IconPath RefreshPaths[] = {
     {"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "", "", 1},
     {"M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4", "", "", 1},
@@ -495,6 +526,7 @@ constexpr IconData kIcons[] = {
     {ClipboardPaths, sizeof(ClipboardPaths) / sizeof(IconPath)},
     {ClockPaths, sizeof(ClockPaths) / sizeof(IconPath)},
     {CopyPaths, sizeof(CopyPaths) / sizeof(IconPath)},
+    {CpuPaths, sizeof(CpuPaths) / sizeof(IconPath)},
     {CutPaths, sizeof(CutPaths) / sizeof(IconPath)},
     {DeviceAudioTapePaths, sizeof(DeviceAudioTapePaths) / sizeof(IconPath)},
     {DeviceFloppyPaths, sizeof(DeviceFloppyPaths) / sizeof(IconPath)},
@@ -532,6 +564,9 @@ constexpr IconData kIcons[] = {
     {PlusPaths, sizeof(PlusPaths) / sizeof(IconPath)},
     {PowerPaths, sizeof(PowerPaths) / sizeof(IconPath)},
     {PrinterPaths, sizeof(PrinterPaths) / sizeof(IconPath)},
+    {PrinterFeed1Paths, sizeof(PrinterFeed1Paths) / sizeof(IconPath)},
+    {PrinterFeed2Paths, sizeof(PrinterFeed2Paths) / sizeof(IconPath)},
+    {PrinterFeed3Paths, sizeof(PrinterFeed3Paths) / sizeof(IconPath)},
     {RefreshPaths, sizeof(RefreshPaths) / sizeof(IconPath)},
     {ReloadPaths, sizeof(ReloadPaths) / sizeof(IconPath)},
     {ReplacePaths, sizeof(ReplacePaths) / sizeof(IconPath)},

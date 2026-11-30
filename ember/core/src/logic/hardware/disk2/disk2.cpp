@@ -68,7 +68,12 @@ void Disk2::write(unsigned registerNumber, std::uint8_t value) { access(register
 
 std::optional<std::uint8_t> Disk2::access(unsigned registerNumber, bool isWrite, std::uint8_t value) {
   refreshMedia();
-  advance();
+  if (bitModel() || q7_) {
+    advance();
+  } else {
+    // 半字节模型的读不走位级时序机，但写模式要用位序号，保持它跟到此刻。
+    cursor_ = static_cast<std::int64_t>(static_cast<double>(scheduler_.now()) / ticksPerBit_);
+  }
   switch (registerNumber) {
     case REGISTER_MOTOR_OFF:
       // 停转要晚一段时间：这段时间里再开马达，盘片还在转。
@@ -86,13 +91,14 @@ std::optional<std::uint8_t> Disk2::access(unsigned registerNumber, bool isWrite,
       updateMotor();
       break;
     case REGISTER_Q6_LOW:
-      // 读模式切回移位态；写模式的移位与 Q6 无关，这里不重新装载。
+      // 读模式切回移位态；写模式的移位与 Q6 无关。数据寄存器的读写都发生在这一对地址上。
       q6_ = false;
+      if (!bitModel() && !q7_) nibbleDataAccess();
       break;
     case REGISTER_Q6_HIGH:
       q6_ = true;
       if (q7_ && isWrite) {
-        // 装入态写：数据同时进锁存器与移位寄存器。
+        // 装入态写：数据同时进锁存器与移位寄存器（写模式靠移位器逐位移出）。
         latch_ = value;
         shiftReg_ = value;
       } else if (spinning()) {
@@ -169,15 +175,22 @@ void Disk2::refreshMedia() {
 
 void Disk2::dropCaches() {
   for (auto& ring : rings_) ring.clear();
+  for (auto& ring : nibbleRings_) ring.clear();
   readShift_ = 0;
   latchDelay_ = 0;
   headWindow_ = 0;
   sessionDirty_ = false;
+  nibblePos_ = 0;
+  nibbleTrack_ = NO_TRACK;
+  lastDataAccess_ = scheduler_.now();
+  latchReadValid_ = false;
 }
 
 bool Disk2::spinning() const { return motorOn_ && selected_ == 0 && drive_ != nullptr && drive_->exists(); }
 
 bool Disk2::hasDisk() const { return drive_ != nullptr && drive_->inserted() && format_.has_value(); }
+
+bool Disk2::bitModel() const { return format_.has_value() && (format_->layout == disk2::Layout::woz || format_->bitRead); }
 
 unsigned Disk2::ringIndex() const { return format_.has_value() && format_->layout == disk2::Layout::woz ? halfTrack_ : track(); }
 
@@ -235,6 +248,70 @@ std::vector<std::uint8_t>& Disk2::trackBits(unsigned index) {
     }
   }
   return ring;
+}
+
+std::vector<std::uint8_t>& Disk2::trackNibbles(unsigned index) {
+  std::vector<std::uint8_t>& ring = nibbleRings_[std::min<unsigned>(index, static_cast<unsigned>(nibbleRings_.size() - 1))];
+  if (!ring.empty()) return ring;
+  const std::span<const std::uint8_t> image(drive_->image());
+  if (format_->layout == disk2::Layout::nibble) {
+    // .nib 镜像里存的就是整半字节，直接用，不展开成位也不截断。
+    if (index < format_->trackCount) {
+      const std::size_t base = static_cast<std::size_t>(index) * format_->trackBytes();
+      ring.assign(image.begin() + static_cast<std::ptrdiff_t>(base), image.begin() + static_cast<std::ptrdiff_t>(base + format_->trackBytes()));
+    } else {
+      ring.assign(format_->trackBytes(), 0);
+    }
+  } else {
+    // 按扇区存放的镜像：先编成位再收拢成整半字节（同步字节 FF 是一个半字节）。
+    if (index < format_->trackCount) {
+      ring = disk2::bitsToNibbles(disk2::encodeTrack(*format_, index, image.subspan(index * format_->trackBytes(), format_->trackBytes())));
+    } else {
+      ring.assign(format_->trackBits / 8, 0);
+    }
+  }
+  return ring;
+}
+
+void Disk2::nibbleDataAccess() {
+  // 马达没转：锁存器保持现状（真机马达停转后数据寄存器保持）。
+  if (!spinning()) return;
+  const hw::MasterTime now = scheduler_.now();
+  const double ticksPerCycle = ticksPerBit_ / 4.0;
+  const double cycles = static_cast<double>(now - lastDataAccess_) / ticksPerCycle;
+  lastDataAccess_ = now;
+  if (!hasDisk()) {
+    // 没有盘片：读头读到杂波，每次访问一个随机字节；写入被忽略。
+    weakState_ ^= weakState_ << 13;
+    weakState_ ^= weakState_ >> 17;
+    weakState_ ^= weakState_ << 5;
+    readLatch_ = static_cast<std::uint8_t>(weakState_ >> 16);
+    return;
+  }
+  const unsigned trackIndex = ringIndex();
+  if (trackIndex != nibbleTrack_) {
+    // 换了磁道：读头从新磁道的开头读起。
+    nibbleTrack_ = trackIndex;
+    nibblePos_ = 0;
+  }
+  std::vector<std::uint8_t>& nibbles = trackNibbles(trackIndex);
+  const std::size_t count = nibbles.size();
+  // 距上次访问超过 40 个周期：盘片转过去了几个整半字节，按半字节跳过，不会丢字节边界。
+  if (cycles > 40.0) {
+    const auto skip = static_cast<std::size_t>(cycles / 32.0);
+    nibblePos_ = (nibblePos_ + skip) % count;
+  }
+  const double readCycles = latchReadValid_ ? static_cast<double>(now - lastLatchRead_) / ticksPerCycle : 1e9;
+  if (readCycles <= 6.0) {
+    // 两次读挨得太近：半字节还没移完，只看得见高位（程序用它判盘片在转）；不消费半字节。
+    const unsigned shift = 8U - static_cast<unsigned>(readCycles / 4.0);
+    readLatch_ = static_cast<std::uint8_t>(nibbles[nibblePos_] >> shift);
+    return;
+  }
+  readLatch_ = nibbles[nibblePos_];
+  lastLatchRead_ = now;
+  latchReadValid_ = true;
+  nibblePos_ = (nibblePos_ + 1) % count;
 }
 
 void Disk2::advance() {
@@ -310,6 +387,9 @@ void Disk2::finishWrite() {
   if (!sessionDirty_) return;
   sessionDirty_ = false;
   if (!hasDisk()) return;
+  // 写回镜像后，这个磁道的半字节读缓存作废，下次读从新镜像重编。
+  nibbleRings_[std::min<unsigned>(sessionTrack_, static_cast<unsigned>(nibbleRings_.size() - 1))].clear();
+  nibbleTrack_ = NO_TRACK;
   const std::vector<std::uint8_t>& ring = rings_[sessionTrack_];
   switch (format_->layout) {
     case disk2::Layout::sector:
@@ -360,8 +440,8 @@ void Disk2::finishWrite() {
 
 void Disk2::onEvent(hw::MasterTime /*when*/, std::uint32_t /*tag*/) {
   motorEvent_ = hw::NO_EVENT;
-  // 停转这一刻马达还在转：先把盘片推进到此刻（锁存器照常更新），再停。
-  advance();
+  // 停转这一刻马达还在转：位级模型先把盘片推进到此刻（锁存器照常更新），再停。
+  if (bitModel() || q7_) advance();
   motorOn_ = false;
   updateMotor();
   // 停转时丢掉编好的磁道：下次转起来从镜像重编，镜像在这期间被外部改动也能看到。

@@ -168,7 +168,8 @@ TapeAvailability tapeAvailability(const std::optional<TapeState>& tape) {
   return {tape->loaded, !tape->loaded || (tape->connected && stopped), tape->connected && stopped, !stopped};
 }
 
-contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const std::optional<PrinterMode>& printer) {
+contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const std::optional<PrinterMode>& printer,
+                                    const contracts::MediaExpansionRow& expansion) {
   contracts::MediaView view;
   const int count = std::max(kMinFloppyDrives, floppies.empty() ? 0 : floppies.back().drive + 1);
   for (int drive = 0; drive < count; ++drive) {
@@ -189,6 +190,14 @@ contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, co
   const TapeAvailability available = tapeAvailability(tape);
   view.tape = {tapeNameText(tape), tapePositionText(tape), tapeStateText(tape), available.eject, available.play, available.record, available.stop, tapeTimelineAvailable(tape)};
   view.printer = printerStateText(printer);
+  view.expansion = expansion;
+  if (expansion.slots == 0) {
+    view.expansion.text = "不支持";
+  } else if (!expansion.z80Available) {
+    view.expansion.text = "暂无可用扩展卡";
+  } else {
+    view.expansion.text.clear();
+  }
   return view;
 }
 

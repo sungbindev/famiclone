@@ -236,7 +236,7 @@ void Cec1Board::write(std::uint16_t address, std::uint8_t value) {
   }
   if (address < HIGH_FIRST) {
     // 槽 1 的 Z80 卡：写 $C100-$C1FF 翻转活动 CPU；其余槽 ROM 区的写忽略。
-    if (z80Card_ != nullptr) z80Card_->toggle();
+    if (z80Card_ != nullptr && address <= 0xC1FF) z80Card_->toggle();
     return;
   }
   // 辅助零页开关为 1 时这段空间是辅存里的 ROM，写不进去。

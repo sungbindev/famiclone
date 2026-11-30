@@ -402,6 +402,50 @@ class FakeShellApi : public contracts::ShellApi {
     notices.emplace_back(text, level);
     actions.push_back(std::move(action));
   }
+  unsigned startTimer(unsigned milliseconds, std::function<void()> task) override {
+    const unsigned id = nextTimer_++;
+    timers[id] = {milliseconds, std::move(task)};
+    return id;
+  }
+  void stopTimer(unsigned id) override { timers.erase(id); }
+
+  /** 登记的定时器：编号到间隔与任务；测试手动 fire 触发。 */
+  struct Timer {
+    unsigned milliseconds;
+    std::function<void()> task;
+  };
+  std::map<unsigned, Timer> timers;
+
+ private:
+  unsigned nextTimer_{1};
+};
+
+/** 假的外壳定时器：登记任务不自动到点，测试手动 fire。 */
+class FakeShellTimer : public contracts::ShellTimer {
+ public:
+  struct Timer {
+    unsigned milliseconds;
+    std::function<void()> task;
+  };
+  std::map<unsigned, Timer> timers;
+
+  unsigned schedule(unsigned milliseconds, std::function<void()> task) override {
+    const unsigned id = next_++;
+    timers[id] = {milliseconds, std::move(task)};
+    return id;
+  }
+  void cancel(unsigned id) override { timers.erase(id); }
+  /** 触发一个到点的定时器（一次性：触发后移除）。 */
+  void fire(unsigned id) {
+    const auto found = timers.find(id);
+    if (found == timers.end()) return;
+    const auto task = std::move(found->second.task);
+    timers.erase(found);
+    task();
+  }
+
+ private:
+  unsigned next_{1};
 };
 
 }  // namespace ember::win32::test

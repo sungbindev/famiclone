@@ -214,8 +214,17 @@ bool nibbleTrackIs13Sector(std::span<const std::uint8_t> track) {
 }  // namespace
 
 std::optional<Format> pyramidFormatOf(std::span<const std::uint8_t> image) {
-  if (image.size() == PYRAMID_FORMAT.imageSize()) return PYRAMID_FORMAT;
-  if (image.size() == PYRAMID_FORMAT.trackCount * NIBBLE_TRACK_BYTES) return nibbleFormat(PYRAMID_FORMAT.trackCount, PYRAMID_FORMAT.trackBits);
+  // 金字塔学习机的 RWTS 靠锁存保持逐位读，读用位级模型。
+  if (image.size() == PYRAMID_FORMAT.imageSize()) {
+    Format format = PYRAMID_FORMAT;
+    format.bitRead = true;
+    return format;
+  }
+  if (image.size() == PYRAMID_FORMAT.trackCount * NIBBLE_TRACK_BYTES) {
+    Format format = nibbleFormat(PYRAMID_FORMAT.trackCount, PYRAMID_FORMAT.trackBits);
+    format.bitRead = true;
+    return format;
+  }
   return std::nullopt;
 }
 

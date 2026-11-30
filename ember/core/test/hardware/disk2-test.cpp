@@ -1,15 +1,15 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：disk2-test.cpp
- * 说明：Disk II 软驱控制器 LSS 语义的测试：读头位窗口与锁存保持、马达停转时锁存保持、
- *       检写保护把锁存器饱和、移位态自由逐位写与写回镜像、.woz 盘的弱位、
- *       长时间不访问后的重新同步。
+ * 说明：Disk II 软驱控制器的测试：非 .woz 盘的半字节索引读（整半字节顺序读、紧读部分移位、
+ *       久隔按整半字节跳过）、马达停转时锁存保持、检写保护把锁存器饱和、
+ *       移位态自由逐位写与写回镜像、.woz 盘的弱位。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
- * 备注：用一位一拍的调度器与全 0 磁道的半字节镜像构造确定的位序列，逐位核对时序机的行为；
- *       认盘函数直接给出测试格式（.nib 布局、每道 53248 位），不经过真实镜像的格式识别；
- *       马达在构造时打开（时刻 0），此后位序号就等于时钟拍数。
+ * 备注：用一位一拍的调度器（一拍 = 4 个周期）与半字节镜像构造确定的读写时序；
+ *       认盘函数直接给出测试格式（.nib 布局），不经过真实镜像的格式识别；
+ *       马达在构造时打开（时刻 0）。
  * ------------------------------------------------------------------------
  */
 
@@ -54,39 +54,22 @@ d2::Format testFormat() {
 
 std::optional<d2::Format> chooseTest(std::span<const std::uint8_t> /*image*/) { return testFormat(); }
 
-/** 全 0 半字节镜像：每道 4096 个半字节（trackBytes）；磁道展开后不足一圈的部分按同步字节的样子补齐。 */
+/** 全 0 半字节镜像：每道 4096 个半字节（trackBytes）。 */
 std::vector<std::uint8_t> zeroImage() { return std::vector<std::uint8_t>(35 * 4096, 0); }
 
-/** 按真机语义逐位算出磁道在某一时刻应读到的锁存器值（非 .woz 盘没有弱位）：
- *  读头位进 4 位窗口，窗口非 0 时输出前一个位，全 0 时输出 0。 */
-std::uint8_t expectedLatch(const std::vector<unsigned>& bits, long long bitCount) {
-  unsigned window = 0;
-  unsigned shift = 0;
-  unsigned latch = 0;
-  int delay = 0;
-  for (long long index = 0; index < bitCount; ++index) {
-    window = ((window << 1) | bits[static_cast<std::size_t>(index) % bits.size()]) & 0x0FU;
-    const unsigned out = window != 0 ? (window >> 1) & 1U : 0U;
-    shift = ((shift << 1) | out) & 0xFFU;
-    if (delay > 0) {
-      delay -= 4;
-      if (delay < 0) delay = 0;
-      if (shift == 0) delay += 4;
-    }
-    if (delay == 0) {
-      latch = shift;
-      if ((shift & 0x80U) != 0) {
-        delay = 7;
-        shift = 0;
-      }
-    }
-  }
-  return static_cast<std::uint8_t>(latch);
+/** 0 道开头是 D5 AA 96 FF 的半字节镜像，其余全 0，供按半字节顺序读的测试。 */
+std::vector<std::uint8_t> patternImage() {
+  std::vector<std::uint8_t> image = zeroImage();
+  image[0] = 0xD5;
+  image[1] = 0xAA;
+  image[2] = 0x96;
+  image[3] = 0xFF;
+  return image;
 }
 
 struct Rig {
-  Rig() : disk(scheduler, 1.0, 1'000'000, chooseTest) {
-    drive.insertImage(zeroImage(), false, "test.nib");
+  explicit Rig(std::vector<std::uint8_t> image = zeroImage()) : disk(scheduler, 1.0, 1'000'000, chooseTest) {
+    drive.insertImage(std::move(image), false, "test.nib");
     disk.attachDrive(&drive);
     disk.reset(true);
     disk.read(MOTOR_ON);
@@ -94,53 +77,63 @@ struct Rig {
 
   /** 读数据锁存器（Q6L 的偶地址）。 */
   std::uint8_t latch() { return disk.read(Q6_LOW).value(); }
+  /** 检写保护后读锁存器（Q7L 的偶地址，与 DOS 的 $C08E,X 读法一致）。 */
+  std::uint8_t wpLatch() { return disk.read(Q7_LOW).value(); }
 
   MasterScheduler scheduler;
   StandardFloppyDrive drive;
   Disk2 disk;
 };
 
-// ---------------------------------------------------------------- 读
+// ---------------------------------------------------------------- 读（半字节索引模型）
 
-TEST(Disk2Lss, ReadShiftsZeroBitsDeterministicallyWithoutWeakBits) {
-  Rig rig;
-  // 镜像全 0：磁道开头 32768 位全 0。非 .woz 盘没有弱位，逐位读出的锁存器与逐位模型一致。
-  const std::vector<unsigned> zeros(TEST_RING_BITS, 0);
-  for (long long bit = 1; bit <= 300; ++bit) {
-    rig.scheduler.advance(1);
-    EXPECT_EQ(rig.latch(), expectedLatch(zeros, bit)) << "位 " << bit;
-  }
+TEST(Disk2Nibble, ReadReturnsWholeNibblesInOrder) {
+  Rig rig(patternImage());
+  // 每 32 个周期（8 拍）读一次：每次返回一个整半字节并前进一个，永远按半字节对齐。
+  rig.scheduler.advance(8);
+  EXPECT_EQ(rig.latch(), 0xD5);
+  rig.scheduler.advance(8);
+  EXPECT_EQ(rig.latch(), 0xAA);
+  rig.scheduler.advance(8);
+  EXPECT_EQ(rig.latch(), 0x96);
+  rig.scheduler.advance(8);
+  EXPECT_EQ(rig.latch(), 0xFF);
+}
+
+TEST(Disk2Nibble, CloseReadReturnsPartialNibbleWithoutConsuming) {
+  Rig rig(patternImage());
+  rig.scheduler.advance(8);
+  ASSERT_EQ(rig.latch(), 0xD5);  // 完整读，下标到 AA
+  rig.scheduler.advance(1);  // 4 个周期，不超过 6：半字节还没移完
+  EXPECT_EQ(rig.latch(), 0x01) << "AA 只移出最高位";
+  rig.scheduler.advance(8);  // 距上次完整读够久：还是读到 AA，刚才的部分读不消费
+  EXPECT_EQ(rig.latch(), 0xAA);
+}
+
+TEST(Disk2Nibble, LongGapSkipsWholeNibbles) {
+  Rig rig(patternImage());
+  rig.scheduler.advance(8);
+  ASSERT_EQ(rig.latch(), 0xD5);  // 下标到 AA
+  rig.scheduler.advance(11);  // 44 个周期 > 40：盘片转过 floor(44/32)=1 个整半字节（跳过 AA）
+  EXPECT_EQ(rig.latch(), 0x96) << "隔得久按整半字节跳过，不丢字节边界";
 }
 
 TEST(Disk2Lss, MotorOffHoldsTheLatchAndWriteProtectCheck) {
   Rig rig;
   rig.disk.read(MOTOR_OFF);  // 马达关：延迟停转
-  rig.scheduler.advance(2'000'000);  // 超过延迟，真正停转（停转前盘片照常转，锁存器更新到停转那一刻）
+  rig.scheduler.advance(2'000'000);  // 超过延迟，真正停转
   const std::uint8_t held = rig.latch();
   rig.scheduler.advance(500'000);
   EXPECT_EQ(rig.latch(), held) << "马达停转后数据寄存器保持现状";
   rig.disk.read(Q6_HIGH);
-  EXPECT_EQ(rig.latch(), held) << "停转时检写保护也不改锁存器";
+  EXPECT_EQ(rig.wpLatch(), held) << "停转时检写保护也不改锁存器";
   rig.disk.read(MOTOR_ON);
   rig.drive.setWriteProtected(true);
   rig.disk.read(Q6_HIGH);
-  EXPECT_EQ(rig.latch(), 0xFF) << "转动中检写保护：写保护盘饱和为全 1";
+  EXPECT_EQ(rig.wpLatch(), 0xFF) << "转动中检写保护：写保护盘饱和为全 1";
   rig.drive.setWriteProtected(false);
   rig.disk.read(Q6_HIGH);
-  EXPECT_EQ(rig.latch(), 0x00) << "没贴写保护饱和为全 0";
-}
-
-TEST(Disk2Lss, LongGapResyncsInsteadOfReplayingTheWholeTrack) {
-  Rig rig;
-  // 先用检写保护把锁存器置成可辨认的 FF。
-  rig.drive.setWriteProtected(true);
-  rig.disk.read(Q6_HIGH);
-  ASSERT_EQ(rig.latch(), 0xFF);
-  rig.drive.setWriteProtected(false);
-  // 隔 300 位再读：只补最后 100 位（位 200 到 299，全在 0 区），保持计时被清零，
-  // 锁存器逐位跟随移位器变成 0；若从头重放或不动，FF 会被全 0 区的延长保持留住。
-  rig.scheduler.advance(300);
-  EXPECT_EQ(rig.latch(), 0x00) << "重新同步应清掉旧锁存器";
+  EXPECT_EQ(rig.wpLatch(), 0x00) << "没贴写保护饱和为全 0";
 }
 
 // ---------------------------------------------------------------- 写

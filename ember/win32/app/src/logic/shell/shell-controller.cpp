@@ -37,8 +37,9 @@ std::string extensionOf(const std::string& name) {
 }  // namespace
 
 ShellController::ShellController(ShellRegistry registry, contracts::ShellWindowControl& window, contracts::ShellDialogOpener& dialogs, contracts::ShellNotifier& notifier,
-                                 contracts::ShellStateService& state, contracts::DroppedFilesService& dropped)
-    : registry_(std::move(registry)), window_(window), dialogs_(dialogs), notifier_(notifier), state_(state), dropped_(dropped), keybindings_(registry_.commands, registry_.menuItems, state_, [this] { changed(); }) {
+                                 contracts::ShellStateService& state, contracts::DroppedFilesService& dropped, contracts::ShellTimer& timer)
+    : registry_(std::move(registry)), window_(window), dialogs_(dialogs), notifier_(notifier), state_(state), dropped_(dropped), timer_(timer),
+      keybindings_(registry_.commands, registry_.menuItems, state_, [this] { changed(); }) {
   const auto& off = state_.get().layout.autoCollapseOffPanels;
   autoCollapseOff_.insert(off.begin(), off.end());
 }
@@ -131,6 +132,10 @@ void ShellController::runCommand(const std::string& commandId) {
 void ShellController::refreshCommands() { changed(); }
 
 void ShellController::notify(const std::string& text, contracts::NotificationLevel level, contracts::NotificationAction action) { notifier_.notify(text, level, std::move(action)); }
+
+unsigned ShellController::startTimer(unsigned milliseconds, std::function<void()> task) { return timer_.schedule(milliseconds, std::move(task)); }
+
+void ShellController::stopTimer(unsigned id) { timer_.cancel(id); }
 
 std::vector<contracts::ShellMenuModel> ShellController::menus() {
   refreshOpenDialogs();
@@ -253,7 +258,7 @@ std::vector<contracts::ShellStatusItemModel> ShellController::statusItems(bool a
     if (item.alignEnd != alignEnd || !item.view) continue;
     const auto view = item.view();
     if (!view) continue;
-    result.push_back({item.id, view->text, view->title, view->tone, static_cast<bool>(item.click), view->secondary});
+    result.push_back({item.id, view->text, view->title, view->tone, static_cast<bool>(item.click), view->secondary, view->icons});
   }
   return result;
 }

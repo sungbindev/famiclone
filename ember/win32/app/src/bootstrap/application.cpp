@@ -242,6 +242,14 @@ class ForwardingNotifier final : public contracts::ShellNotifier {
   }
 };
 
+/** 外壳的定时器用界面线程的一次性定时器。 */
+class UiThreadTimer final : public contracts::ShellTimer {
+ public:
+  platform::UiThread* target{nullptr};
+  unsigned schedule(unsigned milliseconds, std::function<void()> task) override { return target->postDelayed(milliseconds, std::move(task)); }
+  void cancel(unsigned id) override { target->cancelDelayed(id); }
+};
+
 /** 当前的修饰键（Ctrl、Shift、Alt）。 */
 unsigned currentModifiers() {
   unsigned modifiers = 0;
@@ -443,7 +451,9 @@ int runApplication(const shared::LaunchArguments& launch) {
         logic::kAboutDialogId, [&aboutController] { return std::make_unique<ui::AboutContent>(aboutController, std::make_unique<ui::AppLogo>(platform::renderAppIcon)); }, true);
     dialogs.setKeyCapture(logic::kGamepadSettingsDialogId, [&gamepadSettings](const std::string& code) { return gamepadSettings.keyPressed(code); });
     dialogs.setLogo([] { return std::make_unique<ui::AppLogo>(platform::renderAppIcon); });
-    logic::ShellController shell(std::move(registry), windowControl, dialogs, notifier, shellState, droppedFiles);
+    UiThreadTimer shellTimer;
+    shellTimer.target = &ui;
+    logic::ShellController shell(std::move(registry), windowControl, dialogs, notifier, shellState, droppedFiles, shellTimer);
     // 媒体库开着与否记到外壳状态里，下次启动沿用（退出时的 closeAll 不触发这个回调，所以不会被当成用户关闭）；对话框开关后菜单里的勾选要重算
     dialogs.setOnOpenChanged([&shellState, &shell](const std::string& dialogId, bool open) {
       shell.refreshCommands();

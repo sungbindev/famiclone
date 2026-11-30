@@ -59,12 +59,12 @@ MachineManager::MachineManager(std::shared_ptr<api::RomStorage> storage, std::sh
                {"sb2000", "小霸王 2000", true, true, SB2000_PRG_SIZE},
                {"bbg1", "步步高 软驱一号", true, true, BBG1_PRG_SIZE},
                {"bbg98", "步步高 98", true, true, BBG98_PRG_SIZE},
-               {"pec9588", "金字塔 PEC-9588", true, true, PYRAMID_PRG_SIZE},
+               {"pec9588", "金字塔 PEC-9588", true, true, PYRAMID_PRG_SIZE, 0, 2},
                {"pec586", "金字塔 PEC-586(686)", true, true, PYRAMID_PRG_SIZE},
                {"yuxing", "裕兴", true, true, YUXING_PRG_SIZE},
-               {"cec1", "中华学习机 CEC-I", true, true, CEC1_PRG_SIZE, CEC1_LIBRARY_SIZE},
-               {"apple2", "苹果 II", true, true, APPLE2_PRG_SIZE},
-               {"apple2plus", "苹果 II+", true, true, APPLE2_PRG_SIZE}} {}
+               {"cec1", "中华学习机 CEC-I", true, true, CEC1_PRG_SIZE, CEC1_LIBRARY_SIZE, 1, true},
+               {"apple2", "苹果 II", true, true, APPLE2_PRG_SIZE, 0, 1, true},
+               {"apple2plus", "苹果 II+", true, true, APPLE2_PRG_SIZE, 0, 1, true}} {}
 
 const MachineManager::Entry& MachineManager::entry(const std::string& id) const {
   for (const Entry& candidate : entries_) {
@@ -79,6 +79,14 @@ api::MachineInfo MachineManager::info(const Entry& item) const {
   result.name = item.name;
   result.needsRom = item.needsRom;
   result.supported = item.supported;
+  result.expansionSlots = item.expansionSlots;
+  result.z80CardAvailable = item.z80Card;
+  if (item.z80Card) {
+    const auto found = z80Installed_.find(item.id);
+    result.z80Card = found != z80Installed_.end() && found->second;
+  } else {
+    result.z80Card = false;
+  }
   if (item.needsRom) {
     if (const auto stored = storage_->find(item.id)) result.rom = api::RomFile{stored->fileName, stored->size, labelOf(item, *stored)};
   }
@@ -188,8 +196,20 @@ api::MachinesBootResult MachineManager::boot(const api::MachinesBootParams& para
   request.romLabel = romLabel(shared::crc32(request.rom), storage_->find(target.id)->fileName);
   request.powerOn = params.powerOn.value_or(true);
   request.resume = params.resume.value_or(true);
+  if (target.z80Card) {
+    const auto found = z80Installed_.find(target.id);
+    request.options.z80Card = found != z80Installed_.end() && found->second;
+  }
   const contracts::runtime::RuntimeState state = runtime_->bootMachine(std::move(request));
   return api::MachinesBootResult{info(target), state};
+}
+
+api::MachinesSetCardResult MachineManager::setCard(const api::MachinesSetCardParams& params) {
+  const Entry& target = entry(params.machine);
+  if (params.card != "z80" || !target.z80Card) throw shared::CoreError(api::ERROR_CARD_UNSUPPORTED, target.name + " 没有这种扩展卡");
+  z80Installed_[target.id] = params.installed;
+  events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{target.id}));
+  return api::MachinesSetCardResult{info(target)};
 }
 
 }  // namespace ember::logic::machines

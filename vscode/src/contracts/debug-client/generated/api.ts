@@ -363,6 +363,12 @@ export interface MachinesMachineInfo {
   supported: boolean;
   /** 已添加的 ROM；没有添加、或不需要 ROM 时没有这一项 */
   rom?: MachinesRomFile;
+  /** 扩展槽数量：apple2、apple2plus、cec1 各 1，pec9588 为 2，其余为 0 */
+  expansionSlots: number;
+  /** 是否有可装的 Z80 卡（apple2、apple2plus、cec1 为 true） */
+  z80CardAvailable: boolean;
+  /** 是否已装 Z80 卡；没有可装的卡时为 false */
+  z80Card: boolean;
 }
 
 /** 一项匹配条件：mapper 号必写，其余可选；写出的条件必须全部满足。 */
@@ -1674,6 +1680,22 @@ export interface MachinesRemoveRomResult {
   machine: MachinesMachineInfo;
 }
 
+/** machines.setCard 的参数。 */
+export interface MachinesSetCardParams {
+  /** 机型标识 */
+  machine: string;
+  /** 卡的种类 */
+  card: "z80";
+  /** true 装上，false 卸下 */
+  installed: boolean;
+}
+
+/** machines.setCard 的结果。 */
+export interface MachinesSetCardResult {
+  /** 更新后的机型项 */
+  machine: MachinesMachineInfo;
+}
+
 /** machines.boot 的参数。 */
 export interface MachinesBootParams {
   /** 机型标识 */
@@ -2429,6 +2451,7 @@ export interface RequestMap {
   "machines.setRom": { params: MachinesSetRomParams; result: MachinesSetRomResult };
   "machines.setRoms": { params: MachinesSetRomsParams; result: MachinesSetRomsResult };
   "machines.removeRom": { params: MachinesRemoveRomParams; result: MachinesRemoveRomResult };
+  "machines.setCard": { params: MachinesSetCardParams; result: MachinesSetCardResult };
   "machines.boot": { params: MachinesBootParams; result: MachinesBootResult };
   "mappers.list": { params: MappersListParams; result: MappersListResult };
   "mappers.info": { params: MappersInfoParams; result: MappersInfoResult };
@@ -2675,7 +2698,9 @@ export interface EmberApi {
     setRoms(params: MachinesSetRomsParams): Promise<MachinesSetRomsResult>;
     /** 删除机型的 ROM 文件；没有 ROM 时没有效果也不报错；删除后发 machines.changed。 */
     removeRom(params: MachinesRemoveRomParams): Promise<MachinesRemoveRomResult>;
-    /** 整机机型开机：读入已设置的 ROM，装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的；成功后发 runtime.stateChanged（原因 load），不发 cartridges.loaded。 */
+    /** 装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。 */
+    setCard(params: MachinesSetCardParams): Promise<MachinesSetCardResult>;
+    /** 整机机型开机：读入已设置的 ROM，按机型的装卡状态装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的；成功后发 runtime.stateChanged（原因 load），不发 cartridges.loaded。 */
     boot(params: MachinesBootParams): Promise<MachinesBootResult>;
   };
   readonly mappers: {

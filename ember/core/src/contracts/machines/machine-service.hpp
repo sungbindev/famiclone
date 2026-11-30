@@ -46,6 +46,12 @@ class MachineService {
    * @throws shared::CoreError machines.* 的错误，以及 runtime.hostUnsupported。
    */
   virtual MachinesBootResult boot(const MachinesBootParams& params) = 0;
+
+  /**
+   * 装上或卸下一个机型的 Z80 卡，记住状态供下次开机沿用。
+   * @throws shared::CoreError machines.notFound、machines.cardUnsupported。
+   */
+  virtual MachinesSetCardResult setCard(const MachinesSetCardParams& params) = 0;
 };
 
 }  // namespace ember::contracts::machines

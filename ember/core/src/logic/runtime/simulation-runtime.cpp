@@ -225,7 +225,7 @@ bool SimulationRuntime::refreshMachineRom() {
   auto latest = machineRomSource_(host_);
   if (!latest || latest->rom == machineRom_) return false;
   // 先装配好新的主机，失败时原主机不变。
-  auto machine = options_.machines->createWithRom(host_, latest->rom);
+  auto machine = options_.machines->createWithRom(host_, latest->rom, machineOptions_);
   finishRun("interrupted");
   machine_ = std::move(machine);
   updateFramePeriod();
@@ -503,7 +503,7 @@ rt::CartridgeInsertionResult SimulationRuntime::insertCartridge(rt::CartridgeIns
 rt::RuntimeState SimulationRuntime::bootMachine(rt::MachineBoot boot) {
   return submit([this, boot = std::move(boot)] {
     // 先装配好新的主机，失败时不影响正在运行的旧主机。
-    auto machine = options_.machines->createWithRom(boot.machine, boot.rom);
+    auto machine = options_.machines->createWithRom(boot.machine, boot.rom, boot.options);
     finishRun("interrupted");
     if (machine_ != nullptr) machine_->cartridgeSlot().eject();
     cartridge_.reset();
@@ -515,6 +515,7 @@ rt::RuntimeState SimulationRuntime::bootMachine(rt::MachineBoot boot) {
     host_ = boot.machine;
     romLabel_ = boot.romLabel;
     machineRom_ = boot.rom;
+    machineOptions_ = boot.options;
     running_ = false;
     failureReported_ = false;
     frame_ = 0;

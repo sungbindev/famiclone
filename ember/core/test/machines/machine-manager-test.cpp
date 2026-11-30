@@ -388,4 +388,51 @@ TEST(MachineManager, AddingFromADirectoryReportsAMissingOrNonDirectoryPath) {
   EXPECT_EQ(rig.events->count("machines.changed"), 0);
 }
 
+TEST(MachineManager, ExpansionSlotCapabilitiesAreReported) {
+  Rig rig;
+  const auto machines = rig.manager->list().machines;
+  const auto byId = [&](const char* id) {
+    for (const auto& m : machines) {
+      if (m.id == id) return m;
+    }
+    throw std::runtime_error("no machine");
+  };
+  EXPECT_EQ(byId("apple2").expansionSlots, 1);
+  EXPECT_TRUE(byId("apple2").z80CardAvailable);
+  EXPECT_FALSE(byId("apple2").z80Card) << "默认不装";
+  EXPECT_TRUE(byId("apple2plus").z80CardAvailable);
+  EXPECT_TRUE(byId("cec1").z80CardAvailable);
+  EXPECT_EQ(byId("pec9588").expansionSlots, 2);
+  EXPECT_FALSE(byId("pec9588").z80CardAvailable);
+  EXPECT_EQ(byId("pec586").expansionSlots, 0);
+  EXPECT_EQ(byId("fc").expansionSlots, 0);
+  EXPECT_FALSE(byId("sb2000").z80CardAvailable);
+}
+
+TEST(MachineManager, InstallingZ80CardIsRememberedPerMachine) {
+  Rig rig;
+  api::MachinesSetCardParams params;
+  params.machine = "apple2plus";
+  params.card = "z80";
+  params.installed = true;
+  const auto result = rig.manager->setCard(params);
+  EXPECT_TRUE(result.machine.z80Card);
+  EXPECT_EQ(rig.events->count("machines.changed"), 1);
+  EXPECT_TRUE(rig.find("apple2plus").z80Card);
+  EXPECT_FALSE(rig.find("apple2").z80Card) << "每个机型各自记住";
+  params.installed = false;
+  EXPECT_FALSE(rig.manager->setCard(params).machine.z80Card);
+}
+
+TEST(MachineManager, InstallingZ80CardOnAMachineWithoutItIsRejected) {
+  Rig rig;
+  api::MachinesSetCardParams params;
+  params.machine = "pec9588";
+  params.card = "z80";
+  params.installed = true;
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->setCard(params); }), api::ERROR_CARD_UNSUPPORTED);
+  params.machine = "nope";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->setCard(params); }), api::ERROR_NOT_FOUND);
+}
+
 }  // namespace

@@ -195,6 +195,8 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   std::string romLabel_;
   /** 整机机型开机所用 ROM 的内容，用来判断设置里的 ROM 是否换过；装入卡带、取出时清空。 */
   std::vector<std::uint8_t> machineRom_;
+  /** 本机的可选扩展卡配置，刷新 ROM 重新装配时沿用。 */
+  contracts::runtime::MachineOptions machineOptions_;
   /** 机型 ROM 的来源；只在模拟线程访问。 */
   contracts::runtime::MachineRomSource machineRomSource_;
   /** 最近一次发布的快照里机器是否带鼠标，用来发现运行中的变化（如学习机进入 FC 兼容模式）。 */

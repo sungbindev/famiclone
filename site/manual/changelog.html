@@ -242,6 +242,8 @@
               <div class="ui-scroll-area ui-scrollable-element ui-panel__scroll">
                 <div class="ui-scroll-area__viewport ui-panel__body">
                   <ul>
+                    <li><a href="#0411">0.4.11</a>
+                    </li>
                     <li><a href="#0410">0.4.10</a>
                     </li>
                     <li><a href="#049">0.4.9</a>
@@ -327,6 +329,28 @@
               </div>
             </nav>
             <article class="doc">
+              <h2 id="0411">0.4.11
+              </h2>
+
+              <ul>
+
+                <li>使用 6502 非官方指令（含停机指令）的程序按真机行为运行。
+                </li>
+
+                <li>苹果 II 的语言卡支持真机的连续两次读解锁写入规则。
+                </li>
+
+                <li>苹果 II 与中华学习机支持画面中途切换显示模式的显示效果，CPU 与画面时序与真机一致。
+                </li>
+
+                <li>苹果 II 读取未接设备的 I/O 地址时返回屏幕正在读的数据（浮空总线），依赖这一特性的程序能正常工作。
+                </li>
+
+                <li>苹果格式的软盘按真机的位时序读写，支持弱位防拷贝的 <code>.woz</code> 盘。
+                </li>
+
+              </ul>
+
               <h2 id="0410">0.4.10
               </h2>
 

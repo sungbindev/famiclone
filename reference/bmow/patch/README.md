@@ -100,7 +100,7 @@ node patch/build.mjs
 1. 把 `build/femu.bin` 复制到 SD 卡根目录，文件名 `femu.bin`。
 2. 按住 SELECT+PREV 再按 RESET，进入固件更新。
 3. 开机进文件菜单 → Settings → Disk Emulation Mode，列表第 3 位应是 **"9 Pyramid DSK"**；NEXT/PREV 逐行移动不跳项，选它按 SELECT，存 EEPROM 后开机自动模式 9。
-4. 挂**全新的** 143360 字节全 0 `.dsk`（如 `../../floppy-images/pec9588/blank.dsk` 的副本），金字塔机器里 `INIT`（答 Y）格式化 → `CATALOG` → 连续多次 `SAVE`/`LOAD` 压测（重点对照旧 NIB 方案的随机失败是否消失），含存到 35–39 道的大文件。
+4. 挂**全新的** 143360 字节全 0 `.dsk`（可用 Ember 媒体库的“新建空白镜像”生成），金字塔机器里 `INIT`（答 Y）格式化 → `CATALOG` → 连续多次 `SAVE`/`LOAD` 压测（重点对照旧 NIB 方案的随机失败是否消失），含存到 35–39 道的大文件。
 5. 回归：切回模式 4 挂苹果 140K/160K `.dsk` 与 232960 `.nib` 应正常；其余模式与类型不变。
 
 **待真机确认的风险**：DSK 读载触发路径（0x85EC/0x865E）未完全反汇编清，类型 26 完全镜像类型 17，若 17 读盘正确则 26 应正确；读载循环若按 8 块硬编码，末道（39）第 8 块会读到文件尾，真机若 39 道报错再修循环计数。刷坏可放回原版 `bin/femu.bin` 重刷恢复。

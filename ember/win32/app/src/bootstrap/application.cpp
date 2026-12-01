@@ -405,7 +405,7 @@ int runApplication(const shared::LaunchArguments& launch) {
     // 运行与外壳模块：先于主窗口创建，主窗口里的控件销毁时它们还在；画面宿主需要窗口句柄，窗口创建后再创建
     logic::InputController input(core);
     logic::RuntimeController runtime(router, core, shellState);
-    logic::MediaController media(router, core);
+    logic::MediaController media(router, core, shellState);
     logic::FileManagerController fileManager(router, core, droppedFiles, confirmation);
     infra::OleDiskDragHost diskDragHost;
     logic::PreferencesController preferencesController(router, core);

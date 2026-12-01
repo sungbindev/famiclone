@@ -225,7 +225,8 @@ struct MediaFixture {
   test::FakeCoreGateway core;
   test::FakeBroker broker{core};
   test::FakeShellApi shell;
-  logic::MediaController controller{broker, core};
+  test::FakeShellState state;
+  logic::MediaController controller{broker, core, state};
   std::function<void()> detach;
   std::function<void()> unsubscribe;
   int changes{0};
@@ -426,6 +427,24 @@ TEST(MediaController, RefreshWithoutChangeDoesNotNotify) {
   f.reply("media.floppyStatus", {{"drives", json::array({floppyJson(0, true, "a.img", true, 5)})}});
   f.controller.refresh();
   EXPECT_EQ(f.changes, changes + 1);
+}
+
+TEST(MediaController, ExpansionSlotFollowsTheRememberedMachineBeforePowerOn) {
+  MediaFixture f;
+  f.state.state.layout.selectedMachine = "cec1";
+  f.reply("runtime.status", json::object());
+  f.reply("machines.list", {{"machines", json::array({json{{"id", "fc"}, {"expansionSlots", 0}, {"z80CardAvailable", false}, {"z80Card", false}},
+                                                      json{{"id", "cec1"}, {"expansionSlots", 1}, {"z80CardAvailable", true}, {"z80Card", true}}})}});
+  f.attach();
+  const auto expansion = f.controller.view().expansion;
+  EXPECT_EQ(expansion.slots, 1U);
+  EXPECT_TRUE(expansion.z80Available);
+  EXPECT_TRUE(expansion.z80Installed);
+  EXPECT_TRUE(expansion.text.empty());
+  // 开机后以主机的型号为准
+  f.reply("runtime.status", {{"machine", "fc"}});
+  f.controller.refresh();
+  EXPECT_EQ(f.controller.view().expansion.text, "不支持");
 }
 
 TEST(MediaController, CoreRestartClearsAndRereads) {

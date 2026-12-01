@@ -28,7 +28,7 @@ std::string messageOf(const nlohmann::json& data) {
 
 }  // namespace
 
-MediaController::MediaController(contracts::RequestBroker& broker, contracts::CoreGateway& core) : broker_(broker), core_(core) {}
+MediaController::MediaController(contracts::RequestBroker& broker, contracts::CoreGateway& core, contracts::ShellStateService& state) : broker_(broker), core_(core), state_(state) {}
 
 MediaController::~MediaController() {
   *alive_ = false;
@@ -204,6 +204,8 @@ void MediaController::refreshExpansion() {
     if (!reply.ok || expansionRequest_ != current) return;
     std::string machine;
     if (reply.result.is_object() && reply.result.contains("machine") && reply.result["machine"].is_string()) machine = reply.result["machine"].get<std::string>();
+    // 还没有开机时没有主机型号，按记住的已选机型显示
+    if (machine.empty()) machine = state_.get().layout.selectedMachine.value_or(std::string());
     ask("machines.list", nlohmann::json::object(), [this, current, machine](const contracts::CoreReply& listReply) {
       if (!listReply.ok || expansionRequest_ != current) return;
       contracts::MediaExpansionRow next;

@@ -28,6 +28,7 @@
 #include "contracts/media/media-model.hpp"
 #include "contracts/shell/request-broker.hpp"
 #include "contracts/shell/shell-registry.hpp"
+#include "contracts/shell/shell-state-service.hpp"
 #include "logic/media/media-rules.hpp"
 
 namespace ember::win32::logic {
@@ -38,8 +39,9 @@ class MediaController final : public contracts::MediaModel {
   /**
    * @param broker 请求中转：核心的请求与外壳自己处理的请求（载入镜像、载入磁带、选择录音文件）都经它。
    * @param core 核心网关：订阅核心事件与核心运行状态。
+   * @param state 界面状态：主机还没有开机时，扩展槽按里面记住的已选机型显示。
    */
-  MediaController(contracts::RequestBroker& broker, contracts::CoreGateway& core);
+  MediaController(contracts::RequestBroker& broker, contracts::CoreGateway& core, contracts::ShellStateService& state);
   ~MediaController() override;
   MediaController(const MediaController&) = delete;
   MediaController& operator=(const MediaController&) = delete;
@@ -90,7 +92,7 @@ class MediaController final : public contracts::MediaModel {
   void refreshAll();
   void refreshFloppies();
   void refreshPrinter();
-  /** 读当前主机的扩展槽能力与装卡状态（先 runtime.status 拿机型，再 machines.list）。 */
+  /** 读当前主机的扩展槽能力与装卡状态（先 runtime.status 拿机型，还没有主机时取已记住的已选机型，再 machines.list）。 */
   void refreshExpansion();
   void refreshTape();
   /** 读取磁带的时间轴（分析结果由核心在后台算出，结果出来时核心发 media.tapeAnalyzed）。 */
@@ -105,6 +107,7 @@ class MediaController final : public contracts::MediaModel {
 
   contracts::RequestBroker& broker_;
   contracts::CoreGateway& core_;
+  contracts::ShellStateService& state_;
   contracts::ShellApi* shell_{nullptr};
   std::vector<std::function<void()>> stops_;
   /** 控制器存在期间为 true：回复到达时控制器已经销毁就不处理。 */
@@ -116,7 +119,7 @@ class MediaController final : public contracts::MediaModel {
   std::optional<PrinterMode> printer_;
   /** 当前主机的扩展槽能力与装卡状态。 */
   contracts::MediaExpansionRow expansion_;
-  /** 当前主机机型标识；没有主机时为空。 */
+  /** 扩展槽对应的机型标识：有主机时是主机型号，没有时是已记住的已选机型；都没有时为空。 */
   std::string currentMachine_;
   std::optional<TapeState> tape_;
   /** 磁带的时间轴；没有磁带、还没读到时没有值，内容里的序号与磁带的序号不同时说明是上一盘的。 */

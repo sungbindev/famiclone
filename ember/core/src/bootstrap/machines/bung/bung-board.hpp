@@ -95,8 +95,9 @@ class BungBoard final : public contracts::hardware::EventListener {
   static constexpr std::size_t TILE_BANK_TABLE_SIZE = 4 * 1024;
   /** 整机寄存器的个数（$4180-$41BF）。 */
   static constexpr std::size_t REGISTER_COUNT = 0x40;
-  /** 每帧的行数与可见行数。 */
+  /** 每帧的行数（Dendy 与 NTSC）与可见行数。 */
   static constexpr int LINES_PER_FRAME = 312;
+  static constexpr int NTSC_LINES_PER_FRAME = 262;
   static constexpr int VISIBLE_LINES = 240;
 
   /** 软盘游戏用的三个 mapper 芯片。 */
@@ -168,6 +169,15 @@ class BungBoard final : public contracts::hardware::EventListener {
   [[nodiscard]] std::array<std::uint8_t, TILE_BANK_TABLE_SIZE>& tileBanks() { return tileBanks_; }
   [[nodiscard]] const std::array<std::uint8_t, REGISTER_COUNT>& registers() const { return regs_; }
   [[nodiscard]] bool loadMode() const { return loadMode_; }
+  /**
+   * 软盘游戏开始运行、要把制式换成 NTSC 时调用它（参数为 true）；
+   * 主机把 PPU 与 APU 换成相应的帧长与频率。
+   */
+  void setVideoModeHandler(std::function<void(bool)> handler) { videoModeChanged_ = std::move(handler); }
+  /** PPU 的 $2006 把地址装入 v 之后调用：地址落在名称表里时按开机画面的规则选 $1000 的字符页。 */
+  void onVideoAddressLoaded(std::uint16_t address) {
+    if ((address >> 12) == 2U) latchLogoBank(address);
+  }
   [[nodiscard]] bool diskGame() const { return diskGame_; }
   [[nodiscard]] std::uint8_t diskType() const { return diskType_; }
   /** 周期计数器现在的值。 */
@@ -327,6 +337,8 @@ class BungBoard final : public contracts::hardware::EventListener {
   // ---- 帧时钟里做的事
   void frameSync();
   void depositMouseReport();
+  /** 开机画面（$4194 为 $40-$43）：按名称表地址的行组选 $1000 的 4K 字符页。 */
+  void latchLogoBank(std::uint16_t address);
   [[nodiscard]] std::uint8_t detectDiskType() const;
   /** 程序在软驱控制器复位着（DOR 位 2 为 0）时就发命令字节：先放开复位，命令才进得去。 */
   void releaseFloppyReset();
@@ -384,6 +396,12 @@ class BungBoard final : public contracts::hardware::EventListener {
   // 软盘与游戏
   bool diskGame_{false};
   bool gameStarted_{false};
+  /** 软盘游戏的制式已经选过（每次复位后只选一次）。 */
+  bool videoModeSet_{false};
+  /** 现在与下一帧起用的每帧行数：换制式在 PPU 的下一帧才生效，帧时钟也要到那时才换。 */
+  int linesPerFrame_{LINES_PER_FRAME};
+  int pendingLinesPerFrame_{LINES_PER_FRAME};
+  std::function<void(bool)> videoModeChanged_{};
   bool haveDisk_{false};
   std::uint8_t diskType_{0};
   bool externalLatch_{true};

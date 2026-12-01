@@ -61,15 +61,18 @@ namespace ember::bootstrap {
 /** 邦谷学习机（Dendy 制式）。 */
 class BungMachine final : public contracts::hardware::Machine, private contracts::hardware::MachineDebugger {
  public:
-  /** 主时钟频率（赫兹）。 */
+  /** 主时钟频率（赫兹）：Dendy 制式；软盘游戏换成 NTSC 后 CPU 为 1789772.5 赫兹，分频比不变。 */
   static constexpr double MASTER_CLOCK_HZ = 26'601'712.0;
+  static constexpr double NTSC_MASTER_CLOCK_HZ = 1'789'772.5 * 15.0;
   /** 每个 CPU 周期的主时钟周期数。 */
   static constexpr contracts::hardware::MasterTime CPU_TICKS_PER_CYCLE = 15;
   /** 每个 PPU 点的主时钟周期数。 */
   static constexpr contracts::hardware::MasterTime PPU_TICKS_PER_DOT = 5;
-  /** 每帧的行数与 vblank 起始行。 */
+  /** 每帧的行数与 vblank 起始行（Dendy 与 NTSC）。 */
   static constexpr int SCANLINES_PER_FRAME = 312;
   static constexpr int VBLANK_LINE = 291;
+  static constexpr int NTSC_SCANLINES_PER_FRAME = 262;
+  static constexpr int NTSC_VBLANK_LINE = 241;
   /** 软驱控制器状态机每一步的主时钟周期数（约 2.4 微秒）。 */
   static constexpr contracts::hardware::MasterTime FDC_STEP_TICKS = 64;
   /** 软驱控制器轮询一个驱动器占的步数（约 220 微秒）。 */
@@ -96,7 +99,9 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   void run(contracts::hardware::MasterTime ticks) override;
   void runFrame() override;
   [[nodiscard]] contracts::hardware::FrameBuffer frame() const override { return ppu_.frame(); }
-  [[nodiscard]] double framesPerSecond() const override { return MASTER_CLOCK_HZ / (static_cast<double>(PPU_TICKS_PER_DOT) * 341.0 * SCANLINES_PER_FRAME); }
+  [[nodiscard]] double framesPerSecond() const override {
+    return (ntsc_ ? NTSC_MASTER_CLOCK_HZ : MASTER_CLOCK_HZ) / (static_cast<double>(PPU_TICKS_PER_DOT) * 341.0 * (ntsc_ ? NTSC_SCANLINES_PER_FRAME : SCANLINES_PER_FRAME));
+  }
   [[nodiscard]] unsigned audioSampleRate() const override { return logic::hardware::Apu2a03::SAMPLE_RATE; }
   void takeAudio(std::vector<float>& samples) override;
   void setButtons(unsigned port, std::uint8_t buttons) override;
@@ -123,6 +128,8 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   [[nodiscard]] logic::hardware::KeyboardBung& keyboard() { return keyboard_; }
   [[nodiscard]] logic::hardware::MouseBung& mouse() { return mouse_; }
   [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_; }
+  /** 现在是不是 NTSC 制式。 */
+  [[nodiscard]] bool ntsc() const { return ntsc_; }
   [[nodiscard]] logic::hardware::FdcUpd765& fdc() { return fdc_; }
   /** 2K 内部 RAM。 */
   [[nodiscard]] const contracts::hardware::StorageRegion& internalRam() const { return ram_; }
@@ -172,6 +179,8 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
 
   /** 把鼠标事件换算成鼠标的位移与按键。 */
   void applyMouse(const contracts::hardware::MouseInput& mouse);
+  /** 把制式换成 NTSC（true）或 Dendy（false）：PPU 的帧长下一帧生效，APU 的 CPU 频率马上改。 */
+  void setVideoMode(bool ntsc);
 
   logic::hardware::MasterScheduler scheduler_;
   logic::hardware::WiredOrIrqLine irq_;
@@ -211,6 +220,8 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   /** 鼠标位移里还没有凑够 1 个单位的小数部分。 */
   double mouseRemainderX_{0};
   double mouseRemainderY_{0};
+  /** 现在是不是 NTSC 制式（软盘游戏开始运行后；复位回到 Dendy）。 */
+  bool ntsc_{false};
   bool poweredOn_{false};
 };
 

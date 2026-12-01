@@ -173,6 +173,8 @@ void SimulationRuntime::threadMain() {
     if (run_.has_value() && run_->unit != rt::RunUnit::Frames) runQuotaChunk();
     else runFrame();
     lock.lock();
+    // 机型可以在运行中换制式（如邦谷的软盘游戏），帧节拍每帧按主机现在的帧率取。
+    updateFramePeriod();
     // 授权运行与不限速不等帧节拍，跑完一帧马上跑下一帧（命令在循环开头处理）。
     if (run_.has_value() || maxSpeed_) continue;
     if (framePeriod_.count() <= 0) continue;

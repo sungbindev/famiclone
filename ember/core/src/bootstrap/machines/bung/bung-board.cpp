@@ -14,12 +14,14 @@
 #include "bootstrap/machines/bung/bung-board.hpp"
 
 #include <algorithm>
+#include <span>
 #include <string>
 #include <utility>
 
 #include "contracts/hardware/hardware-error.hpp"
 #include "logic/hardware/mapper-chips/mmc3/mmc3.hpp"
 #include "shared/errors/core-error.hpp"
+#include "shared/hash/crc32.hpp"
 
 namespace ember::bootstrap {
 
@@ -50,6 +52,8 @@ constexpr std::uint16_t COUNTER_TOP = 0xFFFF;
 constexpr std::uint32_t AUTO_TABLE_PAGE = 0x1F8;
 /** 扫雷类游戏的字符页表在字符 RAM 里的 1K 页号。 */
 constexpr std::uint32_t MINE_TABLE_PAGE = 0x1FA;
+/** 有一个软盘游戏需要横向镜像，按它的程序内容的校验值认出。 */
+constexpr std::uint32_t HORIZONTAL_MIRROR_GAME_CRC = 0x0B6DB15DU;
 /** 开机画面把 $1000 的字符页换成按名称表行选的页：$4194 的取值范围。 */
 constexpr std::uint8_t LOGO_FIRST = 0x40;
 constexpr std::uint8_t LOGO_LAST = 0x43;
@@ -130,6 +134,8 @@ void BungBoard::reset(bool power) {
 
   diskGame_ = false;
   gameStarted_ = false;
+  videoModeSet_ = false;
+  linesPerFrame_ = pendingLinesPerFrame_ = LINES_PER_FRAME;
   haveDisk_ = false;
   diskType_ = detectDiskType();
   externalLatch_ = true;
@@ -532,6 +538,8 @@ void BungBoard::startDiskGame(std::uint8_t value) {
     setVramMirror(1);
   } else {
     externalLatch_ = false;
+    const std::span<const std::uint8_t> program(gameRam_.data(), std::size_t{pages} * PROGRAM_PAGE_SIZE);
+    if (shared::crc32(program) == HORIZONTAL_MIRROR_GAME_CRC) setVramMirror(0);
   }
 }
 
@@ -814,11 +822,7 @@ std::uint8_t BungBoard::readVideo(std::uint16_t address, bool cpuRead) {
     // 开机画面此时按名称表所在行换 $1000 的字符页。
     if ((masked & VIDEO_PAGE_MASK) < 0x3C0U && backgroundFetch()) {
       lastNametableAddress_ = static_cast<std::uint16_t>(masked & 0x2FFFU);
-      const std::uint8_t logoBank = regs_[0x14];
-      if (logoBank >= LOGO_FIRST && logoBank <= LOGO_LAST && !diskGame_) {
-        setCharacterBank4K(4, logoBank + ((masked >> 8) & 3U) - 2U);
-        logoActive_ = true;
-      }
+      latchLogoBank(masked);
     }
     return readMapped(masked);
   }
@@ -974,7 +978,8 @@ void BungBoard::onEvent(hw::MasterTime /*when*/, std::uint32_t tag) {
     updateIrq();
     return;
   }
-  nextFrameTime_ += static_cast<hw::MasterTime>(LINES_PER_FRAME) * lineTicks_;
+  linesPerFrame_ = pendingLinesPerFrame_;
+  nextFrameTime_ += static_cast<hw::MasterTime>(linesPerFrame_) * lineTicks_;
   frameEvent_ = scheduler_.scheduleAt(nextFrameTime_, *this, TAG_FRAME);
   frameSync();
 }
@@ -987,6 +992,14 @@ void BungBoard::frameSync() {
     diskType_ = detectDiskType();
     haveDisk_ = true;
   }
+  // 自带游戏以外的软盘游戏开始运行后按 NTSC 制式显示。
+  if (diskGame_ && gameStarted_ && !videoModeSet_) {
+    videoModeSet_ = true;
+    if (!ownGame()) {
+      pendingLinesPerFrame_ = NTSC_LINES_PER_FRAME;
+      if (videoModeChanged_) videoModeChanged_(true);
+    }
+  }
   depositMouseReport();
 }
 
@@ -997,6 +1010,13 @@ std::uint8_t BungBoard::detectDiskType() const {
   if (containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "SMDOS") && containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "MCCDOS")) return 2;
   if (containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "JR_WINFD") && containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "BUNGWINS")) return 3;
   return 0;
+}
+
+void BungBoard::latchLogoBank(std::uint16_t address) {
+  const std::uint8_t logoBank = regs_[0x14];
+  if (logoBank < LOGO_FIRST || logoBank > LOGO_LAST || diskGame_) return;
+  setCharacterBank4K(4, logoBank + ((address >> 8) & 3U) - 2U);
+  logoActive_ = true;
 }
 
 void BungBoard::releaseFloppyReset() {

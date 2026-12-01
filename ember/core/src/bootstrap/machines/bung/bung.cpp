@@ -58,7 +58,12 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
       apu_(cpuBus_, scheduler_, irq_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE), false),
-      ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0, logic::hardware::Ppu2c02::Options{SCANLINES_PER_FRAME, false, VBLANK_LINE}),
+      ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0,
+           [this] {
+             logic::hardware::Ppu2c02::Options options{SCANLINES_PER_FRAME, false, VBLANK_LINE};
+             options.addressLoaded = [this](std::uint16_t address) { board_.onVideoAddressLoaded(address); };
+             return options;
+           }()),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}),
       padApuPort_(pad_, apu_),
       keyboard_(scheduler_, CPU_TICKS_PER_CYCLE),
@@ -73,6 +78,7 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
   debug_.setVideoPosition([this] { return ppu_.positionAt(scheduler_.now()); });
+  board_.setVideoModeHandler([this](bool ntsc) { setVideoMode(ntsc); });
   cpuBus_.mount(0x0000, 0x1FFF, ramDevice_);
   cpuBus_.mount(0x2000, 0x3FFF, board_.ppuPort());
   cpuBus_.mount(0x4000, 0x4013, apu_);
@@ -97,6 +103,7 @@ BungMachine::~BungMachine() {
 void BungMachine::powerOn() {
   // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
   scheduler_.reset();
+  setVideoMode(false);
   ram_.fill(0);
   voiceMixer_.reset();
   keyboard_.reset(true);
@@ -133,6 +140,13 @@ void BungMachine::softReset() {
   board_.startFrameClock();
   cpu_.reset(false);
   debug_.clearStopState();
+}
+
+void BungMachine::setVideoMode(bool ntsc) {
+  if (ntsc_ == ntsc) return;
+  ntsc_ = ntsc;
+  ppu_.setTiming(ntsc ? NTSC_SCANLINES_PER_FRAME : SCANLINES_PER_FRAME, ntsc ? NTSC_VBLANK_LINE : VBLANK_LINE, ntsc);
+  apu_.setCpuFrequency((ntsc ? NTSC_MASTER_CLOCK_HZ : MASTER_CLOCK_HZ) / static_cast<double>(CPU_TICKS_PER_CYCLE));
 }
 
 void BungMachine::run(hw::MasterTime ticks) {

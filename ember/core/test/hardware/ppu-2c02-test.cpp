@@ -647,6 +647,35 @@ TEST(Ppu2c02Variants, DendyVblankStartsOnLine291AndEndsOnTheLastLine) {
   EXPECT_FALSE(rig.nmi.active());
 }
 
+TEST(Ppu2c02Variants, ANewFrameLengthTakesEffectAtTheNextFrameStart) {
+  PpuRig rig(Ppu2c02::Options{312, false, 291});
+  rig.write(0x2000, 0x80);
+  rig.runTo(100, 0);
+  rig.ppu.setTiming(262, 241, false);
+  rig.runTo(291, 2);
+  EXPECT_TRUE(rig.ppu.vblankFlag()) << "这一帧还是 312 行，vblank 在第 291 行";
+  rig.runTo(0, 0);
+  rig.runTo(241, 2);
+  EXPECT_TRUE(rig.ppu.vblankFlag()) << "下一帧是 262 行，vblank 在第 241 行";
+  EXPECT_TRUE(rig.nmi.active());
+  rig.runTo(261, 2);
+  EXPECT_FALSE(rig.ppu.vblankFlag());
+  EXPECT_FALSE(rig.nmi.active());
+}
+
+TEST(Ppu2c02Variants, ANewFrameLengthTakesEffectAtOnceOnResetAndIsChecked) {
+  PpuRig rig(Ppu2c02::Options{262, true});
+  rig.ppu.setTiming(312, 291, false);
+  rig.ppu.reset(true);
+  rig.write(0x2000, 0x80);
+  rig.runTo(260, 0);
+  EXPECT_FALSE(rig.ppu.vblankFlag());
+  rig.runTo(291, 2);
+  EXPECT_TRUE(rig.ppu.vblankFlag());
+  EXPECT_THROW(rig.ppu.setTiming(312, 240, false), ember::shared::CoreError);
+  EXPECT_THROW(rig.ppu.setTiming(291, 291, false), ember::shared::CoreError);
+}
+
 // ---------------------------------------------------------------- 变体：背景图案表的附加选择
 
 /** 图案表 0 的第 1 块是实心图块（颜色 1），图案表 1 的第 1 块是空图块；名称表 0 与 2 全用第 1 块；背景色黑，颜色 1 白。 */

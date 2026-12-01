@@ -722,6 +722,20 @@ TEST(Apu2a03, SilenceWithoutAnyInputAndSampleCountFollowsTheClockRatio) {
   EXPECT_TRUE(samples.empty()) << "取走之后清空";
 }
 
+TEST(Apu2a03, ChangingTheCpuFrequencyChangesHowManySamplesACycleMakes) {
+  ApuRig rig;
+  rig.idle(1'789'773);
+  rig.apu.catchUp(rig.scheduler.now());
+  std::vector<float> samples;
+  rig.apu.takeAudio(samples);
+  EXPECT_NEAR(static_cast<double>(samples.size()), 48000.0, 20.0);
+  rig.apu.setCpuFrequency(CPU_HZ / 2.0);
+  rig.idle(1'789'773 / 4);
+  rig.apu.catchUp(rig.scheduler.now());
+  rig.apu.takeAudio(samples);
+  EXPECT_NEAR(static_cast<double>(samples.size()), 24000.0, 40.0) << "频率减半：四分之一秒的周期数对应半秒";
+}
+
 TEST(Apu2a03, OutputStaysInRangeAndHasSignalUnderHeavyRegisterActivity) {
   ApuRig rig;
   rig.memory.poke(0xC000, 0xAA);

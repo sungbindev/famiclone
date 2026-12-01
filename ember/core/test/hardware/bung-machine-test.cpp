@@ -27,6 +27,7 @@
 #include "bootstrap/machines/bung/bung.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
+#include "shared/hash/crc32.hpp"
 
 namespace {
 
@@ -104,6 +105,26 @@ void startDiskGame(BungMachine& machine, unsigned mode, std::uint8_t handover) {
   poke(machine, 0x4183, 0x30);
   poke(machine, 0x4181, static_cast<std::uint8_t>(mode << 4));
   poke(machine, 0x42FF, handover);
+}
+
+/** 把一段数据最后 4 个字节改成合适的值，让整段的 CRC-32 等于 target。 */
+void forgeCrc32Tail(std::span<std::uint8_t> data, std::uint32_t target) {
+  const std::size_t head = data.size() - 4;
+  const auto& table = ember::shared::detail::CRC32_TABLE;
+  const std::uint32_t start = ~ember::shared::crc32(std::span<const std::uint8_t>(data.data(), head));
+  std::uint32_t want = ~target;
+  unsigned index[4] = {};
+  for (int step = 3; step >= 0; --step) {
+    unsigned found = 0;
+    while ((table[found] >> 24) != (want >> 24)) ++found;
+    index[step] = found;
+    want = (want ^ table[found]) << 8;
+  }
+  std::uint32_t state = start;
+  for (unsigned step = 0; step < 4; ++step) {
+    data[head + step] = static_cast<std::uint8_t>((state ^ index[step]) & 0xFFU);
+    state = table[index[step]] ^ (state >> 8);
+  }
 }
 
 /** 往机器送一个鼠标位移与按键状态。 */
@@ -300,6 +321,80 @@ TEST(BungMachine, TheGameModeFieldOfTheHandoverValueSelectsTheBankingStyle) {
   EXPECT_EQ(peek(rig.machine, 0xC000), 0x22) << "模式 4：位 7-5 为 4，写入的位 6-4 选 32K 组，第 0 组的 $C000 是 8K 页 2";
   poke(rig.machine, 0x8000, 0x10);
   EXPECT_EQ(peek(rig.machine, 0x8000), 0x24) << "第 1 个 32K 是 8K 页 4-7";
+}
+
+TEST(BungMachine, ADiskGameWhoseProgramHasTheKnownChecksumUsesHorizontalMirroring) {
+  const auto programWithChecksum = [](bool known) {
+    Rig rig;
+    markProgramPages(rig.machine, 16, 0x20);
+    if (known) {
+      auto& ram = rig.machine.board().programRam();
+      forgeCrc32Tail(std::span<std::uint8_t>(ram.data(), 16 * 0x2000), 0x0B6DB15DU);
+      EXPECT_EQ(ember::shared::crc32(std::span<const std::uint8_t>(ram.data(), 16 * 0x2000)), 0x0B6DB15DU);
+    }
+    markDiskGame(rig.machine);
+    poke(rig.machine, 0x4183, 0x30);
+    poke(rig.machine, 0x4181, 0x00);
+    poke(rig.machine, 0x42FF, 0x00);
+    pokeVideo(rig.machine, 0x2000, 0x11);
+    return std::pair{peekVideo(rig.machine, 0x2400), peekVideo(rig.machine, 0x2800)};
+  };
+  EXPECT_EQ(programWithChecksum(true), (std::pair<std::uint8_t, std::uint8_t>{0x11, 0})) << "横向镜像：$2400 与 $2000 同页";
+  EXPECT_EQ(programWithChecksum(false), (std::pair<std::uint8_t, std::uint8_t>{0, 0x11})) << "其他游戏按交接值的位 4 取垂直镜像";
+}
+
+TEST(BungMachine, AnAddressLoadedIntoTheNametableSelectsTheBootScreenCharacterPage) {
+  Rig rig;
+  markCharacterPages(rig.machine, 512, 0);
+  poke(rig.machine, 0x42FC, 0);
+  poke(rig.machine, 0x4194, 0x41);
+  poke(rig.machine, 0x2006, 0x23);
+  poke(rig.machine, 0x2006, 0x00);
+  EXPECT_EQ(peekVideo(rig.machine, 0x1000), static_cast<std::uint8_t>((0x41 + 3 - 2) * 4)) << "名称表地址的位 9-8 为 3：第 3 行组";
+  poke(rig.machine, 0x2006, 0x21);
+  poke(rig.machine, 0x2006, 0x00);
+  EXPECT_EQ(peekVideo(rig.machine, 0x1000), static_cast<std::uint8_t>((0x41 + 1 - 2) * 4));
+  poke(rig.machine, 0x2006, 0x10);
+  poke(rig.machine, 0x2006, 0x00);
+  EXPECT_EQ(peekVideo(rig.machine, 0x1000), static_cast<std::uint8_t>((0x41 + 1 - 2) * 4)) << "地址不在名称表里不换页";
+}
+
+TEST(BungMachine, ADiskGameSwitchesToNtscWhenItStartsAndAHardResetGoesBackToDendy) {
+  const auto frameTicks = [](Rig& rig) {
+    const auto before = rig.machine.clock().now();
+    rig.machine.runFrame();
+    return rig.machine.clock().now() - before;
+  };
+  Rig rig;
+  EXPECT_FALSE(rig.machine.ntsc());
+  EXPECT_NEAR(rig.machine.framesPerSecond(), 50.0, 0.01);
+  std::fill(rig.machine.board().programRam().begin(), rig.machine.board().programRam().end(), std::uint8_t{0xEA});
+  markDiskGame(rig.machine);
+  poke(rig.machine, 0x4183, 0x30);
+  poke(rig.machine, 0x4181, 0x00);
+  poke(rig.machine, 0x42FF, 0x00);
+  ASSERT_TRUE(rig.machine.board().diskGame());
+  EXPECT_FALSE(rig.machine.ntsc()) << "要等下一个帧时钟";
+  for (int frame = 0; frame < 3; ++frame) rig.machine.runFrame();
+  EXPECT_TRUE(rig.machine.ntsc());
+  EXPECT_NEAR(rig.machine.framesPerSecond(), 60.0988, 0.001);
+  EXPECT_NEAR(static_cast<double>(frameTicks(rig)), 262.0 * 341.0 * 5.0, 200.0);
+  rig.machine.powerOn();
+  EXPECT_FALSE(rig.machine.ntsc());
+  EXPECT_NEAR(rig.machine.framesPerSecond(), 50.0, 0.01);
+  for (int frame = 0; frame < 2; ++frame) rig.machine.runFrame();
+  EXPECT_NEAR(static_cast<double>(frameTicks(rig)), 312.0 * 341.0 * 5.0, 200.0);
+}
+
+TEST(BungMachine, AnOwnGameDiskKeepsTheDendyTiming) {
+  Rig rig;
+  std::fill(rig.machine.board().programRam().begin(), rig.machine.board().programRam().end(), std::uint8_t{0xEA});
+  markDiskGame(rig.machine);
+  poke(rig.machine, 0x4183, 0x30);
+  poke(rig.machine, 0x4181, 0x40);
+  poke(rig.machine, 0x42FF, 0x00);
+  for (int frame = 0; frame < 3; ++frame) rig.machine.runFrame();
+  EXPECT_FALSE(rig.machine.ntsc());
 }
 
 TEST(BungMachine, AFirstHandoverWithoutTheDiskGameMarkIsNotADiskGame) {

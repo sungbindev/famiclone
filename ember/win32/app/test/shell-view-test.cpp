@@ -2,7 +2,8 @@
  * ------------------------------------------------------------------------
  * 名称：shell-view-test.cpp
  * 说明：外壳界面的测试：底部面板“自动收缩”的豁免范围——点在面板、标题栏、独立小窗口弹层
- *       （菜单、时间轴、通知、悬停提示）与系统栏的面板按钮上都不收缩，点空白处才收缩。
+ *       （菜单、时间轴、通知、悬停提示）与系统栏的面板按钮上都不收缩，点空白处才收缩；
+ *       状态项的多帧图标换帧只改图标、不重建系统栏。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
@@ -13,6 +14,8 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <optional>
+#include <vector>
 
 #include "logic/runtime/runtime-controller.hpp"
 #include "logic/runtime/runtime-module.hpp"
@@ -40,6 +43,28 @@ class BoxLayer final : public rujian::ui::Widget {
   Rect box_;
 };
 
+/** 只含一个多帧图标状态项的模块（相当于打印机打印中）。 */
+contracts::ShellModule animatedModule() {
+  contracts::ShellModule module;
+  module.name = "animated";
+  contracts::ShellStatusItemDefinition item;
+  item.id = "animated.printer";
+  item.alignEnd = true;
+  item.view = []() -> std::optional<contracts::ShellStatusItemView> {
+    contracts::ShellStatusItemView view;
+    view.icons = {contracts::ShellIcon::PrinterFeed1, contracts::ShellIcon::PrinterFeed2, contracts::ShellIcon::PrinterFeed3};
+    return view;
+  };
+  module.statusItems.push_back(item);
+  return module;
+}
+
+std::vector<contracts::ShellModule> sceneModules(logic::RuntimeController& controller, bool animated) {
+  std::vector<contracts::ShellModule> modules{logic::createShellModule(), logic::createRuntimeModule(controller)};
+  if (animated) modules.push_back(animatedModule());
+  return modules;
+}
+
 struct Scene {
   test::FakeCoreGateway core;
   test::FakeBroker broker{core};
@@ -51,12 +76,12 @@ struct Scene {
   test::FakeNotifier notifier;
   test::FakeDroppedFiles dropped;
   test::FakeShellTimer timer;
-  logic::ShellController shell{logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(controller)}), window, dialogs, notifier, state, dropped, timer};
+  logic::ShellController shell;
   rujian::ui::Root root{rujian::ui::ThemeName::Dark, 1.0};
   ui::MainWindowView* view{nullptr};
   std::unique_ptr<ui::ShellView> shellView;
 
-  Scene() {
+  explicit Scene(bool animated = false) : shell(logic::buildShellRegistry(sceneModules(controller, animated)), window, dialogs, notifier, state, dropped, timer) {
     core.replies["runtime.status"] = [](const json&) { return contracts::CoreReply::success(json{{"power", "off"}, {"mode", "paused"}, {"frame", 0}, {"cycles", 0}, {"speed", 1}, {"mouse", false}}); };
     core.replies["machines.list"] = [](const json&) { return contracts::CoreReply::success(json{{"machines", json::array()}}); };
     core.replies["cartridges.recent"] = [](const json&) { return contracts::CoreReply::success(json{{"items", json::array()}}); };
@@ -122,6 +147,22 @@ TEST(ShellView, ClickingThePanelButtonDoesNotCollapseThePanel) {
   const Rect button = buttons.front()->bounds();
   s.shellView->handleMouseDown(Point{button.x + button.width / 2, button.y + button.height / 2});
   EXPECT_TRUE(s.shell.openPanel().has_value());
+}
+
+TEST(ShellView, TheIconAnimationAdvancesWithoutRebuildingTheStatusBar) {
+  Scene s(true);
+  ASSERT_EQ(s.root.pendingTimers().size(), 1U) << "多帧图标的状态项启动换帧定时器";
+  std::vector<const rujian::ui::Widget*> before;
+  for (const auto& child : s.view->frame().statusBar()->children()) before.push_back(child.get());
+  ASSERT_FALSE(before.empty());
+  s.root.fireTimer(s.root.pendingTimers()[0]);
+  const auto& after = s.view->frame().statusBar()->children();
+  ASSERT_EQ(after.size(), before.size());
+  for (std::size_t index = 0; index < after.size(); ++index) {
+    EXPECT_EQ(after[index].get(), before[index]) << "换帧只改图标，系统栏的项不重建（重建会打断按下与悬停提示）";
+    EXPECT_GT(after[index]->bounds().width, 0.0);
+  }
+  EXPECT_EQ(s.root.pendingTimers().size(), 1U) << "换帧后接着登记下一次";
 }
 
 }  // namespace

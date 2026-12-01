@@ -22,6 +22,7 @@
 #include "contracts/shell/shell-model.hpp"
 #include "rujian/ui/notification.hpp"
 #include "rujian/ui/root.hpp"
+#include "rujian/ui/status-bar.hpp"
 #include "rujian/ui/tooltip.hpp"
 #include "ui/shell/main-window-view.hpp"
 
@@ -108,6 +109,12 @@ class ShellView final : public contracts::ShellNotifier {
   unsigned statusAnimTimer_{0};
   /** 状态项动画的累计帧数。 */
   unsigned statusAnimFrame_{0};
+  /** 系统栏里当前带多帧图标的状态项与它们的各帧图标；系统栏重建时刷新，换帧只改图标。 */
+  struct AnimatedStatusItem {
+    rujian::ui::StatusBarItem* item;
+    std::vector<contracts::ShellIcon> frames;
+  };
+  std::vector<AnimatedStatusItem> animatedItems_;
   /** 对象存在期间为 true：推迟的重建执行时对象已经销毁就不处理。 */
   std::shared_ptr<bool> alive_{std::make_shared<bool>(true)};
 };

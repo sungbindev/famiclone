@@ -257,8 +257,6 @@ void ShellView::rebuildStatusBar() {
     for (const auto& item : items) {
       signature += item.id + '\x1f' + item.text + '\x1f' + item.title + std::to_string(static_cast<int>(item.tone)) + (item.secondary ? 's' : '-') + '\x1f';
       for (const auto icon : item.icons) signature += std::to_string(static_cast<int>(icon)) + ',';
-      // 多帧图标把当前帧也放进签名：换帧时签名变化才重建
-      if (item.icons.size() > 1) signature += std::to_string(statusAnimFrame_ % item.icons.size());
       signature += '\x1e';
     }
     signature += '\x1d';
@@ -270,6 +268,7 @@ void ShellView::rebuildStatusBar() {
 
   bar->clear();
   panelButtons_.clear();
+  animatedItems_.clear();
   for (const auto& button : buttons) {
     auto item = std::make_unique<StatusBarItem>(button.title);
     item->setIcon(iconOf(button.icon));
@@ -302,8 +301,8 @@ void ShellView::rebuildStatusBar() {
       const std::string id = model.id;
       item->setOnClick([this, id] { model_.clickStatusItem(id); });
     }
-    if (atEnd) bar->addEnd(std::move(item));
-    else bar->addStart(std::move(item));
+    StatusBarItem* added = atEnd ? bar->addEnd(std::move(item)) : bar->addStart(std::move(item));
+    if (model.icons.size() > 1) animatedItems_.push_back({added, model.icons});
   };
   for (const auto& item : start) addStatusItem(item, false);
   for (const auto& item : end) addStatusItem(item, true);
@@ -311,9 +310,7 @@ void ShellView::rebuildStatusBar() {
   center_->setToggleWidget(notificationButton.get());
   bar->addEndWidget(std::move(notificationButton));
   // 有动画状态项时按固定间隔换帧；没有时停掉定时器
-  bool animated = false;
-  for (const auto& item : start) animated = animated || item.icons.size() > 1;
-  for (const auto& item : end) animated = animated || item.icons.size() > 1;
+  const bool animated = !animatedItems_.empty();
   if (animated && statusAnimTimer_ == 0 && view_.host() != nullptr) {
     statusAnimTimer_ = view_.host()->startTimer(&view_, kStatusAnimMilliseconds);
   } else if (!animated && statusAnimTimer_ != 0) {
@@ -325,7 +322,9 @@ void ShellView::rebuildStatusBar() {
 void ShellView::advanceStatusAnim() {
   ++statusAnimFrame_;
   statusAnimTimer_ = 0;
-  rebuildStatusBar();
+  // 只换图标：不重建系统栏，鼠标按下、悬停提示都不受影响
+  for (const auto& animated : animatedItems_) animated.item->setIcon(iconOf(animated.frames[statusAnimFrame_ % animated.frames.size()]));
+  if (!animatedItems_.empty() && view_.host() != nullptr) statusAnimTimer_ = view_.host()->startTimer(&view_, kStatusAnimMilliseconds);
 }
 
 void ShellView::rebuildTitleBarItems() {

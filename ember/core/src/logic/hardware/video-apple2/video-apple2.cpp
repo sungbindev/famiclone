@@ -194,7 +194,8 @@ void VideoApple2::renderColumn(int line, int column, bool last) {
   }
   // 非高分辨率的字节也要推进信号（补 0），模式切回高分辨率时相位与延迟才接得上。
   if (text || !mode.hires) hiresAppend(column, 0);
-  hiresFlush(line, column * HALF_DOTS_PER_BYTE, last);
+  // 一行的最后一列要把最后一个字节也结算完（结算范围到行尾），否则它里面孤立的亮点画不出来。
+  hiresFlush(line, last ? HALF_DOTS_PER_LINE : column * HALF_DOTS_PER_BYTE, last);
 }
 
 void VideoApple2::putDot(int x, int y, std::uint32_t color) {

@@ -2,7 +2,7 @@
  * ------------------------------------------------------------------------
  * 名称：video-apple2-test.cpp
  * 说明：苹果 II 类视频生成器周期级渲染的测试：同一行内切换文本与低分辨率各自生效、
- *       每行 65 个周期（含行末拉长周期）与每帧 262 行的节拍。
+ *       每行 65 个周期（含行末拉长周期）与每帧 262 行的节拍、高分辨率每行最后一个字节的显示。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
@@ -31,13 +31,17 @@ namespace hw = ember::contracts::hardware;
 constexpr hw::MasterTime LINE_TICKS = 912;
 constexpr hw::MasterTime STRETCH_TICKS = 2;
 
-/** 显示来源：主存全是低分辨率颜色 1 的字节（上半块颜色 1）。 */
+/** 显示来源：主存全是低分辨率颜色 1 的字节（上半块颜色 1）；高分辨率第 0 行最后一个字节可单独指定。 */
 class FixedSource final : public Apple2VideoSource {
  public:
   Apple2VideoMode videoMode() const override { return mode; }
-  std::uint8_t readVideoByte(std::uint16_t /*address*/) const override { return 0x01; }
+  std::uint8_t readVideoByte(std::uint16_t address) const override { return address == HIRES_ROW_0_LAST ? hiresLastByte : fill; }
+
+  static constexpr std::uint16_t HIRES_ROW_0_LAST = 0x2027;
 
   Apple2VideoMode mode;
+  std::uint8_t fill{0x01};
+  std::uint8_t hiresLastByte{0x01};
 };
 
 struct Rig {
@@ -84,6 +88,18 @@ TEST(VideoApple2Cycles, LineTakes912TicksAndFrameTakes262Lines) {
   EXPECT_EQ(rig.video.frameCount(), 1U);
   EXPECT_EQ(rig.video.scanline(), 0);
   EXPECT_FALSE(rig.video.inVerticalBlank());
+}
+
+TEST(VideoApple2Cycles, HiresLastByteOfALineIsDrawn) {
+  Rig rig;
+  rig.source.mode.hires = true;
+  rig.source.fill = 0x00;
+  rig.source.hiresLastByte = 0x40;  // 第 39 列的第 6 个点，即最右边的点
+  rig.scheduler.advance(LINE_TICKS * VideoApple2::SCANLINES_PER_FRAME);
+  ASSERT_GE(rig.video.frameCount(), 1U);
+  const std::uint32_t black = rig.pixel(100, 0);
+  EXPECT_NE(rig.pixel(558, 0), black) << "最右边的孤立亮点要画出来";
+  EXPECT_EQ(rig.pixel(540, 0), black);
 }
 
 TEST(VideoApple2Cycles, RenderNowEqualsCycleRenderingForStaticModes) {

@@ -172,6 +172,19 @@ TEST(PrinterEscp, HeadLeftCommandMovesToTheLeftEdge) {
   EXPECT_EQ(inkCount(page), 2 * 2) << "两个不同的位置，每个点占 1 列 2 行；第三段与第一段重合";
 }
 
+TEST(PrinterEscp, LineFeedAfterABitmapLineReturnsThePrintHeadToTheLeft) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, 'L', 2, 0, 0x80, 0x80});  // 上半行：占两列
+  bench.send({0x0A});
+  bench.send({0x1B, 'L', 1, 0, 0x80});         // 下半行从最左边开始
+  bench.send({0x0C});
+  const hw::PrintedPage& page = bench.output.pages.at(0);
+  // 默认行距 30/216 英寸 = 10 个点；120 点/英寸位图的竖直比例是 2。
+  EXPECT_TRUE(ink(page, LEFT, (TOP + 10) * 2)) << "换行后的第二段从最左边的列开始";
+  EXPECT_FALSE(ink(page, LEFT + 2, (TOP + 10) * 2)) << "没有并排到第一段后面";
+}
+
 TEST(PrinterEscp, UnknownEscCommandsAreIgnoredAndDoNotSwallowLaterBytes) {
   Bench bench;
   bench.reset();

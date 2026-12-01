@@ -6,7 +6,7 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
  * 备注：规则见 docs/05-界面.md 第 2、7 节：
- *       画面框的显示宽高比固定为标准帧（256x240）在当前画面比例下的显示宽高比（默认 128:105；关闭“显示全部 240 行”时按 256x224 计算），尽量放大；全屏且首选项“全屏时的画面”为“拉伸铺满”时，画面框铺满整个显示区、不保持比例；
+ *       画面框的显示宽高比固定为标准帧（256x240）在当前画面比例下的显示宽高比（默认 128:105；关闭“显示全部 240 行”时按 256x224 计算），尽量放大；窗口最外圈的边框（自绘的或系统画的）盖在客户区上面，非全屏时画面框左右各避开一个边框宽度；全屏且首选项“全屏时的画面”为“拉伸铺满”时，画面框铺满整个显示区、不保持比例；
  *       点击画面捕获鼠标（首选项“点击画面捕获鼠标”，且机器带鼠标）：
  *       第一次点击只用来捕获，不把这次按下送给机器；没有捕获时鼠标不进画面；
  *       捕获期间核心确认机器没有鼠标光标（程序换成 DOS、游戏）就自动释放；
@@ -41,6 +41,13 @@ class ScreenWidget final : public rujian::ui::Widget {
   void setWindowActive(bool active);
   /** 窗口是否全屏：全屏且首选项选了“拉伸铺满”时，画面框铺满整个显示区。 */
   void setFullScreen(bool fullScreen);
+  /** 窗口最外圈边框的宽度（逻辑像素，0 表示没有）：画面框左右避开它，不压在边框下面。 */
+  void setEdgeBorder(double width);
+  /**
+   * 画面框左右避开的宽度（逻辑像素）：边框宽度向上取整到设备像素。系统画的边框随显示缩放四舍五入（1.5 倍是 2 像素），
+   * 自绘的向下取整，向上取整在两种情况下都盖不到画面。
+   */
+  [[nodiscard]] static double edgeInset(double border, double scale);
   /** 把键盘焦点交给画面区（操作结束后键盘才能继续控制游戏）。 */
   void focusScreen();
   /** 画面子窗口此刻的矩形（设备像素，测试用）。 */
@@ -84,6 +91,8 @@ class ScreenWidget final : public rujian::ui::Widget {
   shared::ScreenRect deviceRect_;
   bool windowActive_{true};
   bool fullScreen_{false};
+  /** 窗口边框的宽度（逻辑像素）。 */
+  double edgeBorder_{0};
   contracts::KeyboardMode keyboardMode_{contracts::KeyboardMode::Off};
   bool mouseCaptured_{false};
   /** 鼠标捕获与键盘独占的提示：是否显示、上一次是否满足显示条件，以及共用的计时器（两个提示一起消失）。 */

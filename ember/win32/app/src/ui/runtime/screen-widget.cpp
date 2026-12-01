@@ -83,6 +83,17 @@ void ScreenWidget::setFullScreen(bool fullScreen) {
 
 bool ScreenWidget::stretching() const { return fullScreen_ && view_.screen.fullScreenStretch; }
 
+void ScreenWidget::setEdgeBorder(double width) {
+  if (edgeBorder_ == width) return;
+  edgeBorder_ = width;
+  updateBox();
+}
+
+double ScreenWidget::edgeInset(double border, double scale) {
+  if (border <= 0 || scale <= 0) return 0;
+  return std::max(1.0, std::ceil(border * scale - 1e-6)) / scale;
+}
+
 void ScreenWidget::applyView() { host_.setView(view_.screen.aspect, stretching() ? shared::ScreenScaling::Stretch : view_.screen.scaling, view_.screen.filter, view_.screen.showAllLines); }
 
 void ScreenWidget::arrange(const rujian::ui::Rect& bounds) {
@@ -97,8 +108,15 @@ void ScreenWidget::paint(rujian::ui::Canvas& canvas) {
 
 void ScreenWidget::updateBox() {
   if (host() == nullptr) return;
-  const rujian::ui::Rect area = bounds();
+  rujian::ui::Rect area = bounds();
   const double scale = host()->scale();
+  // 窗口边框画在最外圈、盖在画面子窗口上面，画面框左右要避开它
+  if (!fullScreen_ && edgeBorder_ > 0) {
+    const double border = edgeInset(edgeBorder_, scale);
+    const double left = std::max(area.x, border);
+    const double right = std::min(area.right(), host()->viewportSize().width - border);
+    area = rujian::ui::Rect{left, area.y, std::max(0.0, right - left), area.height};
+  }
   const double ratio = host_.nominalRatio();
   // 拉伸铺满时画面框就是整个显示区，不再按比例留边
   const double width = stretching() ? area.width : std::min(area.width, area.height * ratio);

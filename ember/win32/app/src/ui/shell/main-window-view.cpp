@@ -17,13 +17,6 @@
 
 namespace ember::win32::ui {
 
-namespace {
-
-/** 窗口边框的宽度（逻辑像素）。 */
-constexpr double kBorderWidth = 1.0;
-
-}  // namespace
-
 MainWindowView::MainWindowView(std::string title) {
   auto frame = std::make_unique<rujian::ui::AppFrame>();
   frame_ = frame.get();
@@ -49,6 +42,7 @@ void MainWindowView::setMaximized(bool maximized) {
   maximized_ = maximized;
   titleBar_->setMaximized(maximized);
   invalidate();
+  if (onBorderChanged_) onBorderChanged_();
 }
 
 void MainWindowView::setWindowActive(bool active) {

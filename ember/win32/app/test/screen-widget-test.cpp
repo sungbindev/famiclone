@@ -2,7 +2,8 @@
  * ------------------------------------------------------------------------
  * 名称：screen-widget-test.cpp
  * 说明：运行画面控件的鼠标测试：带鼠标的机器点击画面才捕获，没捕获时鼠标不进机器，
- *       确认机器没有光标、双击右键或关掉设置时释放；不带鼠标的机器照常直接交给机器。
+ *       确认机器没有光标、双击右键或关掉设置时释放；不带鼠标的机器照常直接交给机器；
+ *       画面框占满窗口宽度时左右避开窗口边框。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-02
@@ -133,6 +134,15 @@ struct Fixture {
   /** 画面框里的一点（窗口坐标 150,100）。 */
   void moveInside(double x = 150, double y = 100) { root.mouseMove(Point{x, y}, 0); }
 };
+
+TEST(ScreenWidgetLayout, TheScreenBoxStaysInsideTheWindowBorder) {
+  Fixture f(false);
+  f.widget->setEdgeBorder(1.0);
+  f.root.layout(rujian::ui::Size{200, 200});  // 画面框宽度占满窗口
+  const shared::ScreenRect& rect = f.widget->deviceRect();
+  EXPECT_EQ(rect.x, 1) << "左边留出 1 像素的边框";
+  EXPECT_EQ(rect.width, 198) << "右边也留出 1 像素";
+}
 
 TEST(ScreenWidgetMouse, ClickingTheScreenCapturesTheMouseWithoutSendingTheClick) {
   Fixture f(true);

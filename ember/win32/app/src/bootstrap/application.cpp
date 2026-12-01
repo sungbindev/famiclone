@@ -490,7 +490,9 @@ int runApplication(const shared::LaunchArguments& launch) {
       const shared::ScreenSize box = shared::nominalScreenSize(screen.aspect, shared::cropLinesFor(screen.showAllLines), multiple);
       const double scale = window.root().scale();
       const double barsHeight = view->frame().titleBar()->measure(rujian::ui::Size{}).height + view->frame().statusBar()->measure(rujian::ui::Size{}).height;
-      return rujian::ui::Size{box.width / scale, barsHeight + box.height / scale};
+      // 窗口边框盖在最外圈，画面框左右各让出一个边框宽度
+      const double border = ui::ScreenWidget::edgeInset(view->visibleBorderWidth(), scale);
+      return rujian::ui::Size{box.width / scale + 2 * border, barsHeight + box.height / scale};
     };
     const auto applyBorderColor = [&] {
       if (framePointer == nullptr) return;
@@ -564,7 +566,9 @@ int runApplication(const shared::LaunchArguments& launch) {
     frame.attach();
 
     const double scale = window.root().scale();
-    platform::placeWindow(mainWindow, static_cast<int>(std::lround(kWindowWidth * scale)), static_cast<int>(std::lround(kWindowHeight * scale)));
+    // 画面框左右各避开窗口边框，窗口宽度要多出两条边框，画面框才正好是 524 宽、与高度吻合，上下不留黑边
+    const double startWidth = kWindowWidth + 2 * ui::ScreenWidget::edgeInset(view->visibleBorderWidth(), scale);
+    platform::placeWindow(mainWindow, static_cast<int>(std::lround(startWidth * scale)), static_cast<int>(std::lround(kWindowHeight * scale)));
 
     // 窗口模式（全屏、置顶、拖放）与运行画面宿主
     windowControl.onQuit = [window = mainWindow] { PostMessageW(window, WM_CLOSE, 0, 0); };
@@ -604,6 +608,8 @@ int runApplication(const shared::LaunchArguments& launch) {
     notifier.target = shellView;
     auto screen = std::make_unique<ui::ScreenWidget>(runtime, *screenHost, input);
     screenWidget = screen.get();
+    screenWidget->setEdgeBorder(view->visibleBorderWidth());
+    view->setOnBorderChanged([view, screenWidget] { screenWidget->setEdgeBorder(view->visibleBorderWidth()); });
     shellView->setScreen(std::move(screen));
     shellView->setPanelContent(logic::kRuntimePanelId, [&runtime] { return std::make_unique<ui::RuntimePanelContent>(runtime); });
     shellView->setPanelContent(logic::kMediaPanelId, [&media, &dialogs] { return std::make_unique<ui::MediaPanelContent>(media, [&dialogs] { dialogs.openDialog(logic::kFileManagerDialogId); }); });

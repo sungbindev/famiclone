@@ -50,6 +50,15 @@ class MainWindowView : public rujian::ui::Widget {
   /** 是否自绘 1 像素窗口边框（系统关闭窗口合成、没有阴影时）。 */
   void setBorderVisible(bool visible);
 
+  /** 窗口边框的宽度（逻辑像素）。 */
+  static constexpr double kBorderWidth = 1.0;
+
+  /** 此刻窗口最外圈的边框宽度（逻辑像素）：不论是自绘的还是系统画的都在客户区最外圈，窗口最大化时没有。 */
+  [[nodiscard]] double visibleBorderWidth() const { return maximized_ ? 0.0 : kBorderWidth; }
+
+  /** 窗口最大化与还原使边框显示发生变化时的通知。 */
+  void setOnBorderChanged(std::function<void()> handler) { onBorderChanged_ = std::move(handler); }
+
   /** 定时器到点的转发（外壳界面的状态项动画用）。 */
   void setOnTimer(std::function<void(unsigned)> handler) { onTimer_ = std::move(handler); }
 
@@ -62,6 +71,7 @@ class MainWindowView : public rujian::ui::Widget {
   bool maximized_{false};
   bool borderVisible_{false};
   std::function<void(unsigned)> onTimer_;
+  std::function<void()> onBorderChanged_;
 };
 
 }  // namespace ember::win32::ui

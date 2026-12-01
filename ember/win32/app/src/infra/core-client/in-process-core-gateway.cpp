@@ -90,7 +90,7 @@ void InProcessCoreGateway::start() {
     });
   });
   LatestFrameSlot* const frames = &frames_;
-  core_->setFrameHandler([frames](const ember::platform::FrameView& frame) { frames->publish(frame.width, frame.height, frame.number, frame.pixels.data()); });
+  core_->setFrameHandler([frames](const ember::platform::FrameView& frame) { frames->publish(frame.width, frame.height, frame.number, frame.pixels.data(), frame.mouseCursorLost); });
 
   nlohmann::json options{{"userDataPath", options_.userDataPath}, {"appVersion", options_.appVersion}};
   if (options_.bundledPluginsPath) options["bundledPluginsPath"] = *options_.bundledPluginsPath;

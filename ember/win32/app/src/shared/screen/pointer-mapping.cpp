@@ -38,4 +38,11 @@ std::optional<FramePoint> toFramePoint(double x, double y, const PointerView& vi
   return FramePoint{roundCoordinate(((x - rect.x) / rect.width) * kNominalFrameWidth), roundCoordinate(view.cropLines + ((y - rect.y) / rect.height) * visibleHeight)};
 }
 
+std::optional<FrameUnitsPerPixel> frameUnitsPerPixel(const PointerView& view) {
+  const ScreenRect rect = screenRectOf(view);
+  if (rect.width == 0 || rect.height == 0) return std::nullopt;
+  const int visibleHeight = kNominalFrameHeight - view.cropLines * 2;
+  return FrameUnitsPerPixel{static_cast<double>(kNominalFrameWidth) / rect.width, static_cast<double>(visibleHeight) / rect.height};
+}
+
 }  // namespace ember::win32::shared

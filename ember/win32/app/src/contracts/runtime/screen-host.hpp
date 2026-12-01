@@ -1,17 +1,19 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：screen-host.hpp
- * 说明：运行画面的宿主：界面层的画面控件经它设置画面子窗口的位置与显示方式、叠上提示位图、换算指针位置，并控制键盘独占；实现把这些接到平台层的 Direct3D 子窗口、原始输入与手柄。
+ * 说明：运行画面的宿主：界面层的画面控件经它设置画面子窗口的位置与显示方式、叠上提示位图、换算指针位置，并控制键盘独占与鼠标捕获；实现把这些接到平台层的 Direct3D 子窗口、原始输入与手柄。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
- * 备注：位置与大小都是设备像素，相对主窗口的客户区；键盘模式只表达“画面控件现在要怎么采集”，窗口不在前台、失去激活时由使用方先关掉。
+ * 备注：位置与大小都是设备像素，相对主窗口的客户区；键盘模式只表达“画面控件现在要怎么采集”，窗口不在前台、失去激活时由使用方先关掉；
+ *       鼠标捕获由宿主在双击右键（400 毫秒内两次右键按下）时自动释放，并经 setOnMouseReleased 告诉画面控件。
  * ------------------------------------------------------------------------
  */
 
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -48,6 +50,15 @@ class ScreenHost {
 
   /** 设置键盘怎么交给机器；窗口不在前台、失去激活时由使用方先设为 Off。 */
   virtual void setKeyboardMode(KeyboardMode mode) = 0;
+  /** 开启或关闭鼠标捕获：开启时指针隐藏并只给相对位移；返回之后是否捕获着。 */
+  virtual bool setMouseCaptured(bool captured) = 0;
+  /** 设置鼠标捕获被自动释放（双击右键）时的回调。 */
+  virtual void setOnMouseReleased(std::function<void()> handler) = 0;
+  /**
+   * 设置确认机器没有鼠标光标时的回调（程序换成 DOS、游戏）；
+   * 捕获鼠标的使用方据此自动释放。
+   */
+  virtual void setOnMachineCursorLost(std::function<void()> handler) = 0;
 };
 
 }  // namespace ember::win32::contracts

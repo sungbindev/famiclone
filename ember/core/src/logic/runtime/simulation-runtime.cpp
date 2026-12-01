@@ -11,6 +11,7 @@
 #include "logic/runtime/simulation-runtime.hpp"
 
 #include <algorithm>
+#include <array>
 #include <exception>
 #include <future>
 #include <string>
@@ -208,6 +209,7 @@ void SimulationRuntime::startMachine(bool resume) {
   // 上电与硬复位会把帧号与周期数清零，正在进行的授权运行先结束。
   finishRun("interrupted");
   machine_->powerOn();
+  cursorTracker_.reset();
   // 上电与硬复位时清空声音缓冲，不让旧的采样接在新的后面。
   if (options_.audio != nullptr) options_.audio->flush();
   frame_ = 0;
@@ -425,6 +427,7 @@ rt::RuntimeState SimulationRuntime::reset(rt::ResetKind kind) {
     if (kind == rt::ResetKind::Soft) {
       if (!powered()) throw shared::CoreError(rt::ERROR_NOT_POWERED, "主机没有通电，无法软复位");
       machine_->softReset();
+      cursorTracker_.reset();
       if (options_.audio != nullptr) options_.audio->flush();
       failureReported_ = false;
       maskFramesLeft_ = hideStartupFrames_.load(std::memory_order_relaxed) ? kStartupMaskFrames : 0;
@@ -569,6 +572,7 @@ void SimulationRuntime::sendInput(hw::InputEvent event) {
   post([this, event = std::move(event)](bool cancelled) {
     if (cancelled || machine_ == nullptr) return;
     if (inputHook_ != nullptr && inputHook_->handle(event, *machine_)) return;
+    if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) noteMouseInput(*mouse);
     // 游戏手柄只给手柄绑定，不交给主机。
     if (!std::holds_alternative<hw::GamepadInput>(event)) machine_->input(event);
   });
@@ -596,13 +600,40 @@ void SimulationRuntime::setFamilyKeyboard(bool connected) {
 void SimulationRuntime::setHideStartupFrames(bool hide) { hideStartupFrames_.store(hide, std::memory_order_relaxed); }
 
 void SimulationRuntime::publishPicture(const hw::FrameBuffer& picture) {
+  trackMouseCursor();
+  const bool cursorLost = cursorTracker_.cursorLost();
   if (maskFramesLeft_ <= 0) {
-    options_.frames->publish({picture.width, picture.height, frame_, picture.pixels});
+    options_.frames->publish({picture.width, picture.height, frame_, picture.pixels, cursorLost});
     return;
   }
   --maskFramesLeft_;
   blackFrame_.assign(static_cast<std::size_t>(picture.width) * picture.height, kOpaqueBlack);
-  options_.frames->publish({picture.width, picture.height, frame_, blackFrame_});
+  options_.frames->publish({picture.width, picture.height, frame_, blackFrame_, cursorLost});
+}
+
+void SimulationRuntime::noteMouseInput(const hw::MouseInput& mouse) {
+  if (mouse.kind == hw::MouseKind::Move) cursorTracker_.onMove(mouse);
+  else if (mouse.kind == hw::MouseKind::Leave) cursorTracker_.onLeave();
+}
+
+void SimulationRuntime::trackMouseCursor() {
+  if (machine_.get() != cursorMachine_) {
+    cursorTracker_.reset();
+    cursorMachine_ = machine_.get();
+  }
+  hw::MachineDebugger* debugger = machine_ == nullptr ? nullptr : machine_->debugger();
+  if (debugger == nullptr || !mouseAvailable()) {
+    cursorTracker_.reset();
+    return;
+  }
+  std::array<std::uint8_t, MOUSE_CURSOR_OAM_SIZE> oam{};
+  try {
+    debugger->readMemory("chip.oam", 0, oam);
+  } catch (const std::exception&) {
+    cursorTracker_.reset();
+    return;
+  }
+  cursorTracker_.onFrame(oam);
 }
 
 void SimulationRuntime::setFrameEventInterval(std::uint32_t frames) { frameEventInterval_.store(frames, std::memory_order_relaxed); }

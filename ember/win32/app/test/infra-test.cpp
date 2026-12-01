@@ -145,13 +145,14 @@ TEST(LatestFrameSlot, DeliversTheNewestFrameAndCountsEachFrameOnce) {
   const std::uint32_t a[4] = {1, 2, 3, 4};
   const std::uint32_t b[4] = {5, 6, 7, 8};
   slot.publish(2, 2, 1, a);
-  slot.publish(2, 2, 2, b);
+  slot.publish(2, 2, 2, b, true);
   ASSERT_TRUE(pumpUntil([&] { return notified > 0; }, 2000));
   EXPECT_EQ(notified, 1);
 
   contracts::FrameImage frame;
   ASSERT_TRUE(slot.takeLatest(frame));
   EXPECT_EQ(frame.number, 2u);
+  EXPECT_TRUE(frame.mouseCursorLost) << "机器光标是否丢失随帧一起到达界面";
   EXPECT_EQ(frame.pixels, (std::vector<std::uint32_t>{5, 6, 7, 8}));
   EXPECT_FALSE(slot.takeLatest(frame));
   const auto stats = slot.stats();

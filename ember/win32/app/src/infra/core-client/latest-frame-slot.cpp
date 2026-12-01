@@ -29,7 +29,7 @@ struct LatestFrameSlot::State {
 
 LatestFrameSlot::LatestFrameSlot(platform::UiThread& ui) : ui_(ui), state_(std::make_shared<State>()) {}
 
-void LatestFrameSlot::publish(std::uint32_t width, std::uint32_t height, std::uint64_t number, const std::uint32_t* pixels) noexcept {
+void LatestFrameSlot::publish(std::uint32_t width, std::uint32_t height, std::uint64_t number, const std::uint32_t* pixels, bool mouseCursorLost) noexcept {
   try {
     bool notify = false;
     {
@@ -41,6 +41,7 @@ void LatestFrameSlot::publish(std::uint32_t width, std::uint32_t height, std::ui
       state_->slot.height = height;
       state_->slot.number = number;
       state_->slot.publishedAt = std::chrono::steady_clock::now();
+      state_->slot.mouseCursorLost = mouseCursorLost;
       state_->slot.pixels.assign(pixels, pixels + count);
       state_->hasFrame = true;
       if (!state_->notifyPending) {

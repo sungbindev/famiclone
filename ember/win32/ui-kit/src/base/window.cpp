@@ -95,7 +95,6 @@ double shadowReach(const ShadowList& shadows) {
 
 /** 控件要求的光标样式对应的系统光标。 */
 HCURSOR cursorFor(CursorKind kind) {
-  if (kind == CursorKind::None) return nullptr;
   int id = kCursorArrow;
   if (kind == CursorKind::IBeam) id = kCursorIBeam;
   else if (kind == CursorKind::Hand) id = kCursorHand;

@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：pointer-mapping.hpp
- * 说明：把指针在画面区里的位置换算成标准帧（256x240）的坐标。
+ * 说明：把指针在画面区里的位置换算成标准帧（256x240）的坐标，以及捕获鼠标时每个设备像素对应标准帧的多少个单位。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -36,6 +36,12 @@ struct FramePoint {
   [[nodiscard]] bool operator==(const FramePoint& other) const = default;
 };
 
+/** 每个设备像素对应标准帧的多少个单位。 */
+struct FrameUnitsPerPixel {
+  double x{0};
+  double y{0};
+};
+
 /** 坐标保留两位小数：两位已经比一个像素的百分之一更细。 */
 [[nodiscard]] double roundCoordinate(double value);
 
@@ -47,5 +53,11 @@ struct FramePoint {
  * @returns 标准帧坐标；画布或画面的尺寸无效（还没有画布）时没有值。
  */
 [[nodiscard]] std::optional<FramePoint> toFramePoint(double x, double y, const PointerView& view);
+
+/**
+ * 捕获鼠标时把相对位移（设备像素）换算成标准帧的位移用的比值。
+ * @returns 横向与纵向的比值；画布或画面的尺寸无效时没有值。
+ */
+[[nodiscard]] std::optional<FrameUnitsPerPixel> frameUnitsPerPixel(const PointerView& view);
 
 }  // namespace ember::win32::shared

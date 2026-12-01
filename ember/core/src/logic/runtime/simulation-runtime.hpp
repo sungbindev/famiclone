@@ -37,6 +37,7 @@
 #include "contracts/mappers/mapper-cartridge.hpp"
 #include "contracts/runtime/machine-factory.hpp"
 #include "contracts/runtime/runtime-service.hpp"
+#include "logic/runtime/mouse-cursor-tracker.hpp"
 #include "platform/audio/audio-output.hpp"
 #include "platform/events/event-sink.hpp"
 #include "platform/logging/error-log.hpp"
@@ -158,6 +159,10 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   void pushAudio();
   /** 把一帧交给帧输出；开机与复位后的最初几帧在开启遮黑时换成黑色。 */
   void publishPicture(const contracts::hardware::FrameBuffer& picture);
+  /** 记下界面送来的鼠标事件，供光标识别用。 */
+  void noteMouseInput(const contracts::hardware::MouseInput& mouse);
+  /** 帧完成时读 OAM，识别机器光标。 */
+  void trackMouseCursor();
   void syncAudio();
   /** 换了主机之后，按设置与主机的帧率更新帧节拍。 */
   void updateFramePeriod();
@@ -217,6 +222,10 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   std::vector<float> audioBuffer_;
   /** 声音输出当前被设为“在播放”。 */
   bool audioPlaying_{false};
+  /** 机器鼠标光标的识别；只由模拟线程访问。 */
+  MouseCursorTracker cursorTracker_;
+  /** 识别结果属于哪个主机；主机换了就重新识别。 */
+  const void* cursorMachine_{nullptr};
 
   /** 必须最后声明：线程在构造函数末尾启动，析构时先于其他成员停止。 */
   std::thread thread_;

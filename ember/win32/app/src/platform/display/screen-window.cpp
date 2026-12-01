@@ -361,6 +361,12 @@ void ScreenWindow::setBounds(const shared::ScreenRect& rect) {
 
 shared::ScreenRect ScreenWindow::bounds() const { return impl_->rect; }
 
+shared::ScreenRect ScreenWindow::screenBounds() const {
+  RECT area{};
+  if (impl_->rect.width <= 0 || impl_->rect.height <= 0 || GetWindowRect(impl_->hwnd, &area) == FALSE) return shared::ScreenRect{};
+  return shared::ScreenRect{area.left, area.top, area.right - area.left, area.bottom - area.top};
+}
+
 void ScreenWindow::setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, int cropLines) {
   if (impl_->aspect == aspect && impl_->scaling == scaling && impl_->filter == filter && impl_->cropLines == cropLines) return;
   impl_->aspect = aspect;

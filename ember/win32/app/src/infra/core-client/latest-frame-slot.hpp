@@ -30,8 +30,9 @@ class LatestFrameSlot : public contracts::FrameSource {
    * @param height 高。
    * @param number 帧号。
    * @param pixels 像素，共 width × height 个。
+   * @param mouseCursorLost 已确认画面上没有跟着鼠标走的机器光标。
    */
-  void publish(std::uint32_t width, std::uint32_t height, std::uint64_t number, const std::uint32_t* pixels) noexcept;
+  void publish(std::uint32_t width, std::uint32_t height, std::uint64_t number, const std::uint32_t* pixels, bool mouseCursorLost = false) noexcept;
 
   [[nodiscard]] bool takeLatest(contracts::FrameImage& frame) override;
   void setOnFrame(std::function<void()> handler) override;

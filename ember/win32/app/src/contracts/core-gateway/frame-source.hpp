@@ -27,6 +27,8 @@ struct FrameImage {
   std::uint64_t number{0};
   /** 核心送出这一帧的时刻（单调时钟），用来测量画面延迟。 */
   std::chrono::steady_clock::time_point publishedAt{};
+  /** 已确认画面上没有跟着鼠标走的机器光标（核心从精灵识别出来）。 */
+  bool mouseCursorLost{false};
   /** 像素，共 width × height 个。 */
   std::vector<std::uint32_t> pixels;
 };

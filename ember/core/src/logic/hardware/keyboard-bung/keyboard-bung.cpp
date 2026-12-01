@@ -310,9 +310,15 @@ void KeyboardBung::reportKey(std::uint8_t keyCode, KeyEvent event) {
 
 void KeyboardBung::pollFrame(bool releaseCodes) {
   previous_ = current_;
+  for (unsigned keyCode = 0; keyCode < current_.size(); ++keyCode) current_[keyCode] = down_[keyCode];
+  // 同一帧里新按下的修饰键先发、松开的修饰键后发，按键才会带着修饰键的状态到达。
   for (unsigned keyCode = 0; keyCode < current_.size(); ++keyCode) {
-    current_[keyCode] = down_[keyCode];
     const auto key = static_cast<std::uint8_t>(keyCode);
+    if (!repeats(key) && current_[keyCode] && !previous_[keyCode]) reportKey(key, KeyEvent::Down);
+  }
+  for (unsigned keyCode = 0; keyCode < current_.size(); ++keyCode) {
+    const auto key = static_cast<std::uint8_t>(keyCode);
+    if (!repeats(key) && current_[keyCode] != previous_[keyCode]) continue;
     if (current_[keyCode] && !previous_[keyCode]) {
       reportKey(key, KeyEvent::Down);
     } else if (!current_[keyCode] && previous_[keyCode] && releaseCodes) {
@@ -322,6 +328,10 @@ void KeyboardBung::pollFrame(bool releaseCodes) {
       holdTime_[keyCode] += FRAME_MS;
       if (holdTime_[keyCode] > REPEAT_DELAY_MS && (holdTime_[keyCode] - REPEAT_DELAY_MS) % REPEAT_PERIOD_MS < FRAME_MS) reportKey(key, KeyEvent::Hold);
     }
+  }
+  for (unsigned keyCode = 0; keyCode < current_.size(); ++keyCode) {
+    const auto key = static_cast<std::uint8_t>(keyCode);
+    if (!repeats(key) && !current_[keyCode] && previous_[keyCode] && releaseCodes) reportKey(key, KeyEvent::Up);
   }
 }
 

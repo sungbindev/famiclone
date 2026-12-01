@@ -150,6 +150,22 @@ TEST(KeyboardBung, ModifierKeysDoNotRepeat) {
   EXPECT_EQ(rig.keyboard.queued(), 1U);
 }
 
+TEST(KeyboardBung, AModifierPressedInTheSameFrameIsSentBeforeTheKeyAndReleasedAfterIt) {
+  Rig rig;
+  rig.keyboard.setKey(0x1E, true);
+  rig.keyboard.setKey(0x2A, true);
+  rig.keyboard.pollFrame(true);
+  EXPECT_EQ(rig.receive(), 0x12) << "左 Shift 先到";
+  EXPECT_EQ(rig.receive(), 0x1C);
+  rig.keyboard.setKey(0x1E, false);
+  rig.keyboard.setKey(0x2A, false);
+  rig.keyboard.pollFrame(true);
+  EXPECT_EQ(rig.receive(), BREAK_PREFIX);
+  EXPECT_EQ(rig.receive(), 0x1C) << "字母的松开码先到";
+  EXPECT_EQ(rig.receive(), BREAK_PREFIX);
+  EXPECT_EQ(rig.receive(), 0x12);
+}
+
 TEST(KeyboardBung, NavigationKeysBorrowTheKeypadCodesWithoutAPrefix) {
   Rig rig;
   rig.press(0xC8);

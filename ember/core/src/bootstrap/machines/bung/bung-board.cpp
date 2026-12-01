@@ -42,6 +42,8 @@ constexpr std::uint16_t HANDOVER_FIRST = 0x42FC;
 constexpr std::uint16_t HANDOVER_LAST = 0x42FF;
 /** 鼠标报告放在系统程序 RAM 的哪里。 */
 constexpr std::uint16_t MOUSE_REPORT_ADDRESS = 0xFFAB;
+/** DOR 的位 2：为 0 时软驱控制器处于复位。 */
+constexpr std::uint8_t DOR_NOT_RESET = 0x04;
 /** 周期计数器向上数到这个值就发出 IRQ。 */
 constexpr std::uint16_t COUNTER_TOP = 0xFFFF;
 /** 字符 RAM 顶部放逐图块字符页表的 1K 页号：两张名称表各一份。 */
@@ -245,6 +247,7 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
       floppy_.writeRegister(7, value);
       break;
     case 0x4189:
+      releaseFloppyReset();
       floppy_.writeRegister(5, value);
       break;
     case 0x418B:
@@ -994,6 +997,11 @@ std::uint8_t BungBoard::detectDiskType() const {
   if (containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "SMDOS") && containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "MCCDOS")) return 2;
   if (containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "JR_WINFD") && containsText(image, DISK_DETECT_START, DISK_DETECT_LENGTH, "BUNGWINS")) return 3;
   return 0;
+}
+
+void BungBoard::releaseFloppyReset() {
+  const std::uint8_t dor = floppy_.readRegister(2, false);
+  if ((dor & DOR_NOT_RESET) == 0) floppy_.writeRegister(2, static_cast<std::uint8_t>(dor | DOR_NOT_RESET));
 }
 
 void BungBoard::depositMouseReport() {

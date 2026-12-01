@@ -533,6 +533,21 @@ TEST(BungMachine, APollOfTheIdleKeyboardFindsTheClockLowRightAfterTheHostLetsGo)
   EXPECT_EQ(peek(rig.machine, 0x418E) & 0x03, 0x03);
 }
 
+TEST(BungMachine, ACommandByteWrittenWhileTheDorHoldsTheFloppyControllerInResetReleasesTheReset) {
+  Rig rig;
+  poke(rig.machine, 0x418B, 0x1C);
+  poke(rig.machine, 0x418B, 0x00);
+  EXPECT_EQ(peek(rig.machine, 0x418B) & 0x04, 0) << "写数据寄存器之前复位还是着的";
+  EXPECT_EQ(peek(rig.machine, 0x4188) & 0x80, 0x80);
+  poke(rig.machine, 0x4189, 0x0F);
+  EXPECT_EQ(peek(rig.machine, 0x418B) & 0x04, 0x04);
+  rig.machine.run(BungMachine::CPU_TICKS_PER_CYCLE * 400);
+  EXPECT_EQ(peek(rig.machine, 0x4188) & 0xC0, 0x80) << "第一个命令字节已被取走，控制器等着第二个参数字节";
+  poke(rig.machine, 0x4189, 0x00);
+  rig.machine.run(BungMachine::CPU_TICKS_PER_CYCLE * 400);
+  EXPECT_EQ(peek(rig.machine, 0x4188) & 0x80, 0x80);
+}
+
 TEST(BungMachine, FloppyDriveKeyboardAndMouseBelongToTheMachine) {
   Rig rig;
   EXPECT_NE(rig.machine.floppyDrive(0), nullptr);

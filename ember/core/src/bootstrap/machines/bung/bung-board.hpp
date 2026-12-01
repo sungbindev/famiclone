@@ -36,7 +36,8 @@
  *       位 3-2 程序页宽度、位 5-4 机器模式、位 6 自带游戏、位 7 MMC2 模式；
  *         $4182 位 1-0 计数器的模式、位 6-4 名称表连接方式；
  *         $4183 位 7-4 程序页号掩码、位 3-0 字符页号掩码；$4188、$4189、
- *         $418B 软驱控制器的主状态/数据率、数据、DOR；$418E、$418F 键盘接口与中断状态；
+ *         $418B 软驱控制器的主状态/数据率、数据、DOR；写数据寄存器时若 DOR 位 2 为 0 就先放开复位；
+ *         $418E、$418F 键盘接口与中断状态；
  *         $4190-$4193 程序 RAM 页；$4194、$4195 名称表字符页；
  *         $4198-$419F 字符页；$41A1、$41A2 周期计数器；$41A3 计数器的允许位；
  *         $41A4 名称表连接；$41AC 语音；$41AF 位 1-0 BIOS 组；
@@ -327,6 +328,8 @@ class BungBoard final : public contracts::hardware::EventListener {
   void frameSync();
   void depositMouseReport();
   [[nodiscard]] std::uint8_t detectDiskType() const;
+  /** 程序在软驱控制器复位着（DOR 位 2 为 0）时就发命令字节：先放开复位，命令才进得去。 */
+  void releaseFloppyReset();
 
   static constexpr std::uint8_t MACHINE_OLD = 0;
   static constexpr std::uint8_t MACHINE_NEW = 1;

@@ -12,6 +12,7 @@
 #include "infra/display/screen-host-adapter.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <numeric>
 
 #include "platform/display/screen-window.hpp"
@@ -24,8 +25,6 @@ namespace ember::win32::infra {
 
 namespace {
 
-/** 捕获鼠标期间，两次右键按下的间隔不超过这个毫秒数就算“双击右键”，释放捕获。 */
-constexpr std::chrono::milliseconds kDoubleRightClick{400};
 /** 读手柄的间隔：约一个画面帧。 */
 constexpr unsigned kGamepadPollMilliseconds = 16;
 
@@ -34,9 +33,7 @@ constexpr unsigned kGamepadPollMilliseconds = 16;
 ScreenHostAdapter::ScreenHostAdapter(void* parentWindow, contracts::FrameSource& frames, contracts::ScreenInput& input, platform::UiThread& ui, std::function<void(const std::string&)> onError)
     : frames_(frames), input_(input), ui_(ui), onError_(std::move(onError)) {
   window_ = std::make_unique<platform::ScreenWindow>(parentWindow);
-  rawInput_ = std::make_unique<platform::RawInputCapture>(
-      parentWindow, [this](const platform::RawKeyEvent& event) { handleRawKey(event.make, event.extended, event.prefixE1, event.up); },
-      [this](const platform::RawMouseEvent& event) { handleRawMouse(event.dx, event.dy, event.buttons, event.pressed, event.released, event.wheel); });
+  rawInput_ = std::make_unique<platform::RawInputCapture>(parentWindow, [this](const platform::RawKeyEvent& event) { handleRawKey(event.make, event.extended, event.prefixE1, event.up); });
   gamepads_ = std::make_unique<platform::Gamepads>();
   frames_.setOnFrame([this] { showLatestFrame(); });
   schedulePoll();
@@ -90,21 +87,6 @@ void ScreenHostAdapter::setKeyboardMode(contracts::KeyboardMode mode) {
   if (rawInput_->keyboardCaptured() != captured || rawInput_->keyboardExclusive() != exclusive) onError_("设置键盘采集方式失败");
 }
 
-bool ScreenHostAdapter::setMouseCaptured(bool captured) {
-  if (captured == rawInput_->mouseCaptured()) return rawInput_->mouseCaptured();
-  if (captured) {
-    const shared::ScreenRect area = window_->screenBounds();
-    if (area.width <= 0) return false;
-    haveRightDown_ = false;
-    if (!rawInput_->setMouseCapture(true, area.x + area.width / 2, area.y + area.height / 2)) onError_("开启鼠标捕获失败");
-  } else {
-    rawInput_->setMouseCapture(false, 0, 0);
-    // 释放捕获时松开所有鼠标按键，之后没有再次捕获前鼠标的事件都不送给机器
-    input_.mouseLeave(0);
-  }
-  return rawInput_->mouseCaptured();
-}
-
 void ScreenHostAdapter::showLatestFrame() {
   if (!frames_.takeLatest(frame_)) return;
   window_->setFrame(frame_.pixels.data(), frame_.width, frame_.height);
@@ -145,35 +127,6 @@ void ScreenHostAdapter::handleRawKey(std::uint16_t make, bool extended, bool pre
   // 不独占时留给外壳的键不上报；松开照常上报（没按下过的键输入端口会忽略），避免按下后再按修饰键导致卡键
   if (!up && !rawInput_->keyboardExclusive() && shared::isShellKey(*code, commandModifiers_)) return;
   input_.nativeKey(std::string(*code), !up);
-}
-
-void ScreenHostAdapter::handleRawMouse(int dx, int dy, int buttons, int pressed, int released, double wheel) {
-  shared::PointerView view;
-  const shared::ScreenRect bounds = window_->bounds();
-  view.canvasWidth = bounds.width;
-  view.canvasHeight = bounds.height;
-  view.aspect = aspect_;
-  view.scaling = scaling_;
-  view.cropLines = cropLines_;
-  const auto units = shared::frameUnitsPerPixel(view);
-  if ((dx != 0 || dy != 0) && units) input_.mouseMoveBy(contracts::MouseKind::Move, dx * units->x, dy * units->y, buttons, 0);
-  if (pressed != 0) {
-    if ((pressed & platform::kRawMouseRight) != 0) {
-      const auto now = std::chrono::steady_clock::now();
-      const bool doubled = haveRightDown_ && now - lastRightDown_ <= kDoubleRightClick;
-      haveRightDown_ = !doubled;
-      lastRightDown_ = now;
-      if (doubled) {
-        setMouseCaptured(false);
-        if (onMouseReleased_) onMouseReleased_();
-        return;
-      }
-    }
-    input_.mouseMoveBy(contracts::MouseKind::Down, 0, 0, buttons, 0);
-  }
-  if (released != 0) input_.mouseMoveBy(contracts::MouseKind::Up, 0, 0, buttons, 0);
-  // 原始输入里向上滚是正，输入端口里向下滚是正
-  if (wheel != 0) input_.mouseMoveBy(contracts::MouseKind::Wheel, 0, 0, buttons, -wheel);
 }
 
 void ScreenHostAdapter::pollGamepads() {

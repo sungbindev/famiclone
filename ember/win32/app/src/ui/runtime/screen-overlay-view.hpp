@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：screen-overlay-view.hpp
- * 说明：画面上的提示：没有开机显示“未开机”，断电显示“已断电”，暂停显示“已暂停”；运行中与还没读到状态时不显示；右下角有“键盘已被机器独占”与“点击捕获鼠标，双击右键释放”两个提示框，上下排列、各占一行（有哪个显示哪个）。
+ * 说明：画面上的提示：没有开机显示“未开机”，断电显示“已断电”，暂停显示“已暂停”；运行中与还没读到状态时不显示；右下角有“键盘已被机器独占，快捷键无效”提示框（键盘被独占时才有）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -37,10 +37,9 @@ class ScreenOverlayView final : public rujian::ui::Widget {
  public:
   /**
    * @param state 状态提示。
-   * @param mouseHint 右下角的提示框里是否有捕获鼠标的提示。
    * @param keyboardHint 右下角的提示框里是否有键盘独占的提示。
    */
-  ScreenOverlayView(OverlayState state, bool mouseHint, bool keyboardHint) : state_(state), mouseHint_(mouseHint), keyboardHint_(keyboardHint) {}
+  ScreenOverlayView(OverlayState state, bool keyboardHint) : state_(state), keyboardHint_(keyboardHint) {}
 
   /** 提示框的圆角半径（逻辑像素，取控件库的 radius-lg）。 */
   static constexpr double kCornerRadius = 6;
@@ -63,7 +62,6 @@ class ScreenOverlayView final : public rujian::ui::Widget {
   void paintPanels(rujian::ui::Canvas& canvas) const;
 
   OverlayState state_;
-  bool mouseHint_;
   bool keyboardHint_;
 };
 

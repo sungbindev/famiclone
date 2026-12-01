@@ -1,19 +1,18 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：screen-host-adapter.hpp
- * 说明：运行画面宿主的实现：持有平台层的画面子窗口、原始输入采集与手柄读取，把核心送来的帧交给画面子窗口显示，把独占键盘的按键、捕获鼠标的位移与手柄的状态转成输入端口的调用。
+ * 说明：运行画面宿主的实现：持有平台层的画面子窗口、原始输入采集与手柄读取，把核心送来的帧交给画面子窗口显示，把独占键盘的按键与手柄的状态转成输入端口的调用。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
  * 备注：规则见 docs/08-Win32原生外壳.md 第 5.5 节与 docs/05-界面.md 第 7 节：帧到界面线程后只取最新一帧上传并显示，旧帧丢弃；
- *       键盘独占期间的物理按键经扫描码对照表转成键位名（F9 到 F12 例外，不上报，经 setOnShellKey 交给外壳；不独占的“共享”采集时 F 键、Tab、Esc 与带 Ctrl、Alt、Meta 的组合留给外壳，不上报）；捕获鼠标期间指针的相对位移按画面的显示比例换算成标准帧的位移，双击右键（400 毫秒内两次右键按下，第二次不送给机器）释放；
+ *       键盘独占期间的物理按键经扫描码对照表转成键位名（F9 到 F12 例外，不上报，经 setOnShellKey 交给外壳；不独占的“共享”采集时 F 键、Tab、Esc 与带 Ctrl、Alt、Meta 的组合留给外壳，不上报）；
  *       手柄每个画面帧（约 16 毫秒）读一次，状态变化时上报；窗口消息经 handleMessage 交给原始输入采集（WM_INPUT）。
  * ------------------------------------------------------------------------
  */
 
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -50,7 +49,7 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   /**
    * @param parentWindow 主窗口句柄（HWND）。
    * @param frames 核心的画面帧来源。
-   * @param input 输入端口，独占键盘、捕获鼠标与手柄的事件都交给它。
+   * @param input 输入端口，独占键盘与手柄的事件都交给它。
    * @param ui 界面线程，手柄的定时读取用它。
    * @param onError 出错的记录（开启键盘独占失败等）。
    * @throws std::runtime_error 创建不出 Direct3D 11 设备（硬件与 WARP 都不行）时。
@@ -76,8 +75,6 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   void setOverlay(const std::uint8_t* pixels, int width, int height, const std::vector<shared::ScreenRect>& glass, int glassRadius) override;
   [[nodiscard]] std::optional<shared::FramePoint> toFramePoint(double x, double y) const override;
   void setKeyboardMode(contracts::KeyboardMode mode) override;
-  bool setMouseCaptured(bool captured) override;
-  void setOnMouseReleased(std::function<void()> handler) override { onMouseReleased_ = std::move(handler); }
 
   /** 键盘独占期间按下 F9 到 F12 时调用（参数是键位名，按住不放只调用一次），这几个键不上报给机器；不独占时它们照常经窗口的键盘消息到达外壳。 */
   void setOnShellKey(std::function<void(std::string_view)> handler) { onShellKey_ = std::move(handler); }
@@ -87,7 +84,6 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   void pollGamepads();
   void schedulePoll();
   void handleRawKey(std::uint16_t make, bool extended, bool prefixE1, bool up);
-  void handleRawMouse(int dx, int dy, int buttons, int pressed, int released, double wheel);
 
   contracts::FrameSource& frames_;
   contracts::ScreenInput& input_;
@@ -102,13 +98,9 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   int cropLines_{0};
   /** 不独占键盘时跟踪的 Ctrl、Alt、Meta 按键状态（commandModifierBit 的位或）。 */
   unsigned commandModifiers_{0};
-  std::function<void()> onMouseReleased_;
   std::function<void(std::string_view)> onShellKey_;
   /** 独占期间按着的外壳键（F9 到 F12 各一位），用来忽略按住不放的重复按下。 */
   unsigned shellKeysDown_{0};
-  /** 捕获期间上一次右键按下的时刻，用来判断双击右键。 */
-  std::chrono::steady_clock::time_point lastRightDown_{};
-  bool haveRightDown_{false};
   unsigned pollTimer_{0};
   bool destroyed_{false};
   bool recordLatency_{false};

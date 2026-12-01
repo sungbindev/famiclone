@@ -280,6 +280,24 @@ TEST(Root, CaptureSendsMoveToCapturingControl) {
   EXPECT_EQ(raw->moves, 1);
 }
 
+TEST(Root, CursorKindNoneHidesThePointerOnlyWhileTheControlIsHovered) {
+  struct Hidden final : Widget {
+    [[nodiscard]] rujian::ui::CursorKind cursor() const override { return rujian::ui::CursorKind::None; }
+  };
+  Root root{ThemeName::Dark, 1.0};
+  auto page = std::make_unique<Fixed>();
+  auto hidden = std::make_unique<Hidden>();
+  Hidden* raw = hidden.get();
+  page->addChild(std::move(hidden));
+  page->place(raw, Rect{0, 0, 50, 22});
+  root.setContent(std::move(page));
+  root.layout(Size{200, 22});
+  root.mouseMove(Point{10, 10}, 0);
+  EXPECT_EQ(root.cursor(), rujian::ui::CursorKind::None);
+  root.mouseMove(Point{100, 10}, 0);
+  EXPECT_EQ(root.cursor(), rujian::ui::CursorKind::Arrow);
+}
+
 TEST(Root, ThemeChangeRequestsRepaint) {
   Fixture f;
   int repaints = 0;

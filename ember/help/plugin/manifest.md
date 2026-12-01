@@ -19,7 +19,7 @@
 
 说明：
 
-- `devices`：经典 FC 只有声明了 `mouse` 的卡带，点击画面才会捕获鼠标，没有声明的点不进去；鼠标事件用脚本的 `onMouse` 接收，见[脚本接口](script.md)。
+- `devices`：经典 FC 只有声明了 `mouse` 的卡带，鼠标进入画面才使用机器鼠标，没有声明的不使用；鼠标事件用脚本的 `onMouse` 接收，见[脚本接口](script.md)。
 - `busConflict`：为 `true` 时，CPU 写入的数据先与该地址当前读到的 ROM 字节按位相与，再交给寄存器；该地址没有映射 ROM 时不相与。每次复位回到清单的值，脚本可以用 `ctx.busConflict.set(true 或 false)` 按变体改。
 - 其余部分的字段（`storage`、`windows`、`nametable`、`registers`、`state`、`settings`、`tables`、`tape`、`circuits`）见后面两页。
 

@@ -113,18 +113,6 @@ TEST(PointerMapping, CroppedLinesAreAddedToTheRowNumber) {
 TEST(PointerMapping, NoCanvasGivesNothing) {
   PointerView view;
   EXPECT_FALSE(toFramePoint(10, 10, view).has_value());
-  EXPECT_FALSE(frameUnitsPerPixel(view).has_value());
-}
-
-TEST(PointerMapping, UnitsPerPixelFollowTheScreenRect) {
-  PointerView view;
-  view.canvasWidth = 1280;
-  view.canvasHeight = 960;
-  view.aspect = ScreenAspect::Ratio4x3;
-  const auto scale = frameUnitsPerPixel(view);
-  ASSERT_TRUE(scale.has_value());
-  EXPECT_NEAR(scale->x, 256.0 / 1280.0, 1e-10);
-  EXPECT_NEAR(scale->y, 240.0 / 960.0, 1e-10);
 }
 
 TEST(ScanCodeTable, MapsPlainExtendedAndRejectsTheRest) {

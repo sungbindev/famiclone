@@ -42,8 +42,6 @@ class ScreenWindow {
   void setBounds(const shared::ScreenRect& rect);
   /** 子窗口现在的大小（设备像素），也就是画布的大小。 */
   [[nodiscard]] shared::ScreenRect bounds() const;
-  /** 子窗口在屏幕上的矩形（屏幕坐标，设备像素）；还没有显示时宽高为 0。 */
-  [[nodiscard]] shared::ScreenRect screenBounds() const;
 
   /** 显示方式：画面比例、缩放方式、画面效果与上下各裁掉的行数。 */
   void setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, int cropLines);

@@ -114,7 +114,7 @@ TEST(JoystickGamepads, ReadsNothingOrWellFormedReadingsAndNeverOverlapsTheXInput
 TEST(RawInputCapture, KeyboardCaptureCanBeSwitchedBetweenSharedExclusiveAndOffWithoutLeavingTheKeyboardDead) {
   HiddenParent parent;
   ASSERT_NE(parent.handle(), nullptr);
-  platform::RawInputCapture capture(parent.handle(), [](const platform::RawKeyEvent&) {}, [](const platform::RawMouseEvent&) {});
+  platform::RawInputCapture capture(parent.handle(), [](const platform::RawKeyEvent&) {});
   EXPECT_FALSE(capture.keyboardCaptured());
   EXPECT_FALSE(capture.keyboardExclusive());
   // 共享、独占、关闭之间来回切换，状态与调用一致；重复调用无副作用
@@ -130,7 +130,6 @@ TEST(RawInputCapture, KeyboardCaptureCanBeSwitchedBetweenSharedExclusiveAndOffWi
   EXPECT_FALSE(capture.setKeyboardCapture(false, false));
   EXPECT_FALSE(capture.keyboardCaptured());
   EXPECT_FALSE(capture.keyboardExclusive());
-  EXPECT_FALSE(capture.setMouseCapture(false, 0, 0));
 }
 
 }  // namespace

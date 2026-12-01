@@ -34,8 +34,8 @@ void registerInputSettings(contracts::preferences::PreferenceService& service) {
   service.addGroup({std::string(setting::SETTING_GROUP), "输入"});
   service.addSetting({.id = std::string(setting::SETTING_CAPTURE_MOUSE),
                       .group = std::string(setting::SETTING_GROUP),
-                      .label = "点击画面捕获鼠标",
-                      .description = "开启后点击画面会捕获鼠标：指针隐藏，鼠标移动以相对位移送给学习机，按 Esc 退出捕获；关闭时指针停在画面上。手柄的键位在“设置”菜单的“手柄设置”里设置。",
+                      .label = "进入画面使用机器鼠标",
+                      .description = "开启后鼠标进入画面时隐藏 Windows 指针，改用机器自带的鼠标（鼠标移动以相对位移送给机器），移出画面时显示 Windows 指针；关闭时始终显示 Windows 指针，机器的鼠标不动。手柄的键位在“设置”菜单的“手柄设置”里设置。",
                       .kind = contracts::preferences::SettingKind::Switch,
                       .defaultValue = true});
 }

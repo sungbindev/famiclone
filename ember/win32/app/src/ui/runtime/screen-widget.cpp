@@ -41,10 +41,6 @@ OverlayState overlayStateOf(contracts::MachineState state) {
 ScreenWidget::ScreenWidget(contracts::RuntimeModel& model, contracts::ScreenHost& host, contracts::ScreenInput& input) : model_(model), host_(host), input_(input), view_(model.view()), resetCountSeen_(view_.resetCount) {
   unsubscribe_ = model_.subscribe([this] { refresh(); });
   model_.setScreenFocus([this] { focusScreen(); });
-  host_.setOnMouseReleased([this] {
-    mouseCaptured_ = false;
-    buttons_ = 0;
-  });
   applyView();
   host_.setFrameVisible(false);
 }
@@ -52,10 +48,9 @@ ScreenWidget::ScreenWidget(contracts::RuntimeModel& model, contracts::ScreenHost
 ScreenWidget::~ScreenWidget() {
   if (unsubscribe_) unsubscribe_();
   model_.setScreenFocus({});
-  host_.setOnMouseReleased({});
+  dropMachineMouse();
   if (hintTimer_ != 0 && host() != nullptr) host()->stopTimer(hintTimer_);
   host_.setKeyboardMode(contracts::KeyboardMode::Off);
-  host_.setMouseCaptured(false);
   host_.setOverlay(nullptr, 0, 0, {}, 0);
   host_.setBounds(shared::ScreenRect{});
 }
@@ -63,6 +58,7 @@ ScreenWidget::~ScreenWidget() {
 void ScreenWidget::setWindowActive(bool active) {
   if (windowActive_ == active) return;
   windowActive_ = active;
+  if (!active) dropMachineMouse();
   updateKeyboard();
 }
 
@@ -116,8 +112,8 @@ void ScreenWidget::refresh() {
   view_ = model_.view();
   applyView();
   host_.setFrameVisible(view_.state == contracts::MachineState::Paused || view_.state == contracts::MachineState::Running);
-  // 不再带鼠标（或关掉了“点击画面捕获鼠标”）时，已有的捕获立即释放
-  if (!view_.capturesMouse && mouseCaptured_) releaseMouse();
+  // 不再带鼠标（或关掉了“进入画面使用机器鼠标”）时，机器鼠标立即让出
+  if (!view_.capturesMouse) dropMachineMouse();
   updateHints();
   updateKeyboard();
   if (previous.screen.aspect != view_.screen.aspect || previous.screen.showAllLines != view_.screen.showAllLines || previous.screen.fullScreenStretch != view_.screen.fullScreenStretch) updateBox();
@@ -126,23 +122,17 @@ void ScreenWidget::refresh() {
 
 void ScreenWidget::updateHints() {
   const bool active = view_.state == contracts::MachineState::Running || view_.state == contracts::MachineState::Paused;
-  const bool mouse = view_.capturesMouse && active;
   const bool keyboard = view_.exclusiveKeyboard && active;
   bool restart = false;
   const bool reset = view_.resetCount != resetCountSeen_;
   resetCountSeen_ = view_.resetCount;
-  if (mouse != mouseHintEligible_ || (reset && mouse)) {
-    mouseHintEligible_ = mouse;
-    mouseHintShown_ = mouse;
-    restart = restart || mouse;
-  }
   if (keyboard != keyboardHintEligible_ || (reset && keyboard)) {
     keyboardHintEligible_ = keyboard;
     keyboardHintShown_ = keyboard;
-    restart = restart || keyboard;
+    restart = keyboard;
   }
   // 还有提示在计时且没有新的提示出现时，保持原来的计时
-  if (!restart && (mouseHintShown_ || keyboardHintShown_)) return;
+  if (!restart && keyboardHintShown_) return;
   if (hintTimer_ != 0 && host() != nullptr) host()->stopTimer(hintTimer_);
   hintTimer_ = 0;
   if (restart && host() != nullptr) hintTimer_ = host()->startTimer(this, kHintMilliseconds);
@@ -151,7 +141,6 @@ void ScreenWidget::updateHints() {
 void ScreenWidget::onTimer(unsigned id) {
   if (id != hintTimer_) return;
   hintTimer_ = 0;
-  mouseHintShown_ = false;
   keyboardHintShown_ = false;
   updateOverlay();
 }
@@ -160,7 +149,6 @@ void ScreenWidget::updateOverlay() {
   if (host() == nullptr) return;
   OverlayKey key;
   key.state = overlayStateOf(view_.state);
-  key.mouseHint = mouseHintShown_;
   key.keyboardHint = keyboardHintShown_;
   key.width = deviceRect_.width;
   key.height = deviceRect_.height;
@@ -168,14 +156,14 @@ void ScreenWidget::updateOverlay() {
   if (overlayDrawn_ && key == overlayKey_) return;
   overlayKey_ = key;
   overlayDrawn_ = true;
-  if ((key.state == OverlayState::Hidden && !key.mouseHint && !key.keyboardHint) || key.width <= 0 || key.height <= 0) {
+  if ((key.state == OverlayState::Hidden && !key.keyboardHint) || key.width <= 0 || key.height <= 0) {
     host_.setOverlay(nullptr, 0, 0, {}, 0);
     return;
   }
   const double scale = key.scale;
   const rujian::ui::Size logical{key.width / scale, key.height / scale};
   rujian::ui::Root root(rujian::ui::ThemeName::Dark, scale);
-  auto view = std::make_unique<ScreenOverlayView>(key.state, key.mouseHint, key.keyboardHint);
+  auto view = std::make_unique<ScreenOverlayView>(key.state, key.keyboardHint);
   const ScreenOverlayView* viewPointer = view.get();
   root.setContent(std::move(view));
   root.layout(logical);
@@ -205,23 +193,44 @@ void ScreenWidget::updateKeyboard() {
     keyboardMode_ = mode;
     host_.setKeyboardMode(mode);
   }
-  if (!want && mouseCaptured_) releaseMouse();
 }
 
 void ScreenWidget::onStateChanged() {
   Widget::onStateChanged();
   updateKeyboard();
-  // 指针离开画面：按最后的位置上报一次 leave（按着键拖动时等松开之后）
-  if (!hovered() && inside_ && buttons_ == 0 && !mouseCaptured_) {
+  // 指针离开控件：按最后的位置上报一次 leave（按着键拖动时等松开之后；机器鼠标在指针移出画面框时已经上报过）
+  if (!hovered() && inside_ && buttons_ == 0) {
     inside_ = false;
-    if (!view_.capturesMouse) input_.mouseLeave(0);
+    if (!view_.capturesMouse || overBox_) input_.mouseLeave(0);
+    overBox_ = false;
+    lastPoint_.reset();
   }
 }
 
-void ScreenWidget::releaseMouse() {
-  host_.setMouseCaptured(false);
-  mouseCaptured_ = false;
+bool ScreenWidget::followMachineMouse(const rujian::ui::MouseEvent& event) {
+  if (!windowActive_ || !box_.contains(event.position)) {
+    if (overBox_) {
+      overBox_ = false;
+      lastPoint_.reset();
+      // 按着键拖出去时等松开之后再上报离开
+      if (buttons_ == 0) input_.mouseLeave(0);
+    }
+    return false;
+  }
+  const rujian::ui::Point device = toDevice(event.position);
+  const auto point = host_.toFramePoint(device.x, device.y);
+  if (overBox_ && lastPoint_ && point && !(*point == *lastPoint_)) input_.mouseMoveBy(contracts::MouseKind::Move, point->x - lastPoint_->x, point->y - lastPoint_->y, buttons_, 0);
+  overBox_ = true;
+  lastPoint_ = point;
+  return true;
+}
+
+void ScreenWidget::dropMachineMouse() {
+  if (!overBox_) return;
+  overBox_ = false;
+  lastPoint_.reset();
   buttons_ = 0;
+  input_.mouseLeave(0);
 }
 
 rujian::ui::Point ScreenWidget::toDevice(rujian::ui::Point position) const {
@@ -240,14 +249,16 @@ int ScreenWidget::buttonBit(rujian::ui::MouseButton button) {
 }
 
 bool ScreenWidget::onMouseDown(const rujian::ui::MouseEvent& event) {
-  if (mouseCaptured_) return true;
   focusScreen();
+  const int bit = buttonBit(event.button);
   if (view_.capturesMouse) {
-    // 第一次点击只用来捕获，不把这次按下送给机器
-    mouseCaptured_ = host_.setMouseCaptured(true);
+    // 机器鼠标只在画面框里生效，点在黑边上只用来把焦点给画面
+    if (!followMachineMouse(event)) return true;
+    buttons_ |= bit;
+    if (host() != nullptr) host()->captureMouse(this);
+    input_.mouseMoveBy(contracts::MouseKind::Down, 0, 0, buttons_, 0);
     return true;
   }
-  const int bit = buttonBit(event.button);
   buttons_ |= bit;
   // 按住拖到画面之外再松开，松开事件也要到这里
   if (host() != nullptr) host()->captureMouse(this);
@@ -257,7 +268,20 @@ bool ScreenWidget::onMouseDown(const rujian::ui::MouseEvent& event) {
 }
 
 bool ScreenWidget::onMouseUp(const rujian::ui::MouseEvent& event) {
-  if (mouseCaptured_ || view_.capturesMouse) return true;
+  if (view_.capturesMouse) {
+    // 按下时没有送进机器的按键（点在黑边上、按下后窗口失去前台）松开时不再上报
+    const int bit = buttonBit(event.button);
+    const bool sent = (buttons_ & bit) != 0;
+    followMachineMouse(event);
+    buttons_ &= ~bit;
+    if (sent) input_.mouseMoveBy(contracts::MouseKind::Up, 0, 0, buttons_, 0);
+    if (buttons_ == 0) {
+      if (host() != nullptr) host()->releaseMouse(this);
+      // 按着键拖到画面框外再松开，此时才上报离开
+      if (sent && !overBox_) input_.mouseLeave(0);
+    }
+    return true;
+  }
   buttons_ &= ~buttonBit(event.button);
   const rujian::ui::Point device = toDevice(event.position);
   if (const auto point = host_.toFramePoint(device.x, device.y)) input_.mouseAt(contracts::MouseKind::Up, *point, buttons_, 0);
@@ -267,15 +291,21 @@ bool ScreenWidget::onMouseUp(const rujian::ui::MouseEvent& event) {
 
 bool ScreenWidget::onMouseMove(const rujian::ui::MouseEvent& event) {
   inside_ = true;
-  // 开启了鼠标捕获的机器，没捕获时鼠标不进画面，里面的鼠标不跟着动
-  if (mouseCaptured_ || view_.capturesMouse) return true;
+  if (view_.capturesMouse) {
+    followMachineMouse(event);
+    return true;
+  }
   const rujian::ui::Point device = toDevice(event.position);
   if (const auto point = host_.toFramePoint(device.x, device.y)) input_.mouseAt(contracts::MouseKind::Move, *point, buttons_, 0);
   return true;
 }
 
 bool ScreenWidget::onMouseWheel(const rujian::ui::MouseEvent& event) {
-  if (mouseCaptured_ || view_.capturesMouse) return true;
+  if (view_.capturesMouse) {
+    // 输入端口里向下滚是正，控件库里向上滚是正
+    if (followMachineMouse(event)) input_.mouseMoveBy(contracts::MouseKind::Wheel, 0, 0, buttons_, -event.wheelDelta);
+    return true;
+  }
   const rujian::ui::Point device = toDevice(event.position);
   // 输入端口里向下滚是正，控件库里向上滚是正
   if (const auto point = host_.toFramePoint(device.x, device.y)) input_.mouseAt(contracts::MouseKind::Wheel, *point, buttons_, -event.wheelDelta);

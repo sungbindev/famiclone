@@ -103,7 +103,7 @@ enum class PowerToggleAction { PowerOff, PowerOn, Boot, None };
 /** 各控制是否可用；状态还没读到时全部置灰。 */
 [[nodiscard]] contracts::RuntimeControls controlAvailability(const std::optional<RuntimeStatus>& status, const std::string& selectedMachine, const std::vector<MachineEntry>& machines);
 
-/** 是否捕获鼠标：首选项“点击画面捕获鼠标”打开，并且机器现在带鼠标。 */
+/** 是否使用机器的鼠标：首选项“进入画面使用机器鼠标”打开，并且机器现在带鼠标。 */
 [[nodiscard]] bool capturesMouse(bool enabled, const std::optional<RuntimeStatus>& status);
 
 /** 键盘是否独占：接入了 Family BASIC 键盘，或已开机的是学习机整机机型（不是经典 FC）。 */

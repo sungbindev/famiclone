@@ -221,6 +221,7 @@ if(EMBER_BUILD_TESTS)
     test/runtime-logic-test.cpp
     test/screen-overlay-test.cpp
     test/screen-test.cpp
+    test/screen-widget-test.cpp
     test/shared-rules-test.cpp
     test/shell-logic-test.cpp
     test/shell-test.cpp

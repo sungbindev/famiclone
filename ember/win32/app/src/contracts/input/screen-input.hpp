@@ -57,7 +57,7 @@ class ScreenInput {
    */
   virtual void mouseAt(MouseKind kind, const shared::FramePoint& point, int buttons, double wheel) = 0;
   /**
-   * 捕获鼠标时上报一次事件：只有相对位移，位置是累加出来的虚拟位置（从画面中心开始，限制在整帧范围内）。
+   * 使用机器鼠标时上报一次事件：只有相对位移，位置是累加出来的虚拟位置（从画面中心开始，限制在整帧范围内）。
    * @param dx 横向位移，单位是标准帧的像素。
    * @param dy 纵向位移。
    */

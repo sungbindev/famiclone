@@ -252,6 +252,8 @@
                     </li>
                     <li class="toc-sub"><a href="#machinesremoverom">machines.removeRom</a>
                     </li>
+                    <li class="toc-sub"><a href="#machinessetcard">machines.setCard</a>
+                    </li>
                     <li class="toc-sub"><a href="#machinesboot">machines.boot</a>
                     </li>
                     <li><a href="#事件">事件</a>
@@ -338,10 +340,20 @@
 
                     <tr>
 
+                      <td><a href="#machinessetcard"><code>machines.setCard</code></a>
+                      </td>
+
+                      <td>装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
                       <td><a href="#machinesboot"><code>machines.boot</code></a>
                       </td>
 
-                      <td>整机机型开机：读入已设置的 ROM，装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的
+                      <td>整机机型开机：读入已设置的 ROM，按机型的装卡状态装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的
                       </td>
 
                     </tr>
@@ -826,10 +838,160 @@
 <span class="line"><span></span></span></code></pre>
               </div>
 
+              <h3 id="machinessetcard">machines.setCard
+              </h3>
+
+              <p>装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。
+              </p>
+
+              <p><strong>参数</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>名称
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>machine</code>
+                      </td>
+
+                      <td><code>string（长度 1..）</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>机型标识
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>card</code>
+                      </td>
+
+                      <td><code>&quot;z80&quot;</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>卡的种类
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>installed</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>true 装上，false 卸下
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>结果</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>字段
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>machine</code>
+                      </td>
+
+                      <td><a href="machines.html#machineinfo">machines.MachineInfo</a>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>更新后的机型项
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>错误码</strong>：<code>machines.notFound</code>、<code>machines.cardUnsupported</code>
+              </p>
+
+              <p><strong>示例</strong>
+              </p>
+
+              <p>在 VS Code 的命令“FCDEV：调用调试请求”里输入：
+              </p>
+
+              <div class="code">
+                <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>machines.setCard machine=&#x3C;string> card=&#x3C;"z80"> installed=&#x3C;boolean></span></span>
+<span class="line"><span></span></span></code></pre>
+              </div>
+
               <h3 id="machinesboot">machines.boot
               </h3>
 
-              <p>整机机型开机：读入已设置的 ROM，装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的；成功后发 runtime.stateChanged（原因 load），不发 cartridges.loaded。
+              <p>整机机型开机：读入已设置的 ROM，按机型的装卡状态装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的；成功后发 runtime.stateChanged（原因 load），不发 cartridges.loaded。
               </p>
 
               <p><strong>参数</strong>
@@ -1312,6 +1474,54 @@
                       </td>
 
                       <td>已添加的 ROM；没有添加、或不需要 ROM 时没有这一项
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>expansionSlots</code>
+                      </td>
+
+                      <td><code>integer（0..）</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>扩展槽数量：apple2、apple2plus、cec1 各 1，pec9588 为 2，其余为 0
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>z80CardAvailable</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>是否有可装的 Z80 卡（apple2、apple2plus、cec1 为 true）
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>z80Card</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>是否已装 Z80 卡；没有可装的卡时为 false
                       </td>
 
                     </tr>

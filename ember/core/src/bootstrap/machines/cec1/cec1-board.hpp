@@ -58,13 +58,13 @@
 #include <cstdint>
 #include <vector>
 
+#include "bootstrap/machines/common/printer-card.hpp"
 #include "contracts/hardware/bus-device.hpp"
 #include "contracts/hardware/clock.hpp"
 #include "contracts/hardware/parallel-port.hpp"
 #include "contracts/hardware/tape-deck.hpp"
 #include "logic/hardware/disk2/disk2.hpp"
 #include "logic/hardware/keyboard-apple2/keyboard-apple2.hpp"
-#include "logic/hardware/printer-text/printer-text.hpp"
 #include "logic/hardware/speaker-1bit/speaker-1bit.hpp"
 #include "logic/hardware/video-apple2/video-apple2.hpp"
 
@@ -203,17 +203,14 @@ class Cec1Board final : public contracts::hardware::BusDevice, public logic::har
   [[nodiscard]] std::size_t libraryOffset(std::uint16_t address) const;
   /** 内置字库里 $4000-$7FFF 的地址对应的偏移。 */
   [[nodiscard]] std::size_t builtinFontOffset(std::uint16_t address) const;
-  /** 打印机接口卡的状态寄存器（$C1C0-$C1C7）；index 是低 4 位。 */
-  [[nodiscard]] std::uint8_t printerStatus(std::uint8_t index) const;
 
   const contracts::hardware::Clock& clock_;
   logic::hardware::KeyboardApple2& keyboard_;
   logic::hardware::Disk2& disk_;
   logic::hardware::Speaker1Bit& speaker_;
   contracts::hardware::TapeLine& tape_;
-  contracts::hardware::ParallelPort& parallel_;
-  /** 把 $C091 收到的文本排成位图行再送给并口。 */
-  logic::hardware::PrinterText text_;
+  /** 槽 1 的打印机接口卡。 */
+  PrinterCard printerCard_;
   contracts::hardware::MasterTime cpuTicksPerCycle_;
   const logic::hardware::VideoApple2* video_{nullptr};
   /** Z80 协处理卡（槽 1）；不拥有，为空时没有卡。 */

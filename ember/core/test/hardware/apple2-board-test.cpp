@@ -2,7 +2,8 @@
  * ------------------------------------------------------------------------
  * 名称：apple2-board-test.cpp
  * 说明：苹果 II 主板的测试：语言卡的真机写使能时序（连续两次读奇地址、读偶地址禁止、
- *       写访问只换 bank）与浮空总线（没有设备驱动的读返回视频扫描器正在取的字节）。
+ *       写访问只换 bank）、浮空总线（没有设备驱动的读返回视频扫描器正在取的字节）与
+ *       槽 1 打印机接口卡的寄存器、状态与驱动程序。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
@@ -49,6 +50,25 @@ class FakeTapeLine final : public hw::TapeLine {
 /** 磁盘认盘函数：测试不认任何镜像。 */
 std::optional<d2::Format> chooseNone(std::span<const std::uint8_t> /*image*/) { return std::nullopt; }
 
+/** 并口：记下收到的数据，状态线由测试设定。 */
+class RecordingPort final : public hw::ParallelPort {
+ public:
+  std::vector<std::uint8_t> data;
+  bool ackLevel{false};
+  bool busyLevel{true};
+  void writeData(std::uint8_t value) override { data.push_back(value); }
+  void setStrobeN(bool) override {}
+  void setSelectPrinterN(bool) override {}
+  void setLineFeedN(bool) override {}
+  void setReset(bool) override {}
+  bool ack() const override { return ackLevel; }
+  bool paperOut() const override { return false; }
+  bool select() const override { return true; }
+  bool error() const override { return false; }
+  bool busyN() const override { return busyLevel; }
+  void reset() override {}
+};
+
 /** 视频来源：主存字节等于地址低字节，显示开关固定。 */
 class FakeVideoSource final : public Apple2VideoSource {
  public:
@@ -63,7 +83,7 @@ struct Rig {
       : keyboard(ember::logic::hardware::Apple2KeyboardModel::AppleII),
         disk(scheduler, 56.0, 14'318'180, chooseNone),
         speaker(14'318'180.0, 44100),
-        board(makeRom(), bootProm, scheduler, keyboard, disk, speaker, tape, 14) {
+        board(makeRom(), bootProm, scheduler, keyboard, disk, speaker, tape, port, 14) {
     board.reset(true);
   }
 
@@ -74,12 +94,14 @@ struct Rig {
   }
 
   std::uint8_t read(std::uint16_t address) { return board.read(address).value; }
+  void write(std::uint16_t address, std::uint8_t value) { board.write(address, value); }
 
   MasterScheduler scheduler;
   KeyboardApple2 keyboard;
   Disk2 disk;
   Speaker1Bit speaker;
   FakeTapeLine tape;
+  RecordingPort port;
   std::array<std::uint8_t, 256> bootProm{};
   Apple2Board board;
 };
@@ -145,8 +167,8 @@ TEST(Apple2BoardFloatingBus, UndrivenReadsReturnTheVideoScannerByte) {
   ember::logic::hardware::VideoApple2 video(rig.scheduler, source, 912, 2);
   video.reset(true);
   rig.board.setVideo(&video);
-  // 未接设备的 I/O、空槽与扩展 ROM 区读到的都是扫描器此刻的字节。
-  for (std::uint16_t address : {std::uint16_t{0xC030}, std::uint16_t{0xC050}, std::uint16_t{0xC070}, std::uint16_t{0xC100}, std::uint16_t{0xC800}}) {
+  // 未接设备的 I/O、空槽与扩展 ROM 区读到的都是扫描器此刻的字节（槽 1 装了打印机卡，空槽取槽 2）。
+  for (std::uint16_t address : {std::uint16_t{0xC030}, std::uint16_t{0xC050}, std::uint16_t{0xC070}, std::uint16_t{0xC200}, std::uint16_t{0xC800}}) {
     EXPECT_EQ(rig.read(address), video.floatingBusByte()) << "地址 " << std::hex << address;
   }
   // 时钟推进后扫描器换了地址，读到的字节跟着变。
@@ -168,6 +190,46 @@ TEST(Apple2BoardFloatingBus, PeekHasNoSideEffects) {
   const std::size_t drivenBefore = rig.tape.driven.size();
   rig.board.peek(0xC020);
   EXPECT_EQ(rig.tape.driven.size(), drivenBefore);
+}
+
+// ---------------------------------------------------------------- 打印机接口卡（槽 1）
+
+TEST(Apple2BoardPrinterCard, DataRegisterPassesBytesToThePortAndTextPortMakesABitmapLine) {
+  Rig rig;
+  rig.write(0xC090, 0x41);
+  ASSERT_EQ(rig.port.data.size(), 1U);
+  EXPECT_EQ(rig.port.data[0], 0x41);
+  rig.port.data.clear();
+  // 文本口：字符先排进行里，回车时以 ESC * 位图命令发给并口。
+  rig.write(0xC091, 'A');
+  EXPECT_TRUE(rig.port.data.empty());
+  rig.write(0xC091, 0x0D);
+  ASSERT_GE(rig.port.data.size(), 5U);
+  EXPECT_EQ(rig.port.data[0], 0x1B);
+  EXPECT_EQ(rig.port.data[1], '*');
+}
+
+TEST(Apple2BoardPrinterCard, StatusRegistersReadAckAndBusyOnBitSeven) {
+  Rig rig;
+  rig.port.ackLevel = false;
+  EXPECT_EQ(rig.read(0xC1C0), 0x80);
+  rig.port.ackLevel = true;
+  EXPECT_EQ(rig.read(0xC1C0), 0x00);
+  rig.port.busyLevel = true;
+  EXPECT_EQ(rig.read(0xC1C4), 0x00);
+  rig.port.busyLevel = false;
+  EXPECT_EQ(rig.read(0xC1C4), 0x80);
+  EXPECT_EQ(rig.read(0xC1C7), 0x00);
+}
+
+TEST(Apple2BoardPrinterCard, DriverRomIsAtTheStartOfSlotOne) {
+  Rig rig;
+  EXPECT_EQ(rig.read(0xC100), 0x48) << "驱动以 PHA 开头";
+  EXPECT_EQ(rig.read(0xC119), 0x60) << "驱动以 RTS 结尾";
+  EXPECT_EQ(rig.board.locateRead(0xC100).kind, Apple2Board::Location::Kind::PrinterRom);
+  EXPECT_EQ(rig.board.locateRead(0xC11A).kind, Apple2Board::Location::Kind::None) << "驱动之外的槽 1 ROM 区没有设备";
+  // 状态寄存器的读不产生副作用，peek 也能读到。
+  EXPECT_EQ(rig.board.peek(0xC1C4).value, 0x00);
 }
 
 }  // namespace

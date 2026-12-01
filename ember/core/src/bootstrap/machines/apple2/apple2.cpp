@@ -38,15 +38,17 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 // ---------------------------------------------------------------- 装配
 
 Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, hw::FloppyActivity* floppyActivity,
-                             std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, bool withZ80Card)
+                             std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, hw::PrinterOutput* printerOutput, bool withZ80Card)
     : cartridgeIrq_(irq_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
       keyboard_(logic::hardware::Apple2KeyboardModel::AppleII),
       speaker_(MASTER_CLOCK_HZ, logic::hardware::Apu2a03::SAMPLE_RATE),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, PRINTER_TIMEOUT_TICKS) : nullptr),
+      parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       disk_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::appleFormatOf),
       bootProm_(variant.isPlus ? apple2_prom::BOOT_16 : apple2_prom::BOOT_13),
-      board_(std::move(rom), bootProm_, scheduler_, keyboard_, disk_, speaker_, *tapeDeck_, CPU_TICKS_PER_CYCLE),
+      board_(std::move(rom), bootProm_, scheduler_, keyboard_, disk_, speaker_, *tapeDeck_, parallel_, CPU_TICKS_PER_CYCLE),
       video_(scheduler_, board_, MASTER_TICKS_PER_LINE, LINE_STRETCH_TICKS),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
@@ -234,8 +236,10 @@ hw::AddressTarget Apple2Machine::resolve(std::string_view space, std::uint32_t a
       return {"rom", "board.rom", where.offset, "系统 ROM（$D000-$FFFF）"};
     case Apple2Board::Location::Kind::BootProm:
       return {"rom", "board.prom", where.offset, "Disk II 接口卡的引导 PROM（槽 6）"};
+    case Apple2Board::Location::Kind::PrinterRom:
+      return {"none", "", 0, "打印机接口卡的驱动程序（槽 1）"};
     case Apple2Board::Location::Kind::Register:
-      return {"register", "board.registers", where.offset, "软开关与 I/O（$C000-$C0FF）"};
+      return {"register", "board.registers", where.offset, "软开关与 I/O（$C000-$C0FF 与打印机接口卡的状态寄存器）"};
     case Apple2Board::Location::Kind::None:
       break;
   }

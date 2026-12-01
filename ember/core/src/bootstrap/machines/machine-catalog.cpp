@@ -40,8 +40,8 @@ std::unique_ptr<contracts::hardware::Machine> MachineCatalog::createWithRom(cons
   if (machine == "yuxing") return std::make_unique<YuxingMachine>(std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, printerOutput_.get());
   if (machine == "bung") return std::make_unique<BungMachine>(std::move(rom), floppyActivity_.get(), floppyDrive_);
   if (machine == "cec1") return std::make_unique<Cec1Machine>(std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, printerOutput_.get(), z80);
-  if (machine == "apple2") return std::make_unique<Apple2Machine>(Apple2Variant::original(), std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, z80);
-  if (machine == "apple2plus") return std::make_unique<Apple2Machine>(Apple2Variant::plus(), std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, z80);
+  if (machine == "apple2") return std::make_unique<Apple2Machine>(Apple2Variant::original(), std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, printerOutput_.get(), z80);
+  if (machine == "apple2plus") return std::make_unique<Apple2Machine>(Apple2Variant::plus(), std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, printerOutput_.get(), z80);
   throw shared::CoreError(contracts::runtime::ERROR_HOST_UNSUPPORTED, "程序里还没有实现整机机型：" + machine);
 }
 

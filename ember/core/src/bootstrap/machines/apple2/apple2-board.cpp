@@ -52,17 +52,19 @@ constexpr std::uint8_t GROUP_VIDEO = 0x5;
 constexpr std::uint8_t GROUP_INPUT = 0x6;
 constexpr std::uint8_t GROUP_PADDLE_TRIGGER = 0x7;
 constexpr std::uint8_t GROUP_LANGUAGE_CARD = 0x8;
+constexpr std::uint8_t GROUP_PRINTER = 0x9;
 constexpr std::uint8_t GROUP_DISK = 0xE;
 
 }  // namespace
 
 Apple2Board::Apple2Board(std::vector<std::uint8_t> rom, const std::array<std::uint8_t, 256>& bootProm, const hw::Clock& clock, logic::hardware::KeyboardApple2& keyboard, logic::hardware::Disk2& disk,
-                         logic::hardware::Speaker1Bit& speaker, hw::TapeLine& tape, hw::MasterTime cpuTicksPerCycle)
+                         logic::hardware::Speaker1Bit& speaker, hw::TapeLine& tape, hw::ParallelPort& parallel, hw::MasterTime cpuTicksPerCycle)
     : clock_(clock),
       keyboard_(keyboard),
       disk_(disk),
       speaker_(speaker),
       tape_(tape),
+      printerCard_(parallel),
       cpuTicksPerCycle_(cpuTicksPerCycle),
       rom_(std::move(rom)),
       bootProm_(bootProm),
@@ -82,6 +84,7 @@ void Apple2Board::reset(bool power) {
   switches_ = Switches{};
   tapeOutput_ = false;
   paddleTrigger_ = -1'000'000'000;
+  if (power) printerCard_.powerOn();
 }
 
 // ---------------------------------------------------------------- 译码
@@ -92,6 +95,8 @@ Apple2Board::Location Apple2Board::locateRead(std::uint16_t address) const {
   if (address < SLOT_ROM_FIRST) return {Kind::Register, static_cast<std::size_t>(address - IO_FIRST)};
   if (address <= SLOT_ROM_LAST) {
     if (address >= BOOT_PROM_FIRST && address <= BOOT_PROM_LAST) return {Kind::BootProm, static_cast<std::size_t>(address - BOOT_PROM_FIRST)};
+    if (PrinterCard::ownsStatus(address)) return {Kind::Register, static_cast<std::size_t>(address - IO_FIRST)};
+    if (PrinterCard::ownsRom(address)) return {Kind::PrinterRom, static_cast<std::size_t>(address - PrinterCard::ROM_FIRST)};
     return {Kind::None, 0};
   }
   // $C800-$CFFF 是接口卡的扩展 ROM 区，没有卡用。
@@ -119,7 +124,10 @@ hw::BusRead Apple2Board::read(std::uint16_t address) {
     case Location::Kind::BootProm:
       return hw::driveBus(bootProm_[where.offset]);
     case Location::Kind::Register:
+      if (where.offset >= 0x100) return hw::driveBus(printerCard_.status(static_cast<std::uint8_t>(where.offset & 0x0FU)));
       return readIo(static_cast<std::uint8_t>(where.offset), true);
+    case Location::Kind::PrinterRom:
+      return hw::driveBus(printerCard_.romByte(where.offset));
     case Location::Kind::None:
       break;
   }
@@ -129,7 +137,7 @@ hw::BusRead Apple2Board::read(std::uint16_t address) {
 
 hw::BusRead Apple2Board::peek(std::uint16_t address) {
   const Location where = locateRead(address);
-  if (where.kind == Location::Kind::Register) return readIo(static_cast<std::uint8_t>(where.offset), false);
+  if (where.kind == Location::Kind::Register && where.offset < 0x100) return readIo(static_cast<std::uint8_t>(where.offset), false);
   return read(address);
 }
 
@@ -251,6 +259,10 @@ void Apple2Board::writeIo(std::uint8_t reg, std::uint8_t value) {
       break;
     case GROUP_LANGUAGE_CARD:
       accessLanguageCard(reg, true);
+      break;
+    case GROUP_PRINTER:
+      if (reg == PrinterCard::DATA_REGISTER) printerCard_.writeData(value);
+      else if (reg == PrinterCard::TEXT_REGISTER) printerCard_.writeText(value);
       break;
     case GROUP_DISK:
       disk_.write(reg & 0x0FU, value);

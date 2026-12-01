@@ -9,8 +9,10 @@
  * 日期：2026-11-29
  * 备注：CPU 读的译码（见 locateRead）：
  *         $0000-$BFFF 主存（48K）；$C000-$C0FF 软开关与 I/O；
- *         $C100-$C7FF 插槽 ROM：只有槽 6 装了 Disk II 接口卡，$C600-$C6FF 读它的引导 PROM，
- *         其余槽空着；$C800-$CFFF 是接口卡的扩展 ROM 区，没有卡用，读不驱动数据线；
+ *         $C100-$C7FF 插槽 ROM：槽 1 装了打印机接口卡（$C100 起 26 字节的驱动程序与
+ *         $C1C0-$C1C7 的状态寄存器，见 printer-card.hpp），槽 6 装了 Disk II 接口卡
+ *         （$C600-$C6FF 读它的引导 PROM），其余槽空着；$C800-$CFFF 是接口卡的扩展 ROM 区，
+ *         没有卡用，读不驱动数据线；
  *         $D000-$FFFF：语言卡读 RAM 时读语言卡存储，否则读系统 ROM；
  *       写：$0000-$BFFF 写主存；$C000-$C0FF 写软开关与 I/O；$C100-$CFFF 忽略；
  *       $D000-$FFFF 语言卡写允许时写语言卡存储，否则忽略；
@@ -23,7 +25,8 @@
  *       $C020 磁带输出翻转，$C030 扬声器翻转，$C050-$C057 显示开关，$C058-$C05F 四个信号输出；
  *       $C060 磁带输入、$C061 与 $C062 游戏接口的按键 0 与 1（手柄的 A 与 B 和两个苹果键）、
  *       $C063 读 Shift 键是否按着、$C064-$C067 模拟手柄 0 到 3 的计时、$C070 触发模拟手柄计时；
- *       $C0E0-$C0EF Disk II 接口卡（槽 6）的 16 个软开关。
+ *       $C0E0-$C0EF Disk II 接口卡（槽 6）的 16 个软开关；
+ *       $C090、$C091 槽 1 打印机接口卡的数据寄存器与文本口（写）。
  * ------------------------------------------------------------------------
  */
 
@@ -34,8 +37,10 @@
 #include <cstdint>
 #include <vector>
 
+#include "bootstrap/machines/common/printer-card.hpp"
 #include "contracts/hardware/bus-device.hpp"
 #include "contracts/hardware/clock.hpp"
+#include "contracts/hardware/parallel-port.hpp"
 #include "contracts/hardware/tape-deck.hpp"
 #include "logic/hardware/disk2/disk2.hpp"
 #include "logic/hardware/keyboard-apple2/keyboard-apple2.hpp"
@@ -74,11 +79,12 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
 
   /** CPU 地址所在的位置，调试用。 */
   struct Location {
-    enum class Kind : std::uint8_t { Ram, LanguageCard, Rom, BootProm, Register, None };
+    enum class Kind : std::uint8_t { Ram, LanguageCard, Rom, BootProm, PrinterRom, Register, None };
     Kind kind{Kind::None};
     /**
      * 存储区里的偏移：Rom 是 ROM 文件里的偏移，BootProm 是引导 PROM 里的偏移，
-     * Register 是 $C000 起的偏移。
+     * PrinterRom 是打印机卡驱动程序里的偏移，
+     * Register 是 $C000 起的偏移（$C100 以上是打印机卡的状态寄存器）。
      */
     std::size_t offset{0};
   };
@@ -91,11 +97,12 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
    * @param disk Disk II 接口卡（槽 6）。
    * @param speaker 扬声器。
    * @param tape 磁带线（$C020 输出、$C060 输入）。
+   * @param parallel 槽 1 打印机接口卡接的并口。
    * @param cpuTicksPerCycle 每个 CPU 周期的主时钟周期数（模拟手柄的计时按 CPU 周期换算）。
    * @throws shared::CoreError hardware.invalidArgument：ROM 大小不对。
    */
   Apple2Board(std::vector<std::uint8_t> rom, const std::array<std::uint8_t, 256>& bootProm, const contracts::hardware::Clock& clock, logic::hardware::KeyboardApple2& keyboard,
-              logic::hardware::Disk2& disk, logic::hardware::Speaker1Bit& speaker, contracts::hardware::TapeLine& tape, contracts::hardware::MasterTime cpuTicksPerCycle);
+              logic::hardware::Disk2& disk, logic::hardware::Speaker1Bit& speaker, contracts::hardware::TapeLine& tape, contracts::hardware::ParallelPort& parallel, contracts::hardware::MasterTime cpuTicksPerCycle);
 
   /**
    * 复位。
@@ -157,6 +164,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   logic::hardware::Disk2& disk_;
   logic::hardware::Speaker1Bit& speaker_;
   contracts::hardware::TapeLine& tape_;
+  /** 槽 1 的打印机接口卡。 */
+  PrinterCard printerCard_;
   contracts::hardware::MasterTime cpuTicksPerCycle_;
 
   std::vector<std::uint8_t> rom_;

@@ -12,6 +12,7 @@
 #include "logic/hardware/disk2/disk2.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 
 namespace ember::logic::hardware {
@@ -68,12 +69,7 @@ void Disk2::write(unsigned registerNumber, std::uint8_t value) { access(register
 
 std::optional<std::uint8_t> Disk2::access(unsigned registerNumber, bool isWrite, std::uint8_t value) {
   refreshMedia();
-  if (bitModel() || q7_) {
-    advance();
-  } else {
-    // 半字节模型的读不走位级时序机，但写模式要用位序号，保持它跟到此刻。
-    cursor_ = static_cast<std::int64_t>(static_cast<double>(scheduler_.now()) / ticksPerBit_);
-  }
+  if (bitModel()) advance();
   switch (registerNumber) {
     case REGISTER_MOTOR_OFF:
       // 停转要晚一段时间：这段时间里再开马达，盘片还在转。
@@ -91,14 +87,14 @@ std::optional<std::uint8_t> Disk2::access(unsigned registerNumber, bool isWrite,
       updateMotor();
       break;
     case REGISTER_Q6_LOW:
-      // 读模式切回移位态；写模式的移位与 Q6 无关。数据寄存器的读写都发生在这一对地址上。
+      // 读模式切回移位态；位级模型的写移位与 Q6 无关。半字节模型的数据寄存器读写都发生在这个地址上。
       q6_ = false;
-      if (!bitModel() && !q7_) nibbleDataAccess();
+      if (!bitModel()) nibbleDataAccess();
       break;
     case REGISTER_Q6_HIGH:
       q6_ = true;
       if (q7_ && isWrite) {
-        // 装入态写：数据同时进锁存器与移位寄存器（写模式靠移位器逐位移出）。
+        // 装入态写：数据同时进锁存器与移位寄存器（位级模型靠移位器逐位移出，半字节模型取锁存器）。
         latch_ = value;
         shiftReg_ = value;
       } else if (spinning()) {
@@ -278,10 +274,12 @@ void Disk2::nibbleDataAccess() {
   if (!spinning()) return;
   const hw::MasterTime now = scheduler_.now();
   const double ticksPerCycle = ticksPerBit_ / 4.0;
-  const double cycles = static_cast<double>(now - lastDataAccess_) / ticksPerCycle;
+  // 按整周期数算：行末拉长的周期只多出几个主时钟拍，不能让恰好 40 周期的同步字节间隔变成 41。
+  const auto cycles = std::llround(static_cast<double>(now - lastDataAccess_) / ticksPerCycle);
   lastDataAccess_ = now;
   if (!hasDisk()) {
-    // 没有盘片：读头读到杂波，每次访问一个随机字节；写入被忽略。
+    // 没有盘片：写入被忽略；读头读到杂波，每次读访问一个随机字节。
+    if (q7_) return;
     weakState_ ^= weakState_ << 13;
     weakState_ ^= weakState_ >> 17;
     weakState_ ^= weakState_ << 5;
@@ -297,14 +295,25 @@ void Disk2::nibbleDataAccess() {
   std::vector<std::uint8_t>& nibbles = trackNibbles(trackIndex);
   const std::size_t count = nibbles.size();
   // 距上次访问超过 40 个周期：盘片转过去了几个整半字节，按半字节跳过，不会丢字节边界。
-  if (cycles > 40.0) {
-    const auto skip = static_cast<std::size_t>(cycles / 32.0);
+  if (cycles > 40) {
+    const auto skip = static_cast<std::size_t>(cycles / 32);
     nibblePos_ = (nibblePos_ + skip) % count;
   }
-  const double readCycles = latchReadValid_ ? static_cast<double>(now - lastLatchRead_) / ticksPerCycle : 1e9;
-  if (readCycles <= 6.0) {
+  if (q7_) {
+    // 写模式：把锁存器写到读头下的半字节，下标加一；写保护的盘不改。
+    if (drive_->writeProtected()) return;
+    nibbles[nibblePos_] = latch_;
+    if (!sessionDirty_) {
+      sessionDirty_ = true;
+      sessionTrack_ = trackIndex;
+    }
+    nibblePos_ = (nibblePos_ + 1) % count;
+    return;
+  }
+  const auto readCycles = latchReadValid_ ? std::llround(static_cast<double>(now - lastLatchRead_) / ticksPerCycle) : std::int64_t{1'000'000'000};
+  if (readCycles <= 6) {
     // 两次读挨得太近：半字节还没移完，只看得见高位（程序用它判盘片在转）；不消费半字节。
-    const unsigned shift = 8U - static_cast<unsigned>(readCycles / 4.0);
+    const unsigned shift = 8U - static_cast<unsigned>(readCycles / 4);
     readLatch_ = static_cast<std::uint8_t>(nibbles[nibblePos_] >> shift);
     return;
   }
@@ -387,14 +396,16 @@ void Disk2::finishWrite() {
   if (!sessionDirty_) return;
   sessionDirty_ = false;
   if (!hasDisk()) return;
-  // 写回镜像后，这个磁道的半字节读缓存作废，下次读从新镜像重编。
-  nibbleRings_[std::min<unsigned>(sessionTrack_, static_cast<unsigned>(nibbleRings_.size() - 1))].clear();
-  nibbleTrack_ = NO_TRACK;
+  // 半字节模型的写直接改在半字节序列上（读缓存就是磁道的当前内容，留着继续读）。
+  const bool nibbleModel = !bitModel();
   const std::vector<std::uint8_t>& ring = rings_[sessionTrack_];
   switch (format_->layout) {
-    case disk2::Layout::sector:
+    case disk2::Layout::sector: {
       if (sessionTrack_ >= format_->trackCount) return;
-      for (const disk2::DecodedSector& sector : disk2::decodeTrack(*format_, ring)) {
+      // 解码要的是位序列：半字节模型先把半字节序列还原成位（同步字节 FF 后补两个 0 位）。
+      const std::vector<std::uint8_t> nibbleBits = nibbleModel ? disk2::nibblesToBits(nibbleRings_[sessionTrack_]) : std::vector<std::uint8_t>{};
+      const std::vector<std::uint8_t>& bits = nibbleModel ? nibbleBits : ring;
+      for (const disk2::DecodedSector& sector : disk2::decodeTrack(*format_, bits)) {
         if (sector.track != sessionTrack_) continue;
         const std::size_t base = (static_cast<std::size_t>(sessionTrack_) * format_->sectorsPerTrack + sector.logical) * disk2::SECTOR_SIZE;
         for (std::size_t index = 0; index < disk2::SECTOR_SIZE; ++index) {
@@ -402,14 +413,24 @@ void Disk2::finishWrite() {
         }
       }
       break;
+    }
     case disk2::Layout::nibble: {
       if (sessionTrack_ >= format_->trackCount) return;
+      if (nibbleModel) {
+        // .nib 的半字节序列就是磁道在镜像里的内容，整道写回。
+        const std::vector<std::uint8_t>& nibbles = nibbleRings_[sessionTrack_];
+        const std::size_t base = static_cast<std::size_t>(sessionTrack_) * format_->trackBytes();
+        for (std::size_t index = 0; index < nibbles.size(); ++index) {
+          if (drive_->readByte(base + index) != nibbles[index]) drive_->writeByte(base + index, nibbles[index]);
+        }
+        break;
+      }
       // 从开始写的位置起转成半字节：写入的内容可能跨过磁道数组的分界，从头转会把它一分为二
       std::vector<std::uint8_t> rotated(ring.begin() + static_cast<std::ptrdiff_t>(sessionStart_), ring.end());
       rotated.insert(rotated.end(), ring.begin(), ring.begin() + static_cast<std::ptrdiff_t>(sessionStart_));
       const std::span<const std::uint8_t> rotatedBits(rotated);
       const std::size_t writtenBits = std::min(sessionBits_, rotated.size());
-      // 写入的内容里字节之间有空位，转出的半字节比原来少：用 FF 补在写入内容之后，不把它和后面的扫区拆开
+      // 写入的内容里字节之间有空位，转出的半字节比原来少：用 FF 补在写入内容之后，不把它和后面的扇区拆开
       std::vector<std::uint8_t> nibbles = disk2::bitsToNibbles(rotatedBits.first(writtenBits));
       const std::vector<std::uint8_t> rest = disk2::bitsToNibbles(rotatedBits.subspan(writtenBits));
       nibbles.resize(std::max(nibbles.size(), disk2::NIBBLE_TRACK_BYTES > rest.size() ? disk2::NIBBLE_TRACK_BYTES - rest.size() : std::size_t{0}), 0xFF);
@@ -441,7 +462,7 @@ void Disk2::finishWrite() {
 void Disk2::onEvent(hw::MasterTime /*when*/, std::uint32_t /*tag*/) {
   motorEvent_ = hw::NO_EVENT;
   // 停转这一刻马达还在转：位级模型先把盘片推进到此刻（锁存器照常更新），再停。
-  if (bitModel() || q7_) advance();
+  if (bitModel()) advance();
   motorOn_ = false;
   updateMotor();
   // 停转时丢掉编好的磁道：下次转起来从镜像重编，镜像在这期间被外部改动也能看到。

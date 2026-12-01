@@ -17,14 +17,16 @@
  *       马达停转后锁存器保持现状不动；马达关指令之后马达继续转一段时间才真正停转，
  *       其间再开马达不必等盘片加速；只有一个驱动器（驱动器 1）；磁头位置按半个磁道记，
  *       奇数位置读到的是下面那个磁道；写完（离开写模式）后把磁道写回镜像。
- *       读写分两种模型（读模型由盘片格式的 bitRead 标志定，见 disk2-codec.hpp）：
- *       一、苹果机按扇区存放的镜像与 .nib 的读用半字节索引模型：磁道预先编成整半字节序列
- *       （.nib 直接用镜像里的半字节，不展开成位），读头位置是半字节下标；
- *       每次访问数据寄存器（编号 12）：距上次访问超过 40 个周期时先按“周期差 ÷ 32”跳过
- *       若干个整半字节（盘片转过去了，永远按半字节对齐）；距上次完整读不超过
+ *       读写分两种模型（由盘片格式的 bitRead 标志定，见 disk2-codec.hpp）：
+ *       一、苹果机按扇区存放的镜像与 .nib 的读写用半字节索引模型：磁道预先编成整半字节序列
+ *       （.nib 直接用镜像里的半字节，不展开成位），读写共用同一个半字节下标作为读头位置；
+ *       每次访问数据寄存器（编号 12）：距上次访问超过 40 个周期（按整周期数）时先按“周期差 ÷ 32”
+ *       跳过若干个整半字节（盘片转过去了，永远按半字节对齐）；读模式下，距上次完整读不超过
  *       6 个周期时只返回当前半字节的高几位（半字节还没移完，程序用它判盘片在转），
- *       否则返回整个半字节；每次完整读后下标加一；
- *       二、写（所有盘）、.woz 的读、以及金字塔学习机盘的读（bitRead）用位级时序模型：
+ *       否则返回整个半字节，每次完整读后下标加一；写模式下把数据锁存器写到当前下标的半字节，
+ *       下标加一；写回时（离开写模式）把半字节序列还原成位序列，解出完好的扇区写回镜像，
+ *       .nib 把整道半字节存回；
+ *       二、.woz 与金字塔学习机盘（bitRead）的读写用位级时序模型：
  *       磁道是位序列（.woz 按磁道表找，读头在半磁道位置时查四分之一磁道表的第“位置 × 2”项，
  *       表里没有数据的位置读到杂波；其余盘由镜像按需编出，见 disk2-codec.hpp）；
  *       读头下连续 4 个位都是 0 时输出弱位（.woz 约三成概率为 1，其余盘为 0），否则输出窗口里
@@ -113,13 +115,13 @@ class Disk2 final : public contracts::hardware::EventListener {
   [[nodiscard]] bool spinning() const;
   /** 放着认得出格式的盘片（否则读头读到杂波）。 */
   [[nodiscard]] bool hasDisk() const;
-  /** 是否用位级模型（只有 .woz）；其余盘用半字节索引模型。 */
+  /** 是否用位级模型（.woz 与 bitRead 的金字塔盘）；其余盘用半字节索引模型。 */
   [[nodiscard]] bool bitModel() const;
   /** .woz 磁道上一圈的位（按需编出）；磁道表里没有数据的位置是杂波。 */
   std::vector<std::uint8_t>& trackBits(unsigned index);
   /** 非 .woz 磁道的整半字节序列（按需编出）；磁道号超过镜像的磁道数时是全 0。 */
   std::vector<std::uint8_t>& trackNibbles(unsigned index);
-  /** 非 .woz 盘读模式的数据寄存器访问：按半字节转动、读出锁存器、完整读后下标加一。 */
+  /** 非 .woz 盘的数据寄存器访问：读模式按半字节转动、读出锁存器、完整读后下标加一；写模式写下标处的半字节。 */
   void nibbleDataAccess();
   /** 读头当前位置对应的磁道缓存下标：.woz 按半磁道位置，其余按磁道号。 */
   [[nodiscard]] unsigned ringIndex() const;
@@ -163,8 +165,7 @@ class Disk2 final : public contracts::hardware::EventListener {
   std::uint32_t weakState_{0x2545F491U};
   /** 写：自由移出的移位寄存器（移完后为 0，继续写 0 位）。 */
   std::uint8_t shiftReg_{0};
-  /** 这次写模式里是否已经改写过磁道，写的是哪个磁道缓存（见 ringIndex），开始写的位置与已写的数量
-      （位级模型是位数，半字节模型是半字节数）。 */
+  /** 这次写模式里是否已经改写过磁道，写的是哪个磁道缓存（见 ringIndex）；位级模型还记开始写的位置与已写的位数。 */
   bool sessionDirty_{false};
   unsigned sessionTrack_{0};
   std::size_t sessionStart_{0};
@@ -181,7 +182,7 @@ class Disk2 final : public contracts::hardware::EventListener {
   static constexpr unsigned NO_TRACK = 0xFFFFFFFFU;
 
   /** 已编好的磁道，按磁道缓存下标（.woz 用半磁道位置，其余用磁道号）：位级模型用位，
-      半字节模型的读用整半字节（写回镜像后作废重编）。 */
+      半字节模型用整半字节（写直接改在上面，磁道转停时作废重编）。 */
   std::array<std::vector<std::uint8_t>, 2 * disk2::TRACK_COUNT + 1> rings_;
   std::array<std::vector<std::uint8_t>, 2 * disk2::TRACK_COUNT + 1> nibbleRings_;
   /** .woz 镜像的解析结果；不是 .woz 时为空。 */

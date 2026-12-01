@@ -1,9 +1,10 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：disk2-test.cpp
- * 说明：Disk II 软驱控制器的测试：非 .woz 盘的半字节索引读（整半字节顺序读、紧读部分移位、
- *       久隔按整半字节跳过）、马达停转时锁存保持、检写保护把锁存器饱和、
- *       移位态自由逐位写与写回镜像、.woz 盘的弱位。
+ * 说明：Disk II 软驱控制器的测试：非 .woz 盘的半字节索引读写（整半字节顺序读、紧读部分移位、
+ *       久隔按整半字节跳过、整周期数不受行末拉长周期影响、写到读头下的半字节并写回镜像）、
+ *       马达停转时锁存保持、检写保护把锁存器饱和、位级模型的移位态自由逐位写与写回镜像、
+ *       .woz 盘的弱位。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
@@ -54,6 +55,16 @@ d2::Format testFormat() {
 
 std::optional<d2::Format> chooseTest(std::span<const std::uint8_t> /*image*/) { return testFormat(); }
 
+/** 位级读写的测试格式（金字塔学习机盘的读写方式）：布局同 testFormat，bitRead 为真。 */
+std::optional<d2::Format> chooseTestBit(std::span<const std::uint8_t> /*image*/) {
+  d2::Format format = testFormat();
+  format.bitRead = true;
+  return format;
+}
+
+/** 苹果 DOS 顺序、35 道的按扇区存放格式：磁道由编码器编出，写回时解码成扇区。 */
+std::optional<d2::Format> chooseAppleDos(std::span<const std::uint8_t> /*image*/) { return d2::appleDosFormat(35); }
+
 /** 全 0 半字节镜像：每道 4096 个半字节（trackBytes）。 */
 std::vector<std::uint8_t> zeroImage() { return std::vector<std::uint8_t>(35 * 4096, 0); }
 
@@ -68,7 +79,9 @@ std::vector<std::uint8_t> patternImage() {
 }
 
 struct Rig {
-  explicit Rig(std::vector<std::uint8_t> image = zeroImage()) : disk(scheduler, 1.0, 1'000'000, chooseTest) {
+  /** @param ticksPerBit 一个位占的主时钟拍数（默认 1：一拍 = 4 个周期；56 是苹果机的真实值，一个周期 14 拍）。 */
+  explicit Rig(std::vector<std::uint8_t> image = zeroImage(), d2::FormatChooser chooser = chooseTest, double ticksPerBit = 1.0)
+      : disk(scheduler, ticksPerBit, 1'000'000, chooser) {
     drive.insertImage(std::move(image), false, "test.nib");
     disk.attachDrive(&drive);
     disk.reset(true);
@@ -118,6 +131,67 @@ TEST(Disk2Nibble, LongGapSkipsWholeNibbles) {
   EXPECT_EQ(rig.latch(), 0x96) << "隔得久按整半字节跳过，不丢字节边界";
 }
 
+TEST(Disk2Nibble, StretchedLineCycleDoesNotCountAsAnExtraCycle) {
+  Rig rig(patternImage(), chooseTest, 56.0);
+  rig.scheduler.advance(448);  // 32 个周期
+  ASSERT_EQ(rig.latch(), 0xD5);  // 下标到 AA
+  rig.scheduler.advance(562);  // 40 个周期加行末拉长的 2 拍：按整周期数仍是 40，不跳半字节
+  EXPECT_EQ(rig.latch(), 0xAA) << "恰好 40 周期的同步字节间隔不能因拉长的周期被当成 41";
+}
+
+// ---------------------------------------------------------------- 写（半字节索引模型）
+
+TEST(Disk2Nibble, WriteStoresNibblesAtTheReadPositionAndWritesBack) {
+  Rig rig(patternImage());
+  rig.scheduler.advance(8);
+  ASSERT_EQ(rig.latch(), 0xD5);  // 读头在下标 1
+  rig.disk.read(Q7_HIGH);  // 写模式
+  rig.disk.write(Q6_HIGH, 0x12);  // 装入态：数据进锁存器
+  rig.scheduler.advance(8);
+  rig.disk.read(Q6_LOW);  // 数据寄存器访问：写到下标 1，下标加一
+  rig.disk.write(Q6_HIGH, 0x34);
+  rig.scheduler.advance(8);
+  rig.disk.read(Q6_LOW);  // 写到下标 2
+  rig.disk.read(Q7_LOW);  // 离开写模式：.nib 整道写回镜像
+  const std::vector<std::uint8_t>& image = rig.drive.image();
+  EXPECT_EQ(image[0], 0xD5) << "读头之前的半字节不动";
+  EXPECT_EQ(image[1], 0x12) << "写在读到的位置上，不是按时间另算的位置";
+  EXPECT_EQ(image[2], 0x34);
+  EXPECT_EQ(image[3], 0xFF) << "读头之后的半字节不动";
+}
+
+TEST(Disk2Nibble, WriteProtectedDiskKeepsItsNibbles) {
+  Rig rig(patternImage());
+  rig.drive.setWriteProtected(true);
+  rig.disk.read(Q7_HIGH);
+  rig.disk.write(Q6_HIGH, 0x12);
+  rig.scheduler.advance(8);
+  rig.disk.read(Q6_LOW);
+  rig.disk.read(Q7_LOW);
+  EXPECT_EQ(rig.drive.image()[0], 0xD5) << "写保护的盘不改半字节";
+}
+
+TEST(Disk2Nibble, SectorImageWriteGoesBackToTheSector) {
+  const d2::Format format = d2::appleDosFormat(35);
+  Rig rig(std::vector<std::uint8_t>(format.imageSize(), 0), chooseAppleDos);
+  // 第 0 道的逻辑扇区 3 写成递增值：用编码器编出这一圈，再按半字节逐个写进去（每个 32 个周期）。
+  std::vector<std::uint8_t> sectors(format.trackBytes(), 0);
+  for (std::size_t index = 0; index < d2::SECTOR_SIZE; ++index) sectors[3 * d2::SECTOR_SIZE + index] = static_cast<std::uint8_t>(index);
+  const std::vector<std::uint8_t> nibbles = d2::bitsToNibbles(d2::encodeTrack(format, 0, sectors));
+  rig.disk.read(Q7_HIGH);
+  for (const std::uint8_t nibble : nibbles) {
+    rig.disk.write(Q6_HIGH, nibble);
+    rig.scheduler.advance(8);
+    rig.disk.read(Q6_LOW);
+  }
+  rig.disk.read(Q7_LOW);  // 离开写模式：半字节还原成位，解出扇区写回镜像
+  const std::vector<std::uint8_t>& image = rig.drive.image();
+  for (std::size_t index = 0; index < d2::SECTOR_SIZE; ++index) {
+    ASSERT_EQ(image[3 * d2::SECTOR_SIZE + index], static_cast<std::uint8_t>(index)) << "偏移 " << index;
+    ASSERT_EQ(image[2 * d2::SECTOR_SIZE + index], 0) << "相邻扇区不受影响，偏移 " << index;
+  }
+}
+
 TEST(Disk2Lss, MotorOffHoldsTheLatchAndWriteProtectCheck) {
   Rig rig;
   rig.disk.read(MOTOR_OFF);  // 马达关：延迟停转
@@ -136,10 +210,10 @@ TEST(Disk2Lss, MotorOffHoldsTheLatchAndWriteProtectCheck) {
   EXPECT_EQ(rig.wpLatch(), 0x00) << "没贴写保护饱和为全 0";
 }
 
-// ---------------------------------------------------------------- 写
+// ---------------------------------------------------------------- 写（位级模型）
 
 TEST(Disk2Lss, ShiftWritePutsBitsOnTheTrackAndWritesBack) {
-  Rig rig;
+  Rig rig(zeroImage(), chooseTestBit);
   rig.disk.read(Q7_HIGH);  // 写模式
   rig.disk.write(Q6_HIGH, 0xD5);  // 装入态：数据进锁存器与移位器
   rig.disk.read(Q6_LOW);  // 切到移位态，此刻在位 0
@@ -158,7 +232,7 @@ TEST(Disk2Lss, ShiftWritePutsBitsOnTheTrackAndWritesBack) {
 }
 
 TEST(Disk2Lss, WriteModeShiftsEvenWhileLoadModeIsHeld) {
-  Rig rig;
+  Rig rig(zeroImage(), chooseTestBit);
   rig.disk.read(Q7_HIGH);
   rig.disk.write(Q6_HIGH, 0xD5);  // 装入态保持不切换回 Q6L
   rig.scheduler.advance(8);  // 真机写磁头不停：装入态也照常移出这 8 位

@@ -214,7 +214,7 @@ bool nibbleTrackIs13Sector(std::span<const std::uint8_t> track) {
 }  // namespace
 
 std::optional<Format> pyramidFormatOf(std::span<const std::uint8_t> image) {
-  // 金字塔学习机的 RWTS 靠锁存保持逐位读，读用位级模型。
+  // 金字塔学习机的 RWTS 靠锁存保持逐位读，读写用位级模型。
   if (image.size() == PYRAMID_FORMAT.imageSize()) {
     Format format = PYRAMID_FORMAT;
     format.bitRead = true;

@@ -90,13 +90,12 @@ MediaPanelContent::MediaPanelContent(contracts::MediaModel& model, std::function
   auto expansion = std::make_unique<rujian::ui::RowListItem>();
   expansion->setLeading({"扩展槽", IconId::Cpu, kLeadingWidth, true});
   expansion->setTitle(view.expansion.text);
-  auto expansionActions = std::make_unique<rujian::ui::Actions>();
   auto z80 = std::make_unique<rujian::ui::Checkbox>("Z80 卡");
   z80->setChecked(view.expansion.z80Installed);
   z80->setVisible(view.expansion.z80Available);
   z80->setOnChange([this](bool installed) { model_.setZ80Card(installed); });
-  expansionZ80_ = static_cast<rujian::ui::Checkbox*>(expansionActions->addChild(std::move(z80)));
-  expansion->setActions(std::move(expansionActions));
+  expansionZ80_ = z80.get();
+  expansion->setMainWidget(std::move(z80));
   expansion_ = static_cast<rujian::ui::RowListItem*>(list->addChild(std::move(expansion)));
 
   list_ = static_cast<rujian::ui::RowList*>(addChild(std::move(list)));
@@ -153,7 +152,7 @@ void MediaPanelContent::refresh() {
   expansion_->setTitle(view.expansion.text);
   if (expansionZ80_->visible() != view.expansion.z80Available) {
     expansionZ80_->setVisible(view.expansion.z80Available);
-    // 显隐改变行尾的布局占用，按控件库约定由使用方请求重新布局
+    // 显隐改变行内的布局占用，按控件库约定由使用方请求重新布局
     requestLayout();
   }
   expansionZ80_->setChecked(view.expansion.z80Installed);

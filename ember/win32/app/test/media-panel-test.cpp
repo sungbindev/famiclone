@@ -144,6 +144,8 @@ TEST(MediaPanelContent, ExpansionSlotRowShowsSwitchAndTogglingInstallsTheCard) {
   EXPECT_TRUE(s.content->z80CardSwitch().visible());
   EXPECT_FALSE(s.content->z80CardSwitch().checked());
   const auto& box = s.content->z80CardSwitch().bounds();
+  // 开关紧跟在设备名后面（左对齐），不在行尾
+  EXPECT_LT(box.x, s.content->tape().item->bounds().x + s.content->tape().item->bounds().width / 2);
   s.clickAt({box.x + box.width / 2, box.y + box.height / 2});
   ASSERT_EQ(s.model.calls.size(), 1U);
   EXPECT_EQ(s.model.calls[0], "z80 on");

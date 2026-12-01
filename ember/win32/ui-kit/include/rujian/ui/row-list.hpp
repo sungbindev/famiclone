@@ -77,6 +77,11 @@ class RowListItem : public Widget {
   void setCellAction(std::size_t index, std::function<void(const Rect&)> handler);
   /** 第 index 列的点击是否可用；不可用时没有悬停效果，点击也不回调。默认可用。 */
   void setCellActionEnabled(std::size_t index, bool enabled);
+  /**
+   * 主文字列里的控件：从主文字的位置靠左排列，取自身的宽度（放不下时取主文字列的宽度）。
+   * 与主文字共用一列，用的时候主文字应为空。这是本控件库自己的扩展，网页版没有。
+   */
+  void setMainWidget(std::unique_ptr<Widget> widget);
   /** 行尾的操作（一般是 Actions 里放按钮）。 */
   void setActions(std::unique_ptr<Widget> actions);
 
@@ -118,6 +123,7 @@ class RowListItem : public Widget {
   /** 鼠标悬停的、鼠标按下的可点击列，没有为 -1。 */
   int hoverCell_{-1};
   int pressedCell_{-1};
+  Widget* mainWidget_{nullptr};
   Widget* actions_{nullptr};
   bool hasLeading_{false};
   std::optional<IconId> leadingIcon_;

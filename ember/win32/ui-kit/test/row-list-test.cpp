@@ -120,6 +120,17 @@ TEST(RowListItem, LeadingWithAnIconAndAWidthPutsTheTextAfterTheIcon) {
   EXPECT_DOUBLE_EQ(s.at(1).x, 10 + 60 + 10);
 }
 
+TEST(RowListItem, MainWidgetIsLeftAlignedInTheTitleColumnWithItsOwnWidth) {
+  Scene<RowListItem> s;
+  s.widget->setLeading("前导");
+  s.widget->setMainWidget(std::make_unique<Block>(80, 22));
+  s.widget->setActions(std::make_unique<Block>(60, 22));
+  s.layout(400);
+  // 子控件顺序：前导、主文字、主文字列控件、操作
+  EXPECT_DOUBLE_EQ(s.at(2).x, 10 + 96 + 10);
+  EXPECT_DOUBLE_EQ(s.at(2).width, 80);
+}
+
 TEST(RowListItem, TallContentGrowsTheRow) {
   Scene<RowListItem> s;
   s.widget->setTitle("标题");

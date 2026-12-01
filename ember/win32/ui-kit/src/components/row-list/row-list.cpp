@@ -75,6 +75,12 @@ void RowListItem::setCellText(std::size_t index, std::string text) {
   if (cellSpecs_[index].width <= 0 && host() != nullptr && bounds().width > 0) arrange(bounds());
 }
 
+void RowListItem::setMainWidget(std::unique_ptr<Widget> widget) {
+  if (mainWidget_ != nullptr) removeChild(mainWidget_);
+  mainWidget_ = widget ? addChild(std::move(widget)) : nullptr;
+  invalidate();
+}
+
 void RowListItem::setActions(std::unique_ptr<Widget> actions) {
   if (actions_ != nullptr) removeChild(actions_);
   actions_ = actions ? addChild(std::move(actions)) : nullptr;
@@ -107,6 +113,7 @@ double RowListItem::contentHeight(const Layout& laid) {
   double height = title_->measure(Size{laid.mainWidth, 0}).height;
   if (hasLeading_) height = std::max(height, leading_->measure(Size{laid.leadingWidth, 0}).height);
   for (std::size_t i = 0; i < cells_.size(); ++i) height = std::max(height, cells_[i]->measure(Size{laid.cellWidths[i], 0}).height);
+  if (mainWidget_ != nullptr) height = std::max(height, mainWidget_->measure(Size{}).height);
   if (actions_ != nullptr) height = std::max(height, actions_->measure(Size{}).height);
   return height;
 }
@@ -134,6 +141,7 @@ void RowListItem::arrange(const Rect& bounds) {
     x += laid.leadingWidth + tokens::row_list_column_gap;
   }
   place(title_, x, laid.mainWidth);
+  if (mainWidget_ != nullptr) place(mainWidget_, x, std::min(laid.mainWidth, mainWidget_->measure(Size{}).width));
   x += laid.mainWidth + tokens::row_list_column_gap;
   for (std::size_t i = 0; i < cells_.size(); ++i) {
     place(cells_[i], x, laid.cellWidths[i]);

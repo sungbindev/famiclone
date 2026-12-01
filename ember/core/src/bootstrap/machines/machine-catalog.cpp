@@ -12,6 +12,7 @@
 
 #include "bootstrap/machines/apple2/apple2.hpp"
 #include "bootstrap/machines/bbg/bbg.hpp"
+#include "bootstrap/machines/bung/bung.hpp"
 #include "bootstrap/machines/cec1/cec1.hpp"
 #include "bootstrap/machines/fc/fc.hpp"
 #include "bootstrap/machines/pyramid/pyramid.hpp"
@@ -37,6 +38,7 @@ std::unique_ptr<contracts::hardware::Machine> MachineCatalog::createWithRom(cons
   if (machine == "pec9588") return std::make_unique<PyramidMachine>(PyramidBoard::Model::Pec9588, std::move(rom), tapeDeck_, printerOutput_.get(), floppyActivity_.get(), floppyDrive_);
   if (machine == "pec586") return std::make_unique<PyramidMachine>(PyramidBoard::Model::Pec586, std::move(rom), tapeDeck_, printerOutput_.get());
   if (machine == "yuxing") return std::make_unique<YuxingMachine>(std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, printerOutput_.get());
+  if (machine == "bung") return std::make_unique<BungMachine>(std::move(rom), floppyActivity_.get(), floppyDrive_);
   if (machine == "cec1") return std::make_unique<Cec1Machine>(std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, printerOutput_.get(), z80);
   if (machine == "apple2") return std::make_unique<Apple2Machine>(Apple2Variant::original(), std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, z80);
   if (machine == "apple2plus") return std::make_unique<Apple2Machine>(Apple2Variant::plus(), std::move(rom), tapeDeck_, floppyActivity_.get(), floppyDrive_, z80);

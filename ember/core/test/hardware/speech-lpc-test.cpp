@@ -344,4 +344,73 @@ TEST(SpeechLpcYuxing, ResetStopsPlaybackAndSilencesTheOutput) {
   EXPECT_EQ(bench.levels.back(), 0.0);
 }
 
+/** 邦谷变体的测试台：数据按半个字节送入（低半在先）。 */
+struct BungSpeechBench {
+  BungSpeechBench() : speech(scheduler, MASTER_HZ, SpeechLpc::Variant::Bung) {
+    speech.onLevel = [this](double level) { levels.push_back(level); };
+  }
+  void send(const std::vector<std::uint8_t>& bytes) {
+    for (const std::uint8_t byte : bytes) {
+      speech.writeNibble(byte & 0x0F);
+      speech.writeNibble(byte >> 4);
+    }
+  }
+  void run(double ms) { scheduler.advance(milliseconds(ms)); }
+  MasterScheduler scheduler;
+  SpeechLpc speech;
+  std::vector<double> levels;
+};
+
+TEST(SpeechLpcBung, TheStatusIsNotReadyUntilTheWaitAfterResetHasPassed) {
+  BungSpeechBench bench;
+  EXPECT_EQ(bench.speech.read(PORT).value, 0x00) << "复位之后先等约 21 毫秒";
+  bench.run(25);
+  EXPECT_EQ(bench.speech.read(PORT).value, 0x40) << "缓冲有空位时位 6 为 1";
+  bench.speech.reset(false);
+  EXPECT_EQ(bench.speech.read(PORT).value, 0x00) << "再次复位又要等";
+}
+
+TEST(SpeechLpcBung, TwoNibblesMakeOneByteLowHalfFirst) {
+  BungSpeechBench bench;
+  bench.run(25);
+  bench.speech.writeNibble(0x0A);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "只有半个字节";
+  bench.speech.writeNibble(0x05);
+  EXPECT_EQ(bench.speech.pendingBytes(), 1U);
+}
+
+TEST(SpeechLpcBung, FramesPlayWithThePeTablesAndNoCommandByte) {
+  BungSpeechBench bench;
+  bench.run(25);
+  const auto frame = voicedFramePe();
+  bench.send(yuxingStream(concat(frame, concat(frame, frame))));
+  EXPECT_TRUE(bench.speech.playing());
+  bench.run(70);
+  double peak = 0;
+  for (const double level : bench.levels) peak = std::max(peak, std::fabs(level));
+  EXPECT_GT(peak, 0.01);
+  EXPECT_FALSE(bench.speech.ended()) << "读到结束帧也不置播放结束";
+}
+
+TEST(SpeechLpcBung, DataWrittenDuringTheWaitIsKeptAndPlaysAfterwards) {
+  BungSpeechBench bench;
+  const auto frame = voicedFramePe();
+  bench.send(yuxingStream(concat(frame, concat(frame, frame))));
+  EXPECT_FALSE(bench.speech.playing()) << "等待期间不读码流";
+  bench.run(25);
+  EXPECT_TRUE(bench.speech.playing());
+}
+
+TEST(SpeechLpcBung, TheStatusIsNotReadyOnceSixtyFourBitsAreWaiting) {
+  BungSpeechBench bench;
+  bench.run(25);
+  const auto frame = voicedFramePe();
+  std::vector<Field> frames;
+  for (unsigned index = 0; index < 8; ++index) frames = concat(frames, frame);
+  bench.send(yuxingStream(frames));
+  ASSERT_TRUE(bench.speech.playing());
+  ASSERT_GE(bench.speech.pendingBytes(), 8U);
+  EXPECT_EQ(bench.speech.read(PORT).value, 0x00);
+}
+
 }  // namespace

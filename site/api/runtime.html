@@ -260,6 +260,8 @@
                     </li>
                     <li class="toc-sub"><a href="#runtimesetspeed">runtime.setSpeed</a>
                     </li>
+                    <li class="toc-sub"><a href="#runtimesetcolorswitch">runtime.setColorSwitch</a>
+                    </li>
                     <li class="toc-sub"><a href="#runtimestep">runtime.step</a>
                     </li>
                     <li class="toc-sub"><a href="#runtimesetframeevents">runtime.setFrameEvents</a>
@@ -390,6 +392,16 @@
                       </td>
 
                       <td>设置运行速度：percent 是相对真实速度的百分比，max 为 true 时不限速、尽快运行
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><a href="#runtimesetcolorswitch"><code>runtime.setColorSwitch</code></a>
+                      </td>
+
+                      <td>拨动机器上的彩色/单色开关（中华学习机 CEC-I 有：在软驱电缆插槽附近）：对当前主机立即生效，之后装配的主机也按它设置
                       </td>
 
                     </tr>
@@ -615,6 +627,38 @@
                       </td>
 
                       <td>机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>colorSwitch</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>机器上是否有彩色/单色拨动开关：中华学习机 CEC-I 有；没有主机时为 false
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>colorSwitchOn</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true
                       </td>
 
                     </tr>
@@ -1499,6 +1543,124 @@
 
               <div class="code">
                 <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>runtime.setSpeed</span></span>
+<span class="line"><span></span></span></code></pre>
+              </div>
+
+              <h3 id="runtimesetcolorswitch">runtime.setColorSwitch
+              </h3>
+
+              <p>拨动机器上的彩色/单色开关（中华学习机 CEC-I 有：在软驱电缆插槽附近）：对当前主机立即生效，之后装配的主机也按它设置；没有这个开关的机型只记住这个值。设置不保存，每次启动都是彩色。
+              </p>
+
+              <p><strong>参数</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>名称
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>on</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>true 拨到彩色，false 拨到单色
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>结果</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>字段
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>on</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>设置之后开关的位置
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>错误码</strong>：无专有错误码（参数不合格返回 <code>core.invalidParams</code>）
+              </p>
+
+              <p><strong>示例</strong>
+              </p>
+
+              <p>在 VS Code 的命令“FCDEV：调用调试请求”里输入：
+              </p>
+
+              <div class="code">
+                <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>runtime.setColorSwitch on=&#x3C;boolean></span></span>
 <span class="line"><span></span></span></code></pre>
               </div>
 

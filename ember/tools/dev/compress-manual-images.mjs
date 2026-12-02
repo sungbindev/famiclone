@@ -27,7 +27,7 @@ const WIDTH = 640;
 /** 整窗截图的裁剪区域（宽 640 图上的像素）：只留主体，去掉黑屏与无关边栏。 */
 const CROPS = {
   'menu-file.png': [0, 0, 370, 235],
-  'menu-settings.png': [180, 0, 310, 290],
+  'menu-settings.png': [180, 0, 310, 320],
   'panel-run.png': [0, 487, 640, 121],
   'panel-devices.png': [0, 418, 640, 190],
   'keyboard-exclusive.png': [280, 445, 360, 120],

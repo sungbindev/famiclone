@@ -375,7 +375,7 @@
                           <td>设置
                           </td>
 
-                          <td>手柄设置、机型与 ROM、mapper 插件、首选项、画面尺寸、全屏、窗口始终置顶
+                          <td>手柄设置、机型与 ROM、mapper 插件、首选项、画面尺寸、画面色彩、全屏、窗口始终置顶
                           </td>
 
                         </tr>
@@ -395,18 +395,21 @@
                     </table>
                   </div>
 
-                  <p><img src="../assets/manual-img/menu-settings.webp" alt="设置菜单：首选项、手柄设置、机型与 ROM、mapper 插件、画面尺寸、全屏、窗口始终置顶" loading="lazy">
+                  <p><img src="../assets/manual-img/menu-settings.webp" alt="设置菜单：首选项、手柄设置、机型与 ROM、mapper 插件、画面尺寸、画面色彩、全屏、窗口始终置顶" loading="lazy">
                   </p>
 
                   <ul>
 
-                    <li>“机器”菜单里的“静音”和“接入 Family BASIC 键盘”是勾选项；“设置”菜单里的“全屏”（快捷键 <code>F11</code>，全屏时只显示画面，再按 <code>F11</code> 回到窗口）和“窗口始终置顶”也是勾选项，“窗口始终置顶”会被记住，下次启动仍然置顶，再点一次取消。
+                    <li>“机器”菜单里的“静音”“接入 Family BASIC 键盘”和“彩色显示”是勾选项；“设置”菜单里的“全屏”（快捷键 <code>Ctrl+F11</code>，全屏时只显示画面，再按 <code>Ctrl+F11</code> 回到窗口）和“窗口始终置顶”也是勾选项，“窗口始终置顶”会被记住，下次启动仍然置顶，再点一次取消。
                     </li>
 
                     <li>“关闭卡带”只对卡带有效；用 ROM 开机的整机机型不涉及卡带。
                     </li>
 
                     <li>“设置”菜单里的“画面尺寸”有 1x、2x、3x 三项，点一项把窗口调成电视画面的 1 倍、2 倍或 3 倍大小（电视画面的一个像素对应屏幕上的 1、2 或 3 个像素），窗口大小不会被记住。窗口最小可以缩到 1x；窗口很小时，标题栏里放不下的“更新”按钮不显示，菜单名会在边界处被截断，面板里的按钮也不会换行，放不下的部分被窗口遮住，把窗口拉大就能看到。
+                    </li>
+
+                    <li>“设置”菜单里的“画面色彩”有“彩色”“绿屏”两项，选中的打对勾，选择会被记住，下次启动仍是这个选择，详见<a href="display-sound.html">画面与声音</a>。
                     </li>
 
                     <li>“机器→选择机型”里，不同品牌的机型之间有分隔线。
@@ -491,7 +494,7 @@
                           <td>开机或断电
                           </td>
 
-                          <td><code>F9</code>
+                          <td><code>Ctrl+F9</code>
                           </td>
 
                         </tr>
@@ -501,7 +504,7 @@
                           <td>暂停或继续
                           </td>
 
-                          <td><code>F8</code>
+                          <td><code>Ctrl+F8</code>
                           </td>
 
                         </tr>
@@ -511,7 +514,7 @@
                           <td>软复位
                           </td>
 
-                          <td><code>F7</code>
+                          <td><code>Ctrl+F7</code>
                           </td>
 
                         </tr>
@@ -521,7 +524,17 @@
                           <td>硬复位
                           </td>
 
-                          <td><code>Ctrl+F7</code>
+                          <td><code>Ctrl+Shift+F7</code>
+                          </td>
+
+                        </tr>
+
+                        <tr>
+
+                          <td>彩色显示（只有中华学习机可用）
+                          </td>
+
+                          <td><code>Ctrl+F12</code>
                           </td>
 
                         </tr>
@@ -531,7 +544,7 @@
                           <td>全屏
                           </td>
 
-                          <td><code>F11</code>
+                          <td><code>Ctrl+F11</code>
                           </td>
 
                         </tr>
@@ -556,7 +569,7 @@
                     <li>这些是默认快捷键，可以自己修改：点“设置→首选项”，选左侧的“快捷键”分组，见<a href="preferences.html">首选项</a>。修改后菜单里显示的快捷键随之改变。
                     </li>
 
-                    <li>焦点在文本输入框里时，不带 <code>Ctrl</code> 的快捷键（<code>F7</code>、<code>F8</code>、<code>F9</code>、<code>F11</code>）不触发，带 <code>Ctrl</code> 的照常触发。
+                    <li>快捷键必须带 <code>Ctrl</code> 或 <code>Alt</code>，单按 <code>F1</code> 到 <code>F12</code> 不能作为快捷键，它们留给学习机里的程序。
                     </li>
 
                     <li>命令置灰时，对应的快捷键也不起作用。
@@ -573,7 +586,7 @@
                   <p>玩经典 FC 游戏时，Ember 不独占键盘：<code>F1</code> 到 <code>F24</code>、<code>Tab</code>、<code>Esc</code> 和带 <code>Ctrl</code>、<code>Alt</code>、<code>Meta</code> 的组合键不会送给游戏，留给 Ember 的快捷键和菜单（<code>Alt+F</code> 等）；其余按键照常送给游戏。
                   </p>
 
-                  <p>在 Windows 上，运行学习机（包括金字塔学习机、裕兴学习机、邦谷学习机与中华学习机）或苹果 II，或者接入了 Family BASIC 键盘时，画面获得焦点期间 Ember 会独占键盘：所有物理按键，包括 Esc、Tab、其余 F 键以及带 Ctrl、Alt 的组合，都只交给模拟的机器，Ember 收不到，所以这时 <code>F7</code>、<code>F8</code> 等快捷键和 <code>Alt</code> 加字母的菜单键都不生效，要用鼠标操作菜单和面板按钮；只有 <code>F9</code>、<code>F10</code>、<code>F11</code>、<code>F12</code> 始终留给 Ember（学习机的键盘没有这几个键），所以 <code>F9</code> 开机与断电、<code>F11</code> 全屏任何时候都有效；自己改过的快捷键也一样，只有设成这四个键的才在独占时有效。画面右下角的提示框会提醒“键盘已被机器独占，快捷键无效”。
+                  <p>在 Windows 上，运行学习机（包括金字塔学习机、裕兴学习机、邦谷学习机与中华学习机）或苹果 II，或者接入了 Family BASIC 键盘时，画面获得焦点期间 Ember 会独占键盘：所有物理按键，包括 Esc、Tab 和直接按的 <code>F1</code> 到 <code>F12</code>，都交给模拟的机器，所以 <code>Alt</code> 加字母的菜单键不生效，要用鼠标操作菜单和面板按钮；只有带 <code>Ctrl</code> 或 <code>Alt</code>、且已经设为 Ember 快捷键的组合例外，如 <code>Ctrl+F9</code> 开机与断电、<code>Ctrl+F11</code> 全屏，它们任何时候都有效，不会送给机器；没有设为快捷键的组合（如 <code>Ctrl+C</code>）和只带 <code>Shift</code> 的组合（如 <code>Shift+F1</code>）仍照常送给机器。自己改过的快捷键也一样。画面右下角的提示框会提醒“键盘已被机器独占，仅 Ctrl、Alt 组合快捷键有效”。
                   </p>
                 </div>
                 <div class="manual-figure__pic">
@@ -601,7 +614,7 @@
               <h2 id="全屏">全屏
               </h2>
 
-              <p>按 <code>F11</code> 进入或退出全屏，全屏时只显示画面。所有机型的键盘最高只到 <code>F8</code>，<code>F9</code> 到 <code>F12</code> 始终留给 Ember，所以键盘被机器独占时 <code>F11</code> 也有效。
+              <p>按 <code>Ctrl+F11</code> 进入或退出全屏，全屏时只显示画面。键盘被机器独占时它也有效。
               </p>
 
               <p>全屏时画面默认保持比例，四周留黑边；想让画面铺满整个显示器，在“设置→首选项”的“画面”分组里把“全屏时的画面”改成“拉伸铺满”，见<a href="display-sound.html">画面与声音</a>。

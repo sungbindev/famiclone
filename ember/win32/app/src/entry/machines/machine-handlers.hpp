@@ -25,6 +25,8 @@ struct MachineDependencies {
   contracts::FileDialog& dialog;
   contracts::OpenableDirectory& romDirectory;
   contracts::RomArchiveSource& romArchive;
+  /** ROM 目录的路径（UTF-8）：选择 ROM 文件的窗口固定从它打开。 */
+  std::string romDirectoryPath;
 };
 
 /** 创建 machines 模块的处理函数。 */

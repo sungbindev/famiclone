@@ -46,7 +46,7 @@ struct Fixture {
 
   Fixture() {
     router.add(entry::createCartridgeHandlers({core, dialog, dropped, recent}));
-    router.add(entry::createMachineHandlers({core, dialog, romDirectory, romArchive}));
+    router.add(entry::createMachineHandlers({core, dialog, romDirectory, romArchive, "D:\\data\\roms"}));
     router.add(entry::createMapperHandlers({core, dialog}));
     router.add(entry::createMediaHandlers({core, dialog, dropped, directories}));
     router.add(entry::createPreferenceHandlers({dialog}));
@@ -255,6 +255,7 @@ TEST(MachineHandlers, OpenRomPassesTheMachineAndThePickedFileToTheCore) {
   EXPECT_EQ(reply.result["machine"]["id"], "sb2000");
   EXPECT_EQ(f.core.calls[0].params, json({{"machine", "sb2000"}, {"path", "D:\\rom\\sb2000_bios.rom"}}));
   EXPECT_EQ(f.dialog.fileCalls[0].purpose, "rom");
+  EXPECT_EQ(f.dialog.fileCalls[0].fixedDirectory, "D:\\data\\roms") << "选择 ROM 文件的窗口固定从 ROM 目录打开";
   EXPECT_EQ(f.dialog.fileCalls[0].filters[0].extensions, (std::vector<std::string>{"rom"}));
 }
 

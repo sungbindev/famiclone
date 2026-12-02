@@ -31,6 +31,8 @@ class HttpRomArchive final : public contracts::RomArchiveSource {
     std::string url;
     /** 下载与解包用的临时目录（用户数据目录下）；discard 删除它。 */
     std::filesystem::path staging;
+    /** ROM 目录：解出的全部 ROM 文件都保存进它，用户之后替换时可以选其中任一版本。 */
+    std::filesystem::path library;
   };
 
   /** @param openArchive 开包的工厂（资源包契约的实现，组装根注入）；本模块不引用 zip 实现。 */

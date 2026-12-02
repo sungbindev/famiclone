@@ -31,8 +31,8 @@ platform::FileDialogRequest toRequest(const contracts::FileDialogOptions& option
 RememberingFileDialog::RememberingFileDialog(const platform::SystemDialogs& dialogs, contracts::LastDirectoriesService& memory) : dialogs_(dialogs), memory_(memory) {}
 
 std::optional<std::string> RememberingFileDialog::pickFile(const contracts::FileDialogOptions& options) {
-  const auto path = dialogs_.pickFile(toRequest(options, memory_.get(options.purpose)));
-  if (path) memory_.set(options.purpose, parentDirectory(*path));
+  const auto path = dialogs_.pickFile(toRequest(options, options.fixedDirectory ? options.fixedDirectory : memory_.get(options.purpose)));
+  if (path && !options.fixedDirectory) memory_.set(options.purpose, parentDirectory(*path));
   return path;
 }
 

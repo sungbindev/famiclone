@@ -85,7 +85,7 @@ struct Scene {
   }
 
   infra::HttpRomArchive::Options options() {
-    return infra::HttpRomArchive::Options{"http://127.0.0.1:" + std::to_string(server.port()) + "/roms.zip", directory.path() / "staging"};
+    return infra::HttpRomArchive::Options{"http://127.0.0.1:" + std::to_string(server.port()) + "/roms.zip", directory.path() / "staging", directory.path() / "roms"};
   }
 
   /** 发起一次下载并等结果。 */
@@ -117,6 +117,10 @@ TEST(HttpRomArchive, DownloadsThroughTheInjectedOpenerAndUnpacksOnlyPlainRomFile
   }
   source.discard();
   EXPECT_FALSE(std::filesystem::exists(s.directory.path() / "staging"));
+  // 解出的全部 ROM 都保存在 ROM 目录里，不随临时目录一起删除
+  EXPECT_TRUE(std::filesystem::exists(s.directory.path() / "roms" / "sb2000.rom"));
+  EXPECT_TRUE(std::filesystem::exists(s.directory.path() / "roms" / "yuxing.rom"));
+  EXPECT_FALSE(std::filesystem::exists(s.directory.path() / "roms" / "notes.txt"));
 }
 
 TEST(HttpRomArchive, ABadPackFailsWithTheFormatError) {

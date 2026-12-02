@@ -90,6 +90,17 @@ TEST(ShellState, RejectsMalformedFields) {
   EXPECT_EQ(ok.layout.autoCollapseOffPanels.size(), 2u);
 }
 
+TEST(ShellState, ScreenColorIsSavedAsAWordAndAnythingElseMeansColor) {
+  EXPECT_EQ(parseShellState(json::object()).layout.screenColor, ScreenColor::Color);
+  EXPECT_EQ(parseShellState({{"layout", {{"screenColor", "green"}}}}).layout.screenColor, ScreenColor::Green);
+  EXPECT_EQ(parseShellState({{"layout", {{"screenColor", "color"}}}}).layout.screenColor, ScreenColor::Color);
+  for (const json& broken : {json("amber"), json(1), json(nullptr)}) EXPECT_EQ(parseShellState({{"layout", {{"screenColor", broken}}}}).layout.screenColor, ScreenColor::Color);
+  ShellState state;
+  state.layout.screenColor = ScreenColor::Green;
+  EXPECT_EQ(toJson(state)["layout"]["screenColor"], "green");
+  EXPECT_EQ(parseShellState(toJson(state)).layout.screenColor, ScreenColor::Green);
+}
+
 TEST(ShellState, SerialisesToTheSameFormat) {
   ShellState state;
   state.layout.selectedMachine = "fc";

@@ -15,7 +15,7 @@
 
 namespace ember::win32::logic {
 
-contracts::ShellModule createShellModule() {
+contracts::ShellModule createShellModule(const contracts::ShellStateService& state) {
   using contracts::ShellApi;
   using contracts::ShellCommandDefinition;
   using contracts::ShellMenuItemDefinition;
@@ -61,6 +61,26 @@ contracts::ShellModule createShellModule() {
     return entries;
   }};
   module.menuItems.push_back(std::move(screenSizeItem));
+
+  // “画面色彩”子菜单：彩色与绿屏二选一，选中的打对勾，取值保存在界面状态里
+  ShellMenuItemDefinition screenColorItem;
+  screenColorItem.menu = "settings";
+  screenColorItem.submenu = contracts::ShellSubmenuDefinition{kShellScreenColorSubmenu, "画面色彩", [&state] {
+    const shared::ScreenColor current = state.get().layout.screenColor;
+    std::vector<contracts::ShellSubmenuEntry> entries;
+    const auto add = [&entries, current](const char* id, const char* label, shared::ScreenColor color) {
+      contracts::ShellSubmenuEntry entry;
+      entry.id = id;
+      entry.label = label;
+      entry.checked = current == color;
+      entry.run = [color](ShellApi& shell) { shell.setScreenColor(color); };
+      entries.push_back(std::move(entry));
+    };
+    add("color", "彩色", shared::ScreenColor::Color);
+    add("green", "绿屏", shared::ScreenColor::Green);
+    return entries;
+  }};
+  module.menuItems.push_back(std::move(screenColorItem));
 
   ShellMenuItemDefinition fullScreenItem;
   fullScreenItem.menu = "settings";

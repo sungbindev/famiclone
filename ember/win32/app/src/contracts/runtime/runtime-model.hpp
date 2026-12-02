@@ -38,6 +38,8 @@ struct ScreenSettings {
   shared::ScreenAspect aspect{shared::kDefaultScreenAspect};
   shared::ScreenScaling scaling{shared::kDefaultScreenScaling};
   shared::ScreenFilter filter{shared::kDefaultScreenFilter};
+  /** 画面色彩：不在首选项里，取自界面状态（设置→画面色彩）。 */
+  shared::ScreenColor color{shared::kDefaultScreenColor};
   bool showAllLines{true};
   /** 全屏时画面拉伸铺满整个显示器（不保持比例）；窗口模式不受影响。 */
   bool fullScreenStretch{false};

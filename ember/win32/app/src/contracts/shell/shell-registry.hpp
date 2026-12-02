@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "contracts/shell/dropped-files.hpp"
+#include "shared/screen/screen-layout.hpp"
 
 namespace ember::win32::contracts {
 
@@ -87,6 +88,8 @@ class ShellApi {
   virtual void toggleAlwaysOnTop() = 0;
   /** 把窗口调成画面为 1 倍、2 倍、3 倍尺寸的大小（电视画面的像素按整数倍显示）；全屏时不处理。 */
   virtual void setScreenSize(int multiple) = 0;
+  /** 设置画面色彩（彩色或绿屏）并保存。 */
+  virtual void setScreenColor(shared::ScreenColor color) = 0;
   /** 退出应用。 */
   virtual void quit() = 0;
   /** 执行命令；命令不存在或当前不可用时什么都不做。 */

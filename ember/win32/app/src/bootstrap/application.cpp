@@ -220,6 +220,8 @@ class ForwardingWindowControl final : public contracts::ShellWindowControl {
   std::function<void()> onQuit;
   /** 把窗口调成画面为整数倍尺寸的大小；窗口创建后才有值。 */
   std::function<void(int)> onScreenSize;
+  /** 设置画面色彩并保存：运行控制器创建后才有值。 */
+  std::function<void(shared::ScreenColor)> onScreenColor;
   void toggleFullScreen() override {
     if (target != nullptr) target->toggleFullScreen();
   }
@@ -228,6 +230,9 @@ class ForwardingWindowControl final : public contracts::ShellWindowControl {
   }
   void setScreenSize(int multiple) override {
     if (onScreenSize) onScreenSize(multiple);
+  }
+  void setScreenColor(shared::ScreenColor color) override {
+    if (onScreenColor) onScreenColor(color);
   }
   void quit() override {
     if (onQuit) onQuit();
@@ -418,6 +423,7 @@ int runApplication(const shared::LaunchArguments& launch) {
     logic::GamepadSettingsController gamepadSettings(router, core, gamepadReader);
     logic::DebugController debug(router, core);
     ForwardingWindowControl windowControl;
+    windowControl.onScreenColor = [&runtime](shared::ScreenColor color) { runtime.setScreenColor(color); };
     ForwardingNotifier notifier;
     // 边框与阴影：Windows 11 用系统的（圆角、阴影、边框色由 DWM 画），其余系统自绘；环境变量 EMBER_WIN_FRAME=custom 或 system 可以强制选择（开发期验证用）；主窗口与对话框窗口用同一种
     const auto frameChoice = platform::environmentVariable("EMBER_WIN_FRAME");
@@ -425,7 +431,7 @@ int runApplication(const shared::LaunchArguments& launch) {
     confirmation.setCustomFrame(customFrame);
     confirmation.setLogo([] { return std::make_unique<ui::AppLogo>(platform::renderAppIcon); });
     DialogHost dialogs([&mainWindow]() -> void* { return mainWindow; }, [&ui](std::function<void()> task) { ui.post(std::move(task)); }, customFrame);
-    auto registry = logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(runtime), logic::createMediaModule(media), logic::createFileManagerModule(fileManager), logic::createDebugModule(debug), logic::createPreferencesModule(preferencesController, userDataController), logic::createInputModule(gamepadSettings), logic::createMachinesModule(romController), logic::createMappersModule(mappersController), logic::createSystemModule(router, updateController, aboutController)});
+    auto registry = logic::buildShellRegistry({logic::createShellModule(shellState), logic::createRuntimeModule(runtime), logic::createMediaModule(media), logic::createFileManagerModule(fileManager), logic::createDebugModule(debug), logic::createPreferencesModule(preferencesController, userDataController), logic::createInputModule(gamepadSettings), logic::createMachinesModule(romController), logic::createMappersModule(mappersController), logic::createSystemModule(router, updateController, aboutController)});
     dialogs.setDefinitions(registry.dialogs);
     dialogs.setBody(logic::kMachinesDialogId, [&romController] { return std::make_unique<ui::MachinesContent>(romController); }, true);
     dialogs.setBody(logic::kGamepadSettingsDialogId, [&gamepadSettings] { return std::make_unique<ui::GamepadSettingsContent>(gamepadSettings); });

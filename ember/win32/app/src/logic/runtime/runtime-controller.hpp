@@ -67,6 +67,8 @@ class RuntimeController final : public contracts::RuntimeModel {
   // ---- 操作 ----
   /** 选择机型：只改已选机型并保存，不开机；已选机型已经是它时什么都不做。 */
   void selectMachine(const std::string& id);
+  /** 设置画面色彩并保存到界面状态；取值没有变化时什么都不做。 */
+  void setScreenColor(shared::ScreenColor color);
   /** “选择机型”菜单里选中一个整机机型：记住它并直接开机；已选的就是它且正在运行（通电，运行或暂停）时什么都不做，断电时点它则开机。 */
   void selectAndBootMachine(const std::string& id);
   /** 关闭（取出）卡带；没有卡带时什么都不做。 */

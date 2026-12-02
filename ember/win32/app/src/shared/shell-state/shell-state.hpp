@@ -1,7 +1,9 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：shell-state.hpp
- * 说明：界面状态的类型、默认值与校验：窗口是否始终置顶、媒体库是否开着、上次选择的机型、手动关掉“自动收缩”的底部面板、用户修改过的快捷键、上次显示更新记录时的应用版本、媒体库的目录。
+ * 说明：界面状态的类型、默认值与校验：窗口是否始终置顶、画面色彩、
+ *       媒体库是否开着、上次选择的机型、手动关掉“自动收缩”的底部面板、
+ *       用户修改过的快捷键、上次显示更新记录时的应用版本、媒体库的目录。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -19,6 +21,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "shared/screen/screen-layout.hpp"
+
 namespace ember::win32::shared {
 
 /** 外壳需要保存的选择。 */
@@ -29,6 +33,8 @@ struct ShellLayout {
   std::vector<std::string> autoCollapseOffPanels;
   /** 窗口是否始终置顶，下次启动沿用；没保存过为 false。 */
   bool alwaysOnTop{false};
+  /** 画面色彩（设置→画面色彩），下次启动沿用；没保存过为彩色。 */
+  ScreenColor screenColor{kDefaultScreenColor};
   /** “媒体库”对话框是否开着，下次启动沿用（开着就同时打开）；没保存过为 false。 */
   bool fileManagerOpen{false};
   /** 用户修改过的快捷键：命令标识到快捷键文字，空串表示清除；没有修改的命令不在里面。 */

@@ -53,11 +53,11 @@ ScreenHostAdapter::~ScreenHostAdapter() {
 
 void ScreenHostAdapter::setBounds(const shared::ScreenRect& rect) { window_->setBounds(rect); }
 
-void ScreenHostAdapter::setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, bool showAllLines) {
+void ScreenHostAdapter::setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, shared::ScreenColor color, bool showAllLines) {
   aspect_ = aspect;
   scaling_ = scaling;
   cropLines_ = shared::cropLinesFor(showAllLines);
-  window_->setView(aspect, scaling, filter, cropLines_);
+  window_->setView(aspect, scaling, filter, color, cropLines_);
 }
 
 double ScreenHostAdapter::nominalRatio() const { return shared::nominalScreenRatio(aspect_, cropLines_); }

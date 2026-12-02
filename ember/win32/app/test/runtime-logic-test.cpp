@@ -548,6 +548,30 @@ TEST(RuntimeController, ScreenFilterFollowsThePreference) {
   EXPECT_EQ(f.controller.view().screen.filter, shared::ScreenFilter::Smooth);
 }
 
+TEST(RuntimeController, ScreenColorIsKeptInTheShellStateAndNotInThePreferences) {
+  RuntimeFixture f;
+  f.state.state.layout.screenColor = shared::ScreenColor::Green;
+  f.reply("preferences.list", {{"settings", json::array({{{"id", "display.aspect"}, {"value", "4:3"}}})}});
+  f.attach();
+  // 启动时沿用上次保存的，读首选项不会把它冲掉
+  EXPECT_EQ(f.controller.view().screen.color, shared::ScreenColor::Green);
+  int changes = 0;
+  const auto stop = f.controller.subscribe([&changes] { ++changes; });
+  const int saved = f.state.layoutUpdates;
+  f.controller.setScreenColor(shared::ScreenColor::Color);
+  EXPECT_EQ(f.controller.view().screen.color, shared::ScreenColor::Color);
+  EXPECT_EQ(f.state.state.layout.screenColor, shared::ScreenColor::Color);
+  EXPECT_EQ(f.state.layoutUpdates, saved + 1);
+  EXPECT_EQ(changes, 1);
+  // 取值没有变化时不保存也不通知
+  f.controller.setScreenColor(shared::ScreenColor::Color);
+  EXPECT_EQ(f.state.layoutUpdates, saved + 1);
+  EXPECT_EQ(changes, 1);
+  f.core.emitEvent("preferences.changed", {{"id", "display.aspect"}, {"value", "8:7"}});
+  EXPECT_EQ(f.controller.view().screen.color, shared::ScreenColor::Color);
+  stop();
+}
+
 TEST(RuntimeController, KeyboardIsExclusiveOnlyForHandheldMachinesOrTheFamilyKeyboard) {
   RuntimeFixture f;
   f.reply("runtime.status", statusJson("on", "running", "fc", false, "a.nes"));
@@ -627,7 +651,7 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   test::FakeNotifier notifier;
   test::FakeDroppedFiles dropped;
   test::FakeShellTimer timer;
-  logic::ShellController shell(logic::buildShellRegistry({logic::createShellModule(), logic::createRuntimeModule(f.controller)}), window, dialogs, notifier, f.state, dropped, timer);
+  logic::ShellController shell(logic::buildShellRegistry({logic::createShellModule(f.state), logic::createRuntimeModule(f.controller)}), window, dialogs, notifier, f.state, dropped, timer);
   shell.attachModules();
   const auto& registry = shell.registry();
   EXPECT_EQ(registry.screenOwner, "runtime");
@@ -663,7 +687,7 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   EXPECT_EQ(menus[1].items[7].label, "彩色显示");
   EXPECT_TRUE(menus[1].items[7].disabled) << "没有彩色/单色开关的机器上置灰";
   // “设置”菜单里没有“画面效果”（只在首选项里设置）
-  ASSERT_EQ(menus[2].items.size(), 3U);
+  ASSERT_EQ(menus[2].items.size(), 4U);
   for (const auto& item : menus[2].items) EXPECT_NE(item.label, "画面效果");
   const auto host = shell.statusItems(false);
   ASSERT_EQ(host.size(), 2U);

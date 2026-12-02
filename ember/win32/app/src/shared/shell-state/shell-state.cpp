@@ -97,6 +97,11 @@ ShellState parseShellState(const nlohmann::json& raw) {
       if (auto panels = parsePanelList(layout["autoCollapseOffPanels"])) state.layout.autoCollapseOffPanels = std::move(*panels);
     }
     if (layout.contains("alwaysOnTop") && layout["alwaysOnTop"].is_boolean()) state.layout.alwaysOnTop = layout["alwaysOnTop"].get<bool>();
+    if (layout.contains("screenColor") && layout["screenColor"].is_string()) {
+      const std::string color = layout["screenColor"].get<std::string>();
+      if (color == "green") state.layout.screenColor = ScreenColor::Green;
+      else if (color == "color") state.layout.screenColor = ScreenColor::Color;
+    }
     if (layout.contains("fileManagerOpen") && layout["fileManagerOpen"].is_boolean()) state.layout.fileManagerOpen = layout["fileManagerOpen"].get<bool>();
     if (layout.contains("keybindings")) state.layout.keybindings = parseKeybindings(layout["keybindings"]);
   }
@@ -111,6 +116,7 @@ nlohmann::json toJson(const ShellState& state) {
   nlohmann::json layout{{"selectedMachine", state.layout.selectedMachine ? nlohmann::json(*state.layout.selectedMachine) : nlohmann::json(nullptr)},
                         {"autoCollapseOffPanels", state.layout.autoCollapseOffPanels},
                         {"alwaysOnTop", state.layout.alwaysOnTop},
+                        {"screenColor", state.layout.screenColor == ScreenColor::Green ? "green" : "color"},
                         {"fileManagerOpen", state.layout.fileManagerOpen},
                         {"keybindings", state.layout.keybindings}};
   return {{"layout", layout},

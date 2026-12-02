@@ -94,7 +94,7 @@ double ScreenWidget::edgeInset(double border, double scale) {
   return std::max(1.0, std::ceil(border * scale - 1e-6)) / scale;
 }
 
-void ScreenWidget::applyView() { host_.setView(view_.screen.aspect, stretching() ? shared::ScreenScaling::Stretch : view_.screen.scaling, view_.screen.filter, view_.screen.showAllLines); }
+void ScreenWidget::applyView() { host_.setView(view_.screen.aspect, stretching() ? shared::ScreenScaling::Stretch : view_.screen.scaling, view_.screen.filter, view_.screen.color, view_.screen.showAllLines); }
 
 void ScreenWidget::arrange(const rujian::ui::Rect& bounds) {
   Widget::arrange(bounds);

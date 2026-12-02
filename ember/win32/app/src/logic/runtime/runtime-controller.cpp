@@ -63,6 +63,7 @@ contracts::RuntimeView RuntimeController::view() const {
   result.exclusiveKeyboard = exclusiveKeyboard(familyKeyboard_, status_);
   result.resetCount = resetCount_;
   result.screen = screen_;
+  result.screen.color = state_.get().layout.screenColor;
   return result;
 }
 
@@ -155,6 +156,14 @@ void RuntimeController::selectMachine(const std::string& id) {
   selectedMachine_ = id;
   shared::ShellLayout layout = state_.get().layout;
   layout.selectedMachine = id;
+  state_.updateLayout(layout);
+  changed();
+}
+
+void RuntimeController::setScreenColor(shared::ScreenColor color) {
+  if (state_.get().layout.screenColor == color) return;
+  shared::ShellLayout layout = state_.get().layout;
+  layout.screenColor = color;
   state_.updateLayout(layout);
   changed();
 }

@@ -62,9 +62,9 @@ TEST(ScreenWindow, CreatesShowsFramesAndOverlaysWithoutErrors) {
   std::vector<std::uint32_t> frame(256 * 240, 0xff0000ffU);
   screen->setFrame(frame.data(), 256, 240);
   screen->setFrameVisible(true);
-  screen->setView(shared::ScreenAspect::Ratio4x3, shared::ScreenScaling::Integer, shared::ScreenFilter::Smooth, 8);
+  screen->setView(shared::ScreenAspect::Ratio4x3, shared::ScreenScaling::Integer, shared::ScreenFilter::Smooth, shared::ScreenColor::Green, 8);
   screen->render();
-  screen->setView(shared::ScreenAspect::Ratio8x7, shared::ScreenScaling::Fit, shared::ScreenFilter::Pixel, 0);
+  screen->setView(shared::ScreenAspect::Ratio8x7, shared::ScreenScaling::Fit, shared::ScreenFilter::Pixel, shared::ScreenColor::Color, 0);
   screen->render();
   // 帧的大小变化（学习机的画面比 FC 大）
   std::vector<std::uint32_t> large(640 * 480, 0xff00ff00U);
@@ -72,6 +72,9 @@ TEST(ScreenWindow, CreatesShowsFramesAndOverlaysWithoutErrors) {
   screen->render();
   std::vector<std::uint8_t> overlay(320 * 300 * 4, 0x80);
   screen->setOverlay(overlay.data(), 320, 300, {shared::ScreenRect{100, 200, 200, 80}, shared::ScreenRect{100, 100, 200, 80}}, 6);
+  screen->render();
+  // 绿屏下提示框的毛玻璃也要能正常画出
+  screen->setView(shared::ScreenAspect::Ratio8x7, shared::ScreenScaling::Fit, shared::ScreenFilter::Pixel, shared::ScreenColor::Green, 0);
   screen->render();
   // 提示框超出画面、与画面不相交时不出错
   screen->setOverlay(overlay.data(), 320, 300, {shared::ScreenRect{300, 280, 100, 100}}, 6);

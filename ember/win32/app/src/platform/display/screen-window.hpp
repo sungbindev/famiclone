@@ -45,8 +45,8 @@ class ScreenWindow {
   /** 子窗口在屏幕上的矩形（屏幕坐标，设备像素）；还没有显示时宽高为 0。 */
   [[nodiscard]] shared::ScreenRect screenBounds() const;
 
-  /** 显示方式：画面比例、缩放方式、画面效果与上下各裁掉的行数。 */
-  void setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, int cropLines);
+  /** 显示方式：画面比例、缩放方式、画面效果、画面色彩与上下各裁掉的行数。 */
+  void setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, shared::ScreenColor color, int cropLines);
 
   /**
    * 上传新的一帧（只上传，要调用 render 才显示）。

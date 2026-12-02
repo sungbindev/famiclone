@@ -63,6 +63,7 @@ class ShellController final : public contracts::ShellApi, public contracts::Shel
   void toggleFullScreen() override;
   void toggleAlwaysOnTop() override;
   void setScreenSize(int multiple) override;
+  void setScreenColor(shared::ScreenColor color) override;
   void quit() override;
   void runCommand(const std::string& commandId) override;
   void refreshCommands() override;

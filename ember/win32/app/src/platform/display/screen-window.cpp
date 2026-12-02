@@ -55,6 +55,7 @@ struct ScreenWindow::Impl {
   ComPtr<ID3D11RenderTargetView> renderTarget;
   ComPtr<ID3D11VertexShader> vertexShader;
   ComPtr<ID3D11PixelShader> pixelShader;
+  ComPtr<ID3D11PixelShader> greenShader;
   ComPtr<ID3D11PixelShader> glassShader;
   ComPtr<ID3D11Buffer> glassConstants;
   ComPtr<ID3D11InputLayout> inputLayout;
@@ -77,6 +78,7 @@ struct ScreenWindow::Impl {
   shared::ScreenAspect aspect{shared::kDefaultScreenAspect};
   shared::ScreenScaling scaling{shared::kDefaultScreenScaling};
   shared::ScreenFilter filter{shared::kDefaultScreenFilter};
+  shared::ScreenColor color{shared::kDefaultScreenColor};
   int cropLines{0};
   shared::ScreenRect rect;
   UINT swapWidth{0};
@@ -138,9 +140,10 @@ struct ScreenWindow::Impl {
   void createResources() {
     check(device->CreateVertexShader(kScreenVertexShader, kScreenVertexShaderSize, nullptr, &vertexShader), "顶点着色器");
     check(device->CreatePixelShader(kScreenPixelShader, kScreenPixelShaderSize, nullptr, &pixelShader), "像素着色器");
+    check(device->CreatePixelShader(kScreenGreenShader, kScreenGreenShaderSize, nullptr, &greenShader), "绿屏着色器");
     check(device->CreatePixelShader(kScreenGlassShader, kScreenGlassShaderSize, nullptr, &glassShader), "毛玻璃着色器");
     D3D11_BUFFER_DESC constantDescription{};
-    constantDescription.ByteWidth = sizeof(float) * 12;
+    constantDescription.ByteWidth = sizeof(float) * 16;
     constantDescription.Usage = D3D11_USAGE_DYNAMIC;
     constantDescription.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     constantDescription.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -274,6 +277,9 @@ struct ScreenWindow::Impl {
     params[9] = static_cast<float>(box.height) / 2.0f - radius;
     params[10] = radius;
     params[11] = 0.0f;
+    // 绿屏时模糊后的画面也要是绿的，否则提示框下会透出彩色
+    params[12] = color == shared::ScreenColor::Green ? 1.0f : 0.0f;
+    params[13] = params[14] = params[15] = 0.0f;
     context->Unmap(glassConstants.Get(), 0);
     ID3D11Buffer* constants[] = {glassConstants.Get()};
     context->PSSetConstantBuffers(0, 1, constants);
@@ -307,7 +313,10 @@ struct ScreenWindow::Impl {
         const float top = static_cast<float>(cropLines) / static_cast<float>(frameHeight);
         const float bottom = static_cast<float>(static_cast<int>(frameHeight) - cropLines) / static_cast<float>(frameHeight);
         const bool pixelated = scaling == shared::ScreenScaling::Integer || filter == shared::ScreenFilter::Pixel;
+        context->PSSetShader(color == shared::ScreenColor::Green ? greenShader.Get() : pixelShader.Get(), nullptr, 0);
         draw(frameView.Get(), pixelated ? pointSampler.Get() : linearSampler.Get(), opaqueBlend.Get(), video, 0.0f, 1.0f, top, bottom);
+        // 提示位图不能被绿屏着色器处理
+        context->PSSetShader(pixelShader.Get(), nullptr, 0);
         if (overlayView) {
           for (const auto& box : glass) drawGlass(box, video, top, bottom);
         }
@@ -367,11 +376,12 @@ shared::ScreenRect ScreenWindow::screenBounds() const {
   return shared::ScreenRect{area.left, area.top, area.right - area.left, area.bottom - area.top};
 }
 
-void ScreenWindow::setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, int cropLines) {
-  if (impl_->aspect == aspect && impl_->scaling == scaling && impl_->filter == filter && impl_->cropLines == cropLines) return;
+void ScreenWindow::setView(shared::ScreenAspect aspect, shared::ScreenScaling scaling, shared::ScreenFilter filter, shared::ScreenColor color, int cropLines) {
+  if (impl_->aspect == aspect && impl_->scaling == scaling && impl_->filter == filter && impl_->color == color && impl_->cropLines == cropLines) return;
   impl_->aspect = aspect;
   impl_->scaling = scaling;
   impl_->filter = filter;
+  impl_->color = color;
   impl_->cropLines = cropLines;
   impl_->render();
 }

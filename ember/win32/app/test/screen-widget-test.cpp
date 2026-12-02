@@ -35,7 +35,7 @@ using rujian::ui::Point;
 class FakeScreenHost final : public contracts::ScreenHost {
  public:
   void setBounds(const shared::ScreenRect& rect) override { rect_ = rect; }
-  void setView(shared::ScreenAspect, shared::ScreenScaling, shared::ScreenFilter, bool) override {}
+  void setView(shared::ScreenAspect, shared::ScreenScaling, shared::ScreenFilter, shared::ScreenColor color, bool) override { color_ = color; }
   [[nodiscard]] double nominalRatio() const override { return 1.0; }
   void setFrameVisible(bool) override {}
   void setOverlay(const std::uint8_t*, int, int, const std::vector<shared::ScreenRect>&, int) override {}
@@ -61,9 +61,12 @@ class FakeScreenHost final : public contracts::ScreenHost {
     if (onCursorLost_) onCursorLost_();
   }
   [[nodiscard]] bool captured() const { return captured_; }
+  /** 最近一次收到的画面色彩。 */
+  [[nodiscard]] shared::ScreenColor color() const { return color_; }
 
  private:
   shared::ScreenRect rect_;
+  shared::ScreenColor color_{shared::kDefaultScreenColor};
   bool captured_{false};
   std::function<void()> onReleased_;
   std::function<void()> onCursorLost_;
@@ -198,6 +201,14 @@ TEST(ScreenWidgetMouse, TurningOffTheSettingReleasesTheCapture) {
   f.model.current.capturesMouse = false;
   f.model.notify();
   EXPECT_FALSE(f.host.captured());
+}
+
+TEST(ScreenWidgetView, TheScreenColorGoesToTheHostAndFollowsTheModel) {
+  Fixture f(false);
+  EXPECT_EQ(f.host.color(), shared::ScreenColor::Color);
+  f.model.current.screen.color = shared::ScreenColor::Green;
+  f.model.notify();
+  EXPECT_EQ(f.host.color(), shared::ScreenColor::Green);
 }
 
 TEST(ScreenWidgetMouse, MachinesWithoutAMouseGetTheClicksDirectly) {

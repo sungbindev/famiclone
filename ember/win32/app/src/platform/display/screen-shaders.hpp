@@ -19,6 +19,8 @@ extern const unsigned char kScreenVertexShader[];
 extern const std::size_t kScreenVertexShaderSize;
 extern const unsigned char kScreenPixelShader[];
 extern const std::size_t kScreenPixelShaderSize;
+extern const unsigned char kScreenGreenShader[];
+extern const std::size_t kScreenGreenShaderSize;
 extern const unsigned char kScreenGlassShader[];
 extern const std::size_t kScreenGlassShaderSize;
 

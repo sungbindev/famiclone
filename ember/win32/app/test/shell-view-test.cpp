@@ -59,8 +59,8 @@ contracts::ShellModule animatedModule() {
   return module;
 }
 
-std::vector<contracts::ShellModule> sceneModules(logic::RuntimeController& controller, bool animated) {
-  std::vector<contracts::ShellModule> modules{logic::createShellModule(), logic::createRuntimeModule(controller)};
+std::vector<contracts::ShellModule> sceneModules(logic::RuntimeController& controller, const contracts::ShellStateService& state, bool animated) {
+  std::vector<contracts::ShellModule> modules{logic::createShellModule(state), logic::createRuntimeModule(controller)};
   if (animated) modules.push_back(animatedModule());
   return modules;
 }
@@ -81,7 +81,7 @@ struct Scene {
   ui::MainWindowView* view{nullptr};
   std::unique_ptr<ui::ShellView> shellView;
 
-  explicit Scene(bool animated = false) : shell(logic::buildShellRegistry(sceneModules(controller, animated)), window, dialogs, notifier, state, dropped, timer) {
+  explicit Scene(bool animated = false) : shell(logic::buildShellRegistry(sceneModules(controller, state, animated)), window, dialogs, notifier, state, dropped, timer) {
     core.replies["runtime.status"] = [](const json&) { return contracts::CoreReply::success(json{{"power", "off"}, {"mode", "paused"}, {"frame", 0}, {"cycles", 0}, {"speed", 1}, {"mouse", false}}); };
     core.replies["machines.list"] = [](const json&) { return contracts::CoreReply::success(json{{"machines", json::array()}}); };
     core.replies["cartridges.recent"] = [](const json&) { return contracts::CoreReply::success(json{{"items", json::array()}}); };

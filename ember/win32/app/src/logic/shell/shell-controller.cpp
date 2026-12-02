@@ -118,6 +118,8 @@ void ShellController::toggleAlwaysOnTop() { window_.toggleAlwaysOnTop(); }
 
 void ShellController::setScreenSize(int multiple) { window_.setScreenSize(multiple); }
 
+void ShellController::setScreenColor(shared::ScreenColor color) { window_.setScreenColor(color); }
+
 void ShellController::quit() { window_.quit(); }
 
 void ShellController::runCommand(const std::string& commandId) {

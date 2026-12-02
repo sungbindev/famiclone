@@ -86,14 +86,16 @@ TEST(ShellRegistry, CollectsEverythingAndKeepsTheShellsMenuItemsLast) {
   runtime.hasScreen = true;
   runtime.commands.push_back(command("runtime.open", "Ctrl+O"));
   runtime.menuItems.push_back(menuItem("file", "runtime.open"));
-  const auto registry = logic::buildShellRegistry({logic::createShellModule(), runtime});
+  test::FakeShellState state;
+  const auto registry = logic::buildShellRegistry({logic::createShellModule(state), runtime});
   EXPECT_EQ(registry.screenOwner, "runtime");
   EXPECT_EQ(registry.commands.size(), 4U);
-  ASSERT_EQ(registry.menuItems.size(), 5U);
+  ASSERT_EQ(registry.menuItems.size(), 6U);
   EXPECT_EQ(registry.menuItems[0].command, "runtime.open");
   EXPECT_EQ(registry.menuItems[1].submenu->id, "shell.screenSize");
-  EXPECT_EQ(registry.menuItems[2].command, "shell.toggleFullScreen");
-  EXPECT_EQ(registry.menuItems[3].command, "shell.toggleAlwaysOnTop");
+  EXPECT_EQ(registry.menuItems[2].submenu->id, "shell.screenColor");
+  EXPECT_EQ(registry.menuItems[3].command, "shell.toggleFullScreen");
+  EXPECT_EQ(registry.menuItems[4].command, "shell.toggleAlwaysOnTop");
   EXPECT_EQ(registry.shortcuts.at("Ctrl+F11"), "shell.toggleFullScreen");
 }
 
@@ -217,7 +219,7 @@ struct Fixture {
     sample.statusItems.push_back(host);
     sample.fileHandlers.push_back({"sample.cartridge", {"nes"}, [this](const contracts::DroppedFile& file) { lastDropped = file.name; }});
     sample.attach = [this](ShellApi&) { return std::function<void()>([this] { ++detached; }); };
-    controller = std::make_unique<logic::ShellController>(logic::buildShellRegistry({logic::createShellModule(), sample}), window, dialogs, notifier, state, dropped, timer);
+    controller = std::make_unique<logic::ShellController>(logic::buildShellRegistry({logic::createShellModule(state), sample}), window, dialogs, notifier, state, dropped, timer);
   }
 
   int detached{0};
@@ -245,23 +247,29 @@ TEST(ShellController, MenusShowNamesShortcutsStatesAndHideEmptyMenus) {
   EXPECT_EQ(menus[0].items[2].id, "shell.quit");
   EXPECT_TRUE(menus[0].items[2].separatorBefore);
   // 设置菜单的第一项是“画面尺寸”子菜单（列出 1x、2x、3x，菜单里第一项不画分隔线），
-  // 后面是“全屏”（快捷键 Ctrl+F11）与“窗口始终置顶”两个勾选项，紧跟前一项
-  ASSERT_EQ(menus[2].items.size(), 3U);
+  // 后面是“画面色彩”子菜单（彩色、绿屏，选中的打对勾）、“全屏”
+  // （快捷键 Ctrl+F11）与“窗口始终置顶”两个勾选项，紧跟前一项
+  ASSERT_EQ(menus[2].items.size(), 4U);
   EXPECT_EQ(menus[2].items[0].label, "画面尺寸");
   EXPECT_FALSE(menus[2].items[0].separatorBefore);
   ASSERT_EQ(menus[2].items[0].items.size(), 3U);
   EXPECT_EQ(menus[2].items[0].items[0].label, "1x");
   EXPECT_EQ(menus[2].items[0].items[2].label, "3x");
   EXPECT_FALSE(menus[2].items[0].items[0].checked.has_value());
-  EXPECT_EQ(menus[2].items[1].id, "shell.toggleFullScreen");
-  EXPECT_EQ(menus[2].items[1].shortcut, "Ctrl+F11");
+  EXPECT_EQ(menus[2].items[1].label, "画面色彩");
   EXPECT_FALSE(menus[2].items[1].separatorBefore);
-  ASSERT_TRUE(menus[2].items[1].checked.has_value());
-  EXPECT_FALSE(*menus[2].items[1].checked);
-  EXPECT_EQ(menus[2].items[2].id, "shell.toggleAlwaysOnTop");
+  ASSERT_EQ(menus[2].items[1].items.size(), 2U);
+  EXPECT_EQ(menus[2].items[1].items[0].label, "彩色");
+  EXPECT_EQ(menus[2].items[1].items[1].label, "绿屏");
+  EXPECT_EQ(menus[2].items[2].id, "shell.toggleFullScreen");
+  EXPECT_EQ(menus[2].items[2].shortcut, "Ctrl+F11");
   EXPECT_FALSE(menus[2].items[2].separatorBefore);
   ASSERT_TRUE(menus[2].items[2].checked.has_value());
   EXPECT_FALSE(*menus[2].items[2].checked);
+  EXPECT_EQ(menus[2].items[3].id, "shell.toggleAlwaysOnTop");
+  EXPECT_FALSE(menus[2].items[3].separatorBefore);
+  ASSERT_TRUE(menus[2].items[3].checked.has_value());
+  EXPECT_FALSE(*menus[2].items[3].checked);
   f.powered = true;
   EXPECT_EQ(f.controller->menus()[1].items[0].label, "断电");
 }
@@ -329,9 +337,27 @@ TEST(ShellController, FullScreenAndTopmostGoThroughTheWindowAndFollowItsState) {
   f.controller->setOnChanged([&changes] { ++changes; });
   f.controller->setWindowState(true, true);
   EXPECT_TRUE(f.controller->fullScreen());
-  EXPECT_TRUE(*f.controller->menus()[2].items[0].checked);
+  EXPECT_TRUE(*f.controller->menus()[2].items[2].checked);
   f.controller->setWindowState(true, true);
   EXPECT_EQ(changes, 1);
+}
+
+TEST(ShellController, ScreenColorMenuFollowsTheSavedStateAndHandsTheChoiceToTheWindow) {
+  Fixture f;
+  const auto colorMenu = [&f] { return f.controller->menus()[2].items[1]; };
+  EXPECT_TRUE(*colorMenu().items[0].checked);
+  EXPECT_FALSE(*colorMenu().items[1].checked);
+  EXPECT_TRUE(colorMenu().items[0].radio);
+  f.controller->selectMenuItem("shell.screenColor.green");
+  ASSERT_EQ(f.window.screenColors.size(), 1U);
+  EXPECT_EQ(f.window.screenColors[0], shared::ScreenColor::Green);
+  // 对勾取自界面状态：窗口控制只转交选择，保存之后菜单才跟着变
+  EXPECT_TRUE(*colorMenu().items[0].checked);
+  shared::ShellLayout layout = f.state.get().layout;
+  layout.screenColor = shared::ScreenColor::Green;
+  f.state.updateLayout(layout);
+  EXPECT_FALSE(*colorMenu().items[0].checked);
+  EXPECT_TRUE(*colorMenu().items[1].checked);
 }
 
 TEST(ShellController, PanelButtonTogglesOpensSwitchesAndCloses) {

@@ -94,6 +94,7 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   void setInputHook(std::shared_ptr<contracts::runtime::InputHook> hook) override;
   void setMachineRomSource(contracts::runtime::MachineRomSource source) override;
   void setFamilyKeyboard(bool connected) override;
+  void setColorSwitch(bool on) override;
   void setHideStartupFrames(bool hide) override;
   void setFrameEventInterval(std::uint32_t frames) override;
   std::shared_future<contracts::runtime::RunOutcome> startRun(contracts::runtime::RunQuota quota) override;
@@ -187,6 +188,8 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   std::shared_ptr<contracts::runtime::InputHook> inputHook_;
   /** 经典 FC 是否接着 Family BASIC 键盘；新装配的主机按它设置。 */
   bool familyKeyboard_{false};
+  /** 彩色/单色拨动开关的位置（模拟线程读写）。 */
+  bool colorSwitch_{true};
   /** 开机与复位后是否遮黑最初的几帧（任意线程设置，模拟线程在上电与复位时读取）。 */
   std::atomic<bool> hideStartupFrames_{false};
   /** 还要遮黑的帧数，只由模拟线程访问。 */

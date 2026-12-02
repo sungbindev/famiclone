@@ -101,6 +101,10 @@ contracts::ShellModule createRuntimeModule(RuntimeController& controller) {
   auto familyKeyboard = makeCommand("runtime.familyKeyboardToggle", fixedTitle("接入 Family BASIC 键盘"), "", [&controller](ShellApi&) { controller.toggleFamilyKeyboard(); });
   familyKeyboard.checked = [&controller](const ShellViewState&) { return controller.familyKeyboard(); };
   module.commands.push_back(std::move(familyKeyboard));
+  auto colorSwitch = makeCommand("runtime.colorToggle", fixedTitle("彩色显示"), "F12", [&controller](ShellApi&) { controller.toggleColorSwitch(); });
+  colorSwitch.enabled = [&controller](const ShellViewState&) { return controller.colorSwitchAvailable(); };
+  colorSwitch.checked = [&controller](const ShellViewState&) { return controller.colorSwitchOn(); };
+  module.commands.push_back(std::move(colorSwitch));
 
   // “选择机型”的子菜单项：已选的打对勾，点一项记住并开机；程序里有实现且已添加 ROM 才可选，否则置灰并在右侧注明原因
   ShellMenuItemDefinition machineMenu;
@@ -145,6 +149,7 @@ contracts::ShellModule createRuntimeModule(RuntimeController& controller) {
   module.menuItems.push_back(commandItem("machine", "runtime.hardReset"));
   module.menuItems.push_back(commandItem("machine", "runtime.muteToggle", true));
   module.menuItems.push_back(commandItem("machine", "runtime.familyKeyboardToggle"));
+  module.menuItems.push_back(commandItem("machine", "runtime.colorToggle"));
 
   // 系统栏左侧的项：主机型号、ROM 版本、卡带名、mapper 插件；没有信息的项不显示；ROM 版本与 mapper 插件是跟在前一项后面的次要项
   const auto statusItem = [](const char* id, const char* title, std::function<std::optional<std::string>()> text, bool secondary = false) {

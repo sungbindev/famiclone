@@ -250,6 +250,28 @@ TEST_F(CoreTest, FamilyKeyboardIsOffAtStartAndIsNotKeptAcrossARestart) {
   core.stop();
 }
 
+TEST_F(CoreTest, TheColorSwitchRequestIsAnsweredAndShownInTheStatusAndIsNotKeptAcrossARestart) {
+  {
+    Core core;
+    static_cast<void>(core.start(options()));
+    const auto first = call(core, "1", "runtime.status", "{}");
+    ASSERT_TRUE(first.ok);
+    EXPECT_EQ(first.payload["colorSwitchOn"], true) << "默认拨在彩色";
+    EXPECT_EQ(first.payload["colorSwitch"], false) << "没有主机时没有开关";
+    const auto off = call(core, "2", "runtime.setColorSwitch", R"({"on":false})");
+    ASSERT_TRUE(off.ok) << off.payload.dump();
+    EXPECT_EQ(off.payload["on"], false);
+    ASSERT_TRUE(ember::test::waitFor([&] { return call(core, "3", "runtime.status", "{}").payload["colorSwitchOn"] == false; }));
+    EXPECT_EQ(call(core, "4", "runtime.setColorSwitch", R"({"on":1})").payload["code"], "core.invalidParams");
+    EXPECT_EQ(call(core, "5", "runtime.setColorSwitch", "{}").payload["code"], "core.invalidParams");
+    core.stop();
+  }
+  Core core;
+  static_cast<void>(core.start(options()));
+  EXPECT_EQ(call(core, "1", "runtime.status", "{}").payload["colorSwitchOn"], true);
+  core.stop();
+}
+
 TEST_F(CoreTest, PreferencesAreKeptAcrossARestartIncludingTheVolume) {
   {
     Core core;

@@ -106,6 +106,8 @@ class Cec1Machine final : public contracts::hardware::Machine, private contracts
   void input(const contracts::hardware::InputEvent& event) override;
   /** 中华学习机的键盘属于机器。 */
   [[nodiscard]] bool keyboardIsMachineInput() const override { return true; }
+  [[nodiscard]] bool hasColorSwitch() const override { return true; }
+  void setColorSwitch(bool on) override { board_.setColorSwitch(on); }
   [[nodiscard]] contracts::hardware::CpuRegisters cpuRegisters() const override { return cpu_.registers(); }
   [[nodiscard]] const contracts::hardware::Clock& clock() const override { return scheduler_; }
   contracts::hardware::CartridgeSlot& cartridgeSlot() override { return slot_; }

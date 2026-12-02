@@ -2062,6 +2062,10 @@ export interface RuntimeStatusResult {
   maxSpeed: boolean;
   /** 机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false */
   mouse: boolean;
+  /** 机器上是否有彩色/单色拨动开关：中华学习机 CEC-I 有；没有主机时为 false */
+  colorSwitch: boolean;
+  /** 彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true */
+  colorSwitchOn: boolean;
 }
 
 /** runtime.powerOn 的参数。 */
@@ -2152,6 +2156,18 @@ export interface RuntimeSetSpeedResult {
   speed: number;
   /** 设置之后是否不限速 */
   maxSpeed: boolean;
+}
+
+/** runtime.setColorSwitch 的参数。 */
+export interface RuntimeSetColorSwitchParams {
+  /** true 拨到彩色，false 拨到单色 */
+  on: boolean;
+}
+
+/** runtime.setColorSwitch 的结果。 */
+export interface RuntimeSetColorSwitchResult {
+  /** 设置之后开关的位置 */
+  on: boolean;
 }
 
 /** runtime.step 的参数。 */
@@ -2493,6 +2509,7 @@ export interface RequestMap {
   "runtime.resume": { params: RuntimeResumeParams; result: RuntimeResumeResult };
   "runtime.run": { params: RuntimeRunParams; result: RuntimeRunResult };
   "runtime.setSpeed": { params: RuntimeSetSpeedParams; result: RuntimeSetSpeedResult };
+  "runtime.setColorSwitch": { params: RuntimeSetColorSwitchParams; result: RuntimeSetColorSwitchResult };
   "runtime.step": { params: RuntimeStepParams; result: RuntimeStepResult };
   "runtime.setFrameEvents": { params: RuntimeSetFrameEventsParams; result: RuntimeSetFrameEventsResult };
   "system.version": { params: SystemVersionParams; result: SystemVersionResult };
@@ -2788,6 +2805,8 @@ export interface EmberApi {
     run(params?: RuntimeRunParams): Promise<RuntimeRunResult>;
     /** 设置运行速度：percent 是相对真实速度的百分比，max 为 true 时不限速、尽快运行；两者给一个，都不给时恢复 100%。只影响自由运行（继续、上电后运行），授权运行与单步不受影响。速度不是 100% 或不限速时不输出声音（采样丢弃，恢复 100% 后继续）。设置不保存，每次启动都是 100%。 */
     setSpeed(params?: RuntimeSetSpeedParams): Promise<RuntimeSetSpeedResult>;
+    /** 拨动机器上的彩色/单色开关（中华学习机 CEC-I 有：在软驱电缆插槽附近）：对当前主机立即生效，之后装配的主机也按它设置；没有这个开关的机型只记住这个值。设置不保存，每次启动都是彩色。 */
+    setColorSwitch(params: RuntimeSetColorSwitchParams): Promise<RuntimeSetColorSwitchResult>;
     /** 单步：先暂停（正在进行的授权运行被打断），再按单位运行指定的数量后保持暂停。instruction 一条指令（含随后响应的中断序列）；cycle 至少这么多 CPU 周期（指令不被打断，实际周期数可能多几个）；scanline PPU 的扫描线推进这么多行；frame 完成这么多帧画面。结果里的 pc 是停下时下一条要执行的指令地址。经过的帧会照常显示。 */
     step(params: RuntimeStepParams): Promise<RuntimeStepResult>;
     /** 设置 runtime.frame 事件的发布间隔：每 frames 帧发一次，0 表示不发（默认）。这是全局设置，对订阅了 runtime.frame 的所有连接生效。 */

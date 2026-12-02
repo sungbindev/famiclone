@@ -228,6 +228,12 @@ class RuntimeService {
   virtual void setFamilyKeyboard(bool connected) = 0;
 
   /**
+   * 拨动机器上的彩色/单色开关：对当前主机立即生效，之后装配的每台主机也按它设置；
+   * 没有这个开关的主机不受影响，只记住这个值。默认拨在彩色。
+   */
+  virtual void setColorSwitch(bool on) = 0;
+
+  /**
    * 设置开机与复位后是否把最初的几帧显示为黑色：只影响交给帧输出（界面显示）的帧，机器的帧缓冲、截图与调试事件仍是真实内容；
    * 在下一次上电或复位时起作用。
    */

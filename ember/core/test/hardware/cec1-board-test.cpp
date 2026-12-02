@@ -263,4 +263,25 @@ TEST(Cec1Board, HanziCardRegistersDoNothingWithoutTheCard) {
   EXPECT_EQ(rig.board.locateRead(0xD000).kind, Cec1Board::Location::Kind::Rom);
 }
 
+TEST(Cec1Board, ColorIsShownOnlyWhenTheSwitchAndTheAuxRegisterBothAllowIt) {
+  Rig rig;
+  EXPECT_TRUE(rig.board.videoMode().colorEnabled) << "开关默认在彩色，$C0B0 复位值允许彩色";
+  rig.board.setColorSwitch(false);
+  EXPECT_FALSE(rig.board.videoMode().colorEnabled) << "开关拨到单色";
+  rig.board.setColorSwitch(true);
+  rig.write(0xC0B0, 0x00);
+  EXPECT_FALSE(rig.board.videoMode().colorEnabled) << "$C0B0 位 4 为 0 也是单色";
+  rig.write(0xC0B0, 0x10);
+  EXPECT_TRUE(rig.board.videoMode().colorEnabled);
+}
+
+TEST(Cec1Board, TheColorSwitchSurvivesAReset) {
+  Rig rig;
+  rig.board.setColorSwitch(false);
+  rig.board.reset(true);
+  EXPECT_FALSE(rig.board.videoMode().colorEnabled) << "拨动开关是硬件，复位不改变它";
+  rig.board.reset(false);
+  EXPECT_FALSE(rig.board.videoMode().colorEnabled);
+}
+
 }  // namespace

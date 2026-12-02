@@ -44,6 +44,10 @@ struct RuntimeStatus {
   std::optional<std::string> romLabel;
   /** 机器现在是否带鼠标。 */
   bool mouse{false};
+  /** 机器上是否有彩色/单色拨动开关（中华学习机）。 */
+  bool colorSwitch{false};
+  /** 开关是否拨在彩色。 */
+  bool colorSwitchOn{true};
 };
 
 /** 机型清单里的一项。 */

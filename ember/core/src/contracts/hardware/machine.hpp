@@ -124,6 +124,12 @@ class Machine : public PadSink {
    * 主机型号没有扩展口时没有效果。只在模拟线程使用。
    */
   virtual void connectFamilyKeyboard(bool connected) { static_cast<void>(connected); }
+
+  /** 机器上是否有彩色/单色拨动开关（中华学习机 CEC-I 有）。 */
+  [[nodiscard]] virtual bool hasColorSwitch() const { return false; }
+
+  /** 把彩色/单色开关拨到彩色（true）或单色（false）；没有这个开关的机型没有效果。只在模拟线程使用。 */
+  virtual void setColorSwitch(bool on) { static_cast<void>(on); }
 };
 
 }  // namespace ember::contracts::hardware

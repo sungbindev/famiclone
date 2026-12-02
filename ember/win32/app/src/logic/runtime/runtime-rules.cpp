@@ -50,6 +50,8 @@ std::optional<RuntimeStatus> parseRuntimeStatus(const nlohmann::json& result) {
   if (const auto machine = stringOf(result, "machine"); !machine.empty()) status.machine = machine;
   if (const auto found = result.find("cartridge"); found != result.end() && found->is_object()) status.cartridge = RuntimeCartridge{stringOf(*found, "path"), stringOf(*found, "pluginName")};
   status.mouse = boolOf(result, "mouse");
+  status.colorSwitch = boolOf(result, "colorSwitch");
+  if (const auto found = result.find("colorSwitchOn"); found != result.end() && found->is_boolean()) status.colorSwitchOn = found->get<bool>();
   if (const auto label = stringOf(result, "romLabel"); !label.empty()) status.romLabel = label;
   return status;
 }

@@ -58,6 +58,10 @@ class RuntimeController final : public contracts::RuntimeModel {
   [[nodiscard]] const std::string& selectedMachine() const { return selectedMachine_; }
   [[nodiscard]] bool muted() const { return muted_; }
   [[nodiscard]] bool familyKeyboard() const { return familyKeyboard_; }
+  /** 当前机器是否有彩色/单色拨动开关（中华学习机）。 */
+  [[nodiscard]] bool colorSwitchAvailable() const { return status_ && status_->colorSwitch; }
+  /** 拨动开关是否拨在彩色。 */
+  [[nodiscard]] bool colorSwitchOn() const { return !status_ || status_->colorSwitchOn; }
   [[nodiscard]] contracts::RuntimeControls availability() const;
 
   // ---- 操作 ----
@@ -75,6 +79,8 @@ class RuntimeController final : public contracts::RuntimeModel {
   void openRecent(std::int64_t id);
   /** 接入或拔下 Family BASIC 键盘：经核心的 input.setFamilyKeyboard 设置（不保存，每次启动都是未接入），状态以核心的回复与 input.familyKeyboardChanged 事件为准。 */
   void toggleFamilyKeyboard();
+  /** 拨动彩色/单色开关：经核心的 runtime.setColorSwitch 设置（不保存，每次启动都是彩色）；当前机器没有这个开关时不做什么。 */
+  void toggleColorSwitch();
 
   // ---- RuntimeModel ----
   [[nodiscard]] contracts::RuntimeView view() const override;

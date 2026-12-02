@@ -496,6 +496,20 @@ TEST(SimulationRuntime, TheFamilyKeyboardSettingAppliesToTheCurrentAndTheNextMac
   EXPECT_EQ(keyboardIsMachineInput(*rig.runtime), false);
 }
 
+TEST(SimulationRuntime, TheColorSwitchIsRememberedAndMachinesWithoutItReportNone) {
+  Rig rig;
+  EXPECT_TRUE(rig.runtime->status().colorSwitchOn) << "默认拨在彩色";
+  EXPECT_FALSE(rig.runtime->status().colorSwitch) << "没有主机时没有开关";
+  rig.runtime->insertCartridge(rig.insertion(idleRom(), "test.nes", false));
+  EXPECT_FALSE(rig.runtime->status().colorSwitch) << "经典 FC 没有这个开关";
+  rig.runtime->setColorSwitch(false);
+  EXPECT_FALSE(rig.runtime->status().colorSwitchOn) << "没有开关的机型也记住位置";
+  rig.runtime->insertCartridge(rig.insertion(idleRom(), "other.nes", false));
+  EXPECT_FALSE(rig.runtime->status().colorSwitchOn) << "换主机后位置保持";
+  rig.runtime->setColorSwitch(true);
+  EXPECT_TRUE(rig.runtime->status().colorSwitchOn);
+}
+
 TEST(SimulationRuntime, StartupFramesAreBlackOnlyWhenTheSettingIsOnAndOnlyForTheDisplayedFrames) {
   const auto program = ember::test::makeBootMarkerProgram(0x16, 0x2A);
   constexpr std::uint32_t kBlack = 0xFF000000U;

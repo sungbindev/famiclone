@@ -263,6 +263,55 @@ TEST(RuntimeController, SelectingAMachineOnlySavesItAndDoesNotBoot) {
   EXPECT_EQ(f.state.layoutUpdates, 1);
 }
 
+TEST(RuntimeRules, TheColorSwitchFieldsAreParsedAndDefaultToNoSwitchOnColor) {
+  const auto missing = logic::parseRuntimeStatus(statusJson("on", "running", "cec1"));
+  ASSERT_TRUE(missing.has_value());
+  EXPECT_FALSE(missing->colorSwitch);
+  EXPECT_TRUE(missing->colorSwitchOn) << "核心没给时按彩色";
+  auto result = statusJson("on", "running", "cec1");
+  result["colorSwitch"] = true;
+  result["colorSwitchOn"] = false;
+  const auto parsed = logic::parseRuntimeStatus(result);
+  EXPECT_TRUE(parsed->colorSwitch);
+  EXPECT_FALSE(parsed->colorSwitchOn);
+}
+
+TEST(RuntimeController, TheColorSwitchTogglesThroughTheCoreOnlyOnMachinesWithOne) {
+  RuntimeFixture f;
+  auto withSwitch = statusJson("on", "running", "cec1");
+  withSwitch["colorSwitch"] = true;
+  withSwitch["colorSwitchOn"] = true;
+  f.reply("runtime.status", withSwitch);
+  f.reply("runtime.setColorSwitch", {{"on", false}});
+  f.attach();
+  EXPECT_TRUE(f.controller.colorSwitchAvailable());
+  EXPECT_TRUE(f.controller.colorSwitchOn());
+  withSwitch["colorSwitchOn"] = false;
+  f.reply("runtime.status", withSwitch);
+  f.controller.toggleColorSwitch();
+  ASSERT_NE(f.last("runtime.setColorSwitch"), nullptr);
+  EXPECT_EQ(f.last("runtime.setColorSwitch")->params, json({{"on", false}}));
+  EXPECT_FALSE(f.controller.colorSwitchOn()) << "拨完重新读状态";
+  f.reply("runtime.setColorSwitch", {{"on", true}});
+  withSwitch["colorSwitchOn"] = true;
+  f.reply("runtime.status", withSwitch);
+  f.controller.toggleColorSwitch();
+  EXPECT_EQ(f.last("runtime.setColorSwitch")->params, json({{"on", true}}));
+  EXPECT_TRUE(f.controller.colorSwitchOn());
+  f.fail("runtime.setColorSwitch", "写不进去");
+  f.controller.toggleColorSwitch();
+  EXPECT_EQ(f.shell.notices.back().first, "切换彩色/单色失败：写不进去");
+}
+
+TEST(RuntimeController, TheColorSwitchDoesNothingWithoutAMachineSwitch) {
+  RuntimeFixture f;
+  f.reply("runtime.status", statusJson("on", "running", "sb97"));
+  f.attach();
+  EXPECT_FALSE(f.controller.colorSwitchAvailable());
+  f.controller.toggleColorSwitch();
+  EXPECT_EQ(f.count("runtime.setColorSwitch"), 0);
+}
+
 TEST(RuntimeController, SelectAndBootRemembersTheMachineAndBootsIt) {
   RuntimeFixture f;
   f.reply("runtime.status", statusJson("on", "running", "sb97"));
@@ -588,6 +637,7 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   EXPECT_EQ(registry.shortcuts.at("F7"), "runtime.softReset");
   EXPECT_EQ(registry.shortcuts.at("Ctrl+F7"), "runtime.hardReset");
   EXPECT_EQ(registry.shortcuts.at("F11"), "shell.toggleFullScreen");
+  EXPECT_EQ(registry.shortcuts.at("F12"), "runtime.colorToggle");
   const auto menus = shell.menus();
   ASSERT_EQ(menus.size(), 3U);
   ASSERT_EQ(menus[0].items.size(), 4U);
@@ -597,7 +647,7 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   EXPECT_EQ(menus[0].items[3].label, "退出");
   EXPECT_EQ(menus[0].items[1].items.size(), 2U);
   // “选择机型”是“机器”菜单的第一项，后面是开机或断电（前面有分隔线）
-  ASSERT_EQ(menus[1].items.size(), 7U);
+  ASSERT_EQ(menus[1].items.size(), 8U);
   EXPECT_EQ(menus[1].items[0].label, "选择机型");
   EXPECT_FALSE(menus[1].items[0].separatorBefore);
   // 子菜单项数与机型清单一致（不写死数量）
@@ -610,6 +660,8 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   EXPECT_EQ(menus[1].items[2].label, "暂停");
   EXPECT_TRUE(menus[1].items[3].separatorBefore);
   EXPECT_FALSE(menus[1].items[5].checked.value());
+  EXPECT_EQ(menus[1].items[7].label, "彩色显示");
+  EXPECT_TRUE(menus[1].items[7].disabled) << "没有彩色/单色开关的机器上置灰";
   // “设置”菜单里没有“画面效果”（只在首选项里设置）
   ASSERT_EQ(menus[2].items.size(), 3U);
   for (const auto& item : menus[2].items) EXPECT_NE(item.label, "画面效果");

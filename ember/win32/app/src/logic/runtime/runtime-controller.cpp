@@ -201,6 +201,11 @@ void RuntimeController::toggleFamilyKeyboard() {
   });
 }
 
+void RuntimeController::toggleColorSwitch() {
+  if (!colorSwitchAvailable()) return;
+  perform("切换彩色/单色", "runtime.setColorSwitch", {{"on", !colorSwitchOn()}});
+}
+
 void RuntimeController::handleEvent(const std::string& name, const nlohmann::json& data) {
   if (name == "preferences.changed") {
     if (data.is_object() && data.contains("id") && data["id"].is_string() && data.contains("value")) applySetting(data["id"].get<std::string>(), data["value"]);

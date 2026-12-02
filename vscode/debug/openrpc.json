@@ -7607,6 +7607,14 @@
             "mouse": {
               "type": "boolean",
               "description": "机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false"
+            },
+            "colorSwitch": {
+              "type": "boolean",
+              "description": "机器上是否有彩色/单色拨动开关：中华学习机 CEC-I 有；没有主机时为 false"
+            },
+            "colorSwitchOn": {
+              "type": "boolean",
+              "description": "彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true"
             }
           },
           "required": [
@@ -7616,7 +7624,9 @@
             "cycles",
             "speed",
             "maxSpeed",
-            "mouse"
+            "mouse",
+            "colorSwitch",
+            "colorSwitchOn"
           ],
           "additionalProperties": false
         }
@@ -8010,6 +8020,45 @@
           "required": [
             "speed",
             "maxSpeed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "runtime.setColorSwitch",
+      "summary": "拨动机器上的彩色/单色开关（中华学习机 CEC-I 有：在软驱电缆插槽附近）：对当前主机立即生效，之后装配的主机也按它设置",
+      "description": "拨动机器上的彩色/单色开关（中华学习机 CEC-I 有：在软驱电缆插槽附近）：对当前主机立即生效，之后装配的主机也按它设置；没有这个开关的机型只记住这个值。设置不保存，每次启动都是彩色。",
+      "tags": [
+        {
+          "name": "runtime"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "on",
+          "required": true,
+          "schema": {
+            "type": "boolean",
+            "description": "true 拨到彩色，false 拨到单色"
+          },
+          "description": "true 拨到彩色，false 拨到单色"
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "on": {
+              "type": "boolean",
+              "description": "设置之后开关的位置"
+            }
+          },
+          "required": [
+            "on"
           ],
           "additionalProperties": false
         }

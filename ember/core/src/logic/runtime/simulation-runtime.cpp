@@ -78,6 +78,7 @@ SimulationRuntime::SimulationRuntime(SimulationRuntimeOptions options) : options
   snapshot_.mode = "paused";
   snapshot_.speed = speedPercent_;
   snapshot_.maxSpeed = maxSpeed_;
+  snapshot_.colorSwitchOn = colorSwitch_;
   thread_ = std::thread([this] { threadMain(); });
 }
 
@@ -234,6 +235,7 @@ bool SimulationRuntime::refreshMachineRom() {
   machine_ = std::move(machine);
   updateFramePeriod();
   machine_->connectFamilyKeyboard(familyKeyboard_);
+  machine_->setColorSwitch(colorSwitch_);
   if (inputHook_ != nullptr) inputHook_->machineChanged();
   machineRom_ = std::move(latest->rom);
   romLabel_ = latest->label;
@@ -283,6 +285,8 @@ void SimulationRuntime::publishSnapshot() {
   snapshot.maxSpeed = maxSpeed_;
   mouse_ = mouseAvailable();
   snapshot.mouse = mouse_;
+  snapshot.colorSwitch = machine_ != nullptr && machine_->hasColorSwitch();
+  snapshot.colorSwitchOn = colorSwitch_;
   std::lock_guard lock(snapshotMutex_);
   snapshot_ = std::move(snapshot);
 }
@@ -490,6 +494,7 @@ rt::CartridgeInsertionResult SimulationRuntime::insertCartridge(rt::CartridgeIns
     cartridge_ = std::move(cartridge);
     updateFramePeriod();
     machine_->connectFamilyKeyboard(familyKeyboard_);
+    machine_->setColorSwitch(colorSwitch_);
     if (inputHook_ != nullptr) inputHook_->machineChanged();
     summary_ = summary;
     host_ = insertion.match.host;
@@ -515,6 +520,7 @@ rt::RuntimeState SimulationRuntime::bootMachine(rt::MachineBoot boot) {
     machine_ = std::move(machine);
     updateFramePeriod();
     machine_->connectFamilyKeyboard(familyKeyboard_);
+    machine_->setColorSwitch(colorSwitch_);
     if (inputHook_ != nullptr) inputHook_->machineChanged();
     summary_.reset();
     host_ = boot.machine;
@@ -594,6 +600,14 @@ void SimulationRuntime::setFamilyKeyboard(bool connected) {
     machine_->connectFamilyKeyboard(connected);
     // 键盘归属变了：钩子里按着的键要松开。
     if (inputHook_ != nullptr) inputHook_->machineChanged();
+  });
+}
+
+void SimulationRuntime::setColorSwitch(bool on) {
+  submit([this, on] {
+    colorSwitch_ = on;
+    if (machine_ != nullptr) machine_->setColorSwitch(on);
+    publishSnapshot();
   });
 }
 

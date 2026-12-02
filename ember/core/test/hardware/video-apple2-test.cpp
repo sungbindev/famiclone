@@ -125,6 +125,16 @@ TEST(VideoApple2Cycles, CharacterRomSuppliesTheTextGlyphs) {
   inverted.scheduler.advance(LINE_TICKS * VideoApple2::SCANLINES_PER_FRAME);
   EXPECT_EQ(inverted.pixel(0, 0), black);
   EXPECT_EQ(inverted.pixel(2, 0), white);
+
+  // 闪烁区（$40-$7F）取低 6 位选字模：$61 选字模 33（不是 $61 本身），第一帧是正常显示。
+  std::array<std::uint8_t, 1024> flashRom{};
+  flashRom[33 * 8] = 0x01;
+  Rig flashing;
+  flashing.video.setCharacterRom(flashRom);
+  flashing.source.fill = 0x61;
+  flashing.scheduler.advance(LINE_TICKS * VideoApple2::SCANLINES_PER_FRAME);
+  EXPECT_EQ(flashing.pixel(0, 0), white);
+  EXPECT_EQ(flashing.pixel(2, 0), black);
 }
 
 TEST(VideoApple2Cycles, RenderNowEqualsCycleRenderingForStaticModes) {

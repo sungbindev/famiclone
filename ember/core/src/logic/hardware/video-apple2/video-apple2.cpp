@@ -214,7 +214,9 @@ void VideoApple2::renderTextByte(int line, int column, std::uint16_t pageBase) {
   const bool inverted = value < 0x40 || (value < 0x80 && flashOff);
   std::uint8_t bits = 0;
   if (!characterRom_.empty()) {
-    bits = characterRom_[static_cast<std::size_t>(value & 0x7F) * apple2::FONT_GLYPH_HEIGHT + static_cast<std::size_t>(glyphLine)];
+    // $80 以上（正常显示）取低 7 位；$80 以下（反相、闪烁）取低 6 位，和 $00-$3F 用同一批字模。
+    const std::size_t index = value >= 0x80 ? (value & 0x7F) : (value & 0x3F);
+    bits = characterRom_[index * apple2::FONT_GLYPH_HEIGHT + static_cast<std::size_t>(glyphLine)];
   } else {
     // 字符码：$E0 以上显示小写字母与符号，其余取低 6 位显示成 $20-$5F 的字符。
     std::uint8_t ascii = 0;

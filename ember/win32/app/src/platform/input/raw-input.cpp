@@ -74,7 +74,7 @@ bool RawInputCapture::handle(unsigned message, std::uintptr_t /*wParam*/, std::i
   if (input.header.dwType == RIM_TYPEKEYBOARD) {
     const RAWKEYBOARD& key = input.data.keyboard;
     if (!keyboard_ || key.MakeCode == 0 || key.MakeCode == kOverrunMakeCode || !onKey_) return false;
-    onKey_(RawKeyEvent{key.MakeCode, (key.Flags & RI_KEY_E0) != 0, (key.Flags & RI_KEY_E1) != 0, (key.Flags & RI_KEY_BREAK) != 0});
+    onKey_(RawKeyEvent{key.MakeCode, (key.Flags & RI_KEY_E0) != 0, (key.Flags & RI_KEY_E1) != 0, (key.Flags & RI_KEY_BREAK) != 0, static_cast<int>(key.VKey)});
   } else if (input.header.dwType == RIM_TYPEMOUSE) {
     const RAWMOUSE& mouse = input.data.mouse;
     if (!mouse_ || !onMouse_) return false;

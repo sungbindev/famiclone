@@ -33,7 +33,7 @@ constexpr const char* kRegenerate = "更换";
 /** “快捷键”分组（页面自己提供，不是核心登记的设置项）的标识与文字。 */
 constexpr const char* kKeybindingsGroupId = "keybindings";
 constexpr const char* kKeybindingsLabel = "快捷键";
-constexpr const char* kKeybindingsIntro = "点快捷键按钮后按下新的组合，Esc 取消。组合必须带 Ctrl 或 Alt（F1 至 F24 除外），不能与别的命令重复。学习机与接入 Family BASIC 键盘时键盘由机器独占，这时只有 F9 到 F12 的快捷键有效。";
+constexpr const char* kKeybindingsIntro = "点快捷键按钮后按下新的组合，Esc 取消。组合必须带 Ctrl 或 Alt（单按 F1 至 F12 不行），不能与别的命令重复。学习机与接入 Family BASIC 键盘时键盘由机器独占，直接按的 F1 至 F12 和其他不带 Ctrl、Alt 的键都交给机器，带 Ctrl 或 Alt 的快捷键仍然有效。";
 constexpr const char* kNoShortcut = "未设置";
 constexpr const char* kPressShortcut = "请按下快捷键";
 constexpr const char* kClear = "清除";

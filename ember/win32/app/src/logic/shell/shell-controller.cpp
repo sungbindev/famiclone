@@ -217,9 +217,7 @@ std::optional<std::string> ShellController::menuForShortcut(const std::string& s
 
 std::optional<std::string> ShellController::shortcutFromKey(int virtualKey, unsigned modifiers) const { return shared::shortcutFromKey(virtualKey, modifiers); }
 
-bool ShellController::runShortcut(const std::string& shortcut, bool textEditing) {
-  // 焦点在输入控件里时，不带 Ctrl 或 Alt 的快捷键（如 F7）留给控件自己
-  if (textEditing && !shared::shortcutHasCtrlOrAlt(shortcut)) return false;
+bool ShellController::runShortcut(const std::string& shortcut) {
   const auto command = keybindings_.commandFor(shortcut);
   if (!command) return false;
   runCommand(*command);

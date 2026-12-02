@@ -75,7 +75,7 @@ class ShellController final : public contracts::ShellApi, public contracts::Shel
   void selectMenuItem(const std::string& itemId) override;
   [[nodiscard]] std::optional<std::string> menuForShortcut(const std::string& shortcut) override;
   [[nodiscard]] std::optional<std::string> shortcutFromKey(int virtualKey, unsigned modifiers) const override;
-  bool runShortcut(const std::string& shortcut, bool textEditing) override;
+  bool runShortcut(const std::string& shortcut) override;
   [[nodiscard]] std::vector<contracts::ShellPanelButton> panelButtons() override;
   [[nodiscard]] std::vector<contracts::ShellStatusItemModel> statusItems(bool alignEnd) override;
   [[nodiscard]] std::vector<contracts::ShellTitleBarItemModel> titleBarItems() override;

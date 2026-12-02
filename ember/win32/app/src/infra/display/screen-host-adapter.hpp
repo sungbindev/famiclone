@@ -6,7 +6,12 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
  * 备注：规则见 docs/08-Win32原生外壳.md 第 5.5 节与 docs/05-界面.md 第 7 节：帧到界面线程后只取最新一帧上传并显示，旧帧丢弃；
- *       键盘独占期间的物理按键经扫描码对照表转成键位名（F9 到 F12 例外，不上报，经 setOnShellKey 交给外壳；不独占的“共享”采集时 F 键、Tab、Esc 与带 Ctrl、Alt、Meta 的组合留给外壳，不上报）；捕获鼠标期间指针的相对位移按画面的显示比例换算成标准帧的位移，双击右键（400 毫秒内两次右键按下，第二次不送给机器）释放；
+ *       键盘独占期间的物理按键经扫描码对照表转成键位名，上报给机器；
+ *       带 Ctrl 或 Alt 的组合键先经 setOnShellKey 问外壳，
+ *       是已登记的快捷键就不上报，直接按的 F 键也上报给机器；
+ *       不独占的“共享”采集时，F 键、Tab、Esc 与带 Ctrl、Alt、Meta 的组合留给外壳，不上报；
+ *       捕获鼠标期间指针的相对位移按画面的显示比例换算成标准帧的位移，
+ *       双击右键（400 毫秒内两次右键按下，第二次不送给机器）释放；
  *       手柄每个画面帧（约 16 毫秒）读一次，状态变化时上报；窗口消息经 handleMessage 交给原始输入采集（WM_INPUT）。
  * ------------------------------------------------------------------------
  */
@@ -25,6 +30,7 @@
 #include "contracts/core-gateway/frame-source.hpp"
 #include "contracts/input/screen-input.hpp"
 #include "contracts/runtime/screen-host.hpp"
+#include "shared/input/shell-key-filter.hpp"
 
 namespace ember::win32::platform {
 class RawInputCapture;
@@ -80,14 +86,19 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   void setOnMouseReleased(std::function<void()> handler) override { onMouseReleased_ = std::move(handler); }
   void setOnMachineCursorLost(std::function<void()> handler) override { onCursorLost_ = std::move(handler); }
 
-  /** 键盘独占期间按下 F9 到 F12 时调用（参数是键位名，按住不放只调用一次），这几个键不上报给机器；不独占时它们照常经窗口的键盘消息到达外壳。 */
-  void setOnShellKey(std::function<void(std::string_view)> handler) { onShellKey_ = std::move(handler); }
+  /**
+   * 键盘独占期间按下带 Ctrl 或 Alt 的组合键时调用（参数是虚拟键码与 shared 快捷键修饰键的位和，
+   * 按住不放只调用一次）。
+   * 返回真表示这个组合是外壳的快捷键，不上报给机器；
+   * 返回假时照常上报给机器。不独占时快捷键经窗口的键盘消息到达外壳。
+   */
+  void setOnShellKey(shared::ShellKeyFilter::Handler handler) { onShellKey_ = std::move(handler); }
 
  private:
   void showLatestFrame();
   void pollGamepads();
   void schedulePoll();
-  void handleRawKey(std::uint16_t make, bool extended, bool prefixE1, bool up);
+  void handleRawKey(std::uint16_t make, bool extended, bool prefixE1, bool up, int virtualKey);
   void handleRawMouse(int dx, int dy, int buttons, int pressed, int released, double wheel);
 
   contracts::FrameSource& frames_;
@@ -107,9 +118,9 @@ class ScreenHostAdapter final : public contracts::ScreenHost {
   std::function<void()> onCursorLost_;
   /** 机器光标连续没有出现的帧数，到达上限时通知一次。 */
   unsigned cursorMissingFrames_{0};
-  std::function<void(std::string_view)> onShellKey_;
-  /** 独占期间按着的外壳键（F9 到 F12 各一位），用来忽略按住不放的重复按下。 */
-  unsigned shellKeysDown_{0};
+  shared::ShellKeyFilter::Handler onShellKey_;
+  /** 独占期间的按键分流：哪些组合键留给外壳。 */
+  shared::ShellKeyFilter shellKeys_;
   /** 捕获期间上一次右键按下的时刻，用来判断双击右键。 */
   std::chrono::steady_clock::time_point lastRightDown_{};
   bool haveRightDown_{false};

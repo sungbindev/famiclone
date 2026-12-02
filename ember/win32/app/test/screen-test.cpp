@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：screen-test.cpp
- * 说明：画面规则的测试：版面计算、指针位置换算与扫描码对照，位置的原点在左上角。
+ * 说明：画面规则的测试：版面计算、指针位置换算、
+ *       扫描码对照与独占键盘时的按键分流，位置的原点在左上角。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -12,10 +13,14 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <utility>
+#include <vector>
 
 #include "shared/input/scan-code-table.hpp"
+#include "shared/input/shell-key-filter.hpp"
 #include "shared/screen/pointer-mapping.hpp"
 #include "shared/screen/screen-layout.hpp"
+#include "shared/shortcut/shortcut.hpp"
 
 namespace ember::win32::shared {
 namespace {
@@ -167,9 +172,81 @@ TEST(ScanCodeTable, SharedKeyboardLeavesFunctionKeysTabEscapeAndModifiedKeysToTh
   for (const char* key : {"ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight", "ShiftLeft"}) EXPECT_FALSE(isShellKey(key, held)) << key;
 }
 
-TEST(ScanCodeTable, F9ToF12AreAlwaysLeftToTheShellEvenWhenTheKeyboardIsExclusive) {
-  for (const char* key : {"F9", "F10", "F11", "F12"}) EXPECT_TRUE(isAlwaysShellKey(key)) << key;
-  for (const char* key : {"F1", "F7", "F8", "F13", "F", "KeyA", "Escape", "Tab"}) EXPECT_FALSE(isAlwaysShellKey(key)) << key;
+TEST(ScanCodeTable, ShortcutModifiersCombineCtrlAltAndShiftAndIgnoreMeta) {
+  EXPECT_EQ(shortcutModifiers(0, false), 0U);
+  EXPECT_EQ(shortcutModifiers(commandModifierBit("ControlRight"), false), kShortcutCtrl);
+  EXPECT_EQ(shortcutModifiers(commandModifierBit("AltLeft"), true), kShortcutAlt | kShortcutShift);
+  EXPECT_EQ(shortcutModifiers(commandModifierBit("ControlLeft") | commandModifierBit("AltRight"), true), kShortcutCtrl | kShortcutAlt | kShortcutShift);
+  EXPECT_EQ(shortcutModifiers(commandModifierBit("MetaLeft"), false), 0U);
+}
+
+/** 外壳只认 Ctrl+F9 这一个快捷键，并记下被问到的组合。 */
+struct FilterScene {
+  ShellKeyFilter filter;
+  std::vector<std::pair<int, unsigned>> asked;
+  ShellKeyFilter::Handler handler = [this](int virtualKey, unsigned modifiers) {
+    asked.emplace_back(virtualKey, modifiers);
+    return virtualKey == 0x78 && modifiers == kShortcutCtrl;
+  };
+  unsigned ctrl{commandModifierBit("ControlLeft")};
+
+  bool press(const char* code, int virtualKey, unsigned held, bool up = false) { return filter.takes(code, up, virtualKey, held, true, handler); }
+};
+
+TEST(ShellKeyFilter, ARegisteredCtrlCombinationGoesToTheShellAndEverythingElseToTheMachine) {
+  FilterScene s;
+  EXPECT_TRUE(s.press("F9", 0x78, s.ctrl));
+  // 直接按的 F 键、不带 Ctrl 或 Alt 的键不问外壳
+  EXPECT_FALSE(s.press("F9", 0x78, 0));
+  EXPECT_FALSE(s.press("KeyA", 'A', 0));
+  EXPECT_EQ(s.asked.size(), 1U);
+  // 带 Ctrl 但外壳没有登记的组合照常交给机器
+  EXPECT_FALSE(s.press("KeyC", 'C', s.ctrl));
+  EXPECT_EQ(s.asked.size(), 2U);
+}
+
+TEST(ShellKeyFilter, HeldKeyRepeatsAndTheReleaseStayWithTheShell) {
+  FilterScene s;
+  EXPECT_TRUE(s.press("F9", 0x78, s.ctrl));
+  EXPECT_TRUE(s.press("F9", 0x78, s.ctrl));
+  // Ctrl 先松开再松开 F9：松开仍留给外壳，之后的按下重新问外壳
+  EXPECT_TRUE(s.press("F9", 0x78, 0, true));
+  EXPECT_EQ(s.asked.size(), 1U);
+  EXPECT_FALSE(s.press("F9", 0x78, 0));
+  EXPECT_FALSE(s.press("F9", 0x78, 0, true));
+}
+
+TEST(ShellKeyFilter, ShiftIsPartOfTheCombinationButAloneItIsNotOne) {
+  FilterScene s;
+  EXPECT_FALSE(s.press("ShiftLeft", 0x10, 0));
+  EXPECT_FALSE(s.press("F9", 0x78, 0));
+  EXPECT_TRUE(s.asked.empty());
+  EXPECT_FALSE(s.press("F9", 0x78, s.ctrl));
+  ASSERT_EQ(s.asked.size(), 1U);
+  EXPECT_EQ(s.asked[0].second, kShortcutCtrl | kShortcutShift);
+  EXPECT_FALSE(s.press("ShiftLeft", 0x10, s.ctrl, true));
+  EXPECT_TRUE(s.press("F9", 0x78, s.ctrl));
+}
+
+TEST(ShellKeyFilter, ModifierKeysAndSharedKeyboardAreNeverTaken) {
+  FilterScene s;
+  EXPECT_FALSE(s.press("ControlLeft", 0x11, s.ctrl));
+  EXPECT_FALSE(s.filter.takes("F9", false, 0x78, s.ctrl, false, s.handler));
+  EXPECT_TRUE(s.asked.empty());
+  // 没有外壳可问时也不拦；虚拟键码为 0 时不问
+  EXPECT_FALSE(s.filter.takes("F9", false, 0x78, s.ctrl, true, {}));
+  EXPECT_FALSE(s.press("F9", 0, s.ctrl));
+  EXPECT_TRUE(s.asked.empty());
+}
+
+TEST(ShellKeyFilter, ResetForgetsHeldKeysAndShift) {
+  FilterScene s;
+  EXPECT_FALSE(s.press("ShiftRight", 0x10, 0));
+  EXPECT_FALSE(s.press("F9", 0x78, s.ctrl));
+  s.filter.reset();
+  EXPECT_TRUE(s.press("F9", 0x78, s.ctrl));
+  s.filter.reset();
+  EXPECT_FALSE(s.press("F9", 0x78, 0, true));
 }
 
 TEST(ScanCodeTable, EachCommandModifierHasItsOwnBit) {

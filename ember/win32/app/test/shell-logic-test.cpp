@@ -63,7 +63,7 @@ TEST(Shortcut, WritesModifiersInCtrlShiftAltOrder) {
 }
 
 TEST(Shortcut, AcceptsTheDefaultShortcutsOfEmber) {
-  for (const char* shortcut : {"Ctrl+O", "F9", "F8", "F7", "Ctrl+F7", "F11", "Ctrl+,", "Alt+Z", "Shift+F7"}) EXPECT_FALSE(shared::checkShortcut(shortcut, kMnemonics).has_value()) << shortcut;
+  for (const char* shortcut : {"Ctrl+O", "Ctrl+F9", "Ctrl+F8", "Ctrl+F7", "Ctrl+Shift+F7", "Ctrl+F11", "Ctrl+F12", "Ctrl+,", "Alt+Z"}) EXPECT_FALSE(shared::checkShortcut(shortcut, kMnemonics).has_value()) << shortcut;
 }
 
 TEST(Shortcut, RejectsBadWritingReservedMnemonicAndMissingModifier) {
@@ -76,6 +76,8 @@ TEST(Shortcut, RejectsBadWritingReservedMnemonicAndMissingModifier) {
   EXPECT_TRUE(shared::checkShortcut("Alt+F", kMnemonics).has_value());
   EXPECT_TRUE(shared::checkShortcut("K", kMnemonics).has_value());
   EXPECT_TRUE(shared::checkShortcut("Shift+K", kMnemonics).has_value());
+  // F1 至 F12 单按或只带 Shift 都不行：独占键盘时它们属于机器
+  for (const char* shortcut : {"F1", "F9", "F12", "Shift+F7"}) EXPECT_TRUE(shared::checkShortcut(shortcut, kMnemonics).has_value()) << shortcut;
 }
 
 TEST(ShellRegistry, CollectsEverythingAndKeepsTheShellsMenuItemsLast) {
@@ -92,7 +94,7 @@ TEST(ShellRegistry, CollectsEverythingAndKeepsTheShellsMenuItemsLast) {
   EXPECT_EQ(registry.menuItems[1].submenu->id, "shell.screenSize");
   EXPECT_EQ(registry.menuItems[2].command, "shell.toggleFullScreen");
   EXPECT_EQ(registry.menuItems[3].command, "shell.toggleAlwaysOnTop");
-  EXPECT_EQ(registry.shortcuts.at("F11"), "shell.toggleFullScreen");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+F11"), "shell.toggleFullScreen");
 }
 
 TEST(ShellRegistry, ReportsEveryProblemAtOnce) {
@@ -102,9 +104,9 @@ TEST(ShellRegistry, ReportsEveryProblemAtOnce) {
   one.name = "one";
   one.hasScreen = true;
   one.commands.push_back(command("two.open"));
-  one.commands.push_back(command("one.a", "F9"));
+  one.commands.push_back(command("one.a", "Ctrl+F9"));
   one.commands.push_back(command("one.a"));
-  one.commands.push_back(command("one.b", "F9"));
+  one.commands.push_back(command("one.b", "Ctrl+F9"));
   one.commands.push_back(command("one.c", "Ctrl+C"));
   one.menuItems.push_back(menuItem("file", "one.missing"));
   one.menuItems.push_back(menuItem("nowhere", "one.a"));
@@ -120,7 +122,7 @@ TEST(ShellRegistry, ReportsEveryProblemAtOnce) {
   EXPECT_NE(error.find("菜单项引用的命令不存在：one.missing"), std::string::npos);
   EXPECT_NE(error.find("放在不存在的菜单里：nowhere"), std::string::npos);
   EXPECT_NE(error.find("菜单项只能使用本模块的命令：one.a"), std::string::npos);
-  EXPECT_NE(error.find("默认快捷键 F9 重复"), std::string::npos);
+  EXPECT_NE(error.find("默认快捷键 Ctrl+F9 重复"), std::string::npos);
   EXPECT_NE(error.find("默认快捷键 Ctrl+C 不可用"), std::string::npos);
 }
 
@@ -168,7 +170,7 @@ struct Fixture {
     ShellModule sample;
     sample.name = "sample";
     sample.dialogs.push_back({"sample.settings", "设置", 400, 300, 0, 0});
-    ShellCommandDefinition power = command("sample.power", "F9", [this](ShellApi&) { ++runs; });
+    ShellCommandDefinition power = command("sample.power", "Ctrl+F9", [this](ShellApi&) { ++runs; });
     power.title = [this] { return powered ? std::string("断电") : std::string("开机"); };
     power.enabled = [](const contracts::ShellViewState& view) { return !view.fullScreen; };
     sample.commands.push_back(power);
@@ -231,7 +233,7 @@ TEST(ShellController, MenusShowNamesShortcutsStatesAndHideEmptyMenus) {
   EXPECT_EQ(menus[2].id, "settings");
   ASSERT_EQ(menus[1].items.size(), 2U);
   EXPECT_EQ(menus[1].items[0].label, "开机");
-  EXPECT_EQ(menus[1].items[0].shortcut, "F9");
+  EXPECT_EQ(menus[1].items[0].shortcut, "Ctrl+F9");
   EXPECT_FALSE(menus[1].items[0].separatorBefore);
   EXPECT_TRUE(menus[1].items[1].separatorBefore);
   // 文件菜单：最近打开子菜单、置灰的空子菜单、退出（前面有分隔线）
@@ -242,7 +244,8 @@ TEST(ShellController, MenusShowNamesShortcutsStatesAndHideEmptyMenus) {
   EXPECT_TRUE(menus[0].items[1].items.empty());
   EXPECT_EQ(menus[0].items[2].id, "shell.quit");
   EXPECT_TRUE(menus[0].items[2].separatorBefore);
-  // 设置菜单的第一项是“画面尺寸”子菜单（列出 1x、2x、3x，菜单里第一项不画分隔线），后面是“全屏”（快捷键 F11）与“窗口始终置顶”两个勾选项，紧跟前一项
+  // 设置菜单的第一项是“画面尺寸”子菜单（列出 1x、2x、3x，菜单里第一项不画分隔线），
+  // 后面是“全屏”（快捷键 Ctrl+F11）与“窗口始终置顶”两个勾选项，紧跟前一项
   ASSERT_EQ(menus[2].items.size(), 3U);
   EXPECT_EQ(menus[2].items[0].label, "画面尺寸");
   EXPECT_FALSE(menus[2].items[0].separatorBefore);
@@ -251,7 +254,7 @@ TEST(ShellController, MenusShowNamesShortcutsStatesAndHideEmptyMenus) {
   EXPECT_EQ(menus[2].items[0].items[2].label, "3x");
   EXPECT_FALSE(menus[2].items[0].items[0].checked.has_value());
   EXPECT_EQ(menus[2].items[1].id, "shell.toggleFullScreen");
-  EXPECT_EQ(menus[2].items[1].shortcut, "F11");
+  EXPECT_EQ(menus[2].items[1].shortcut, "Ctrl+F11");
   EXPECT_FALSE(menus[2].items[1].separatorBefore);
   ASSERT_TRUE(menus[2].items[1].checked.has_value());
   EXPECT_FALSE(*menus[2].items[1].checked);
@@ -281,26 +284,27 @@ TEST(ShellController, DisabledCommandsDoNotRunButTheirShortcutIsStillClaimed) {
   const auto menus = f.controller->menus();
   EXPECT_TRUE(menus[1].items[0].disabled);
   f.controller->selectMenuItem("sample.power");
-  EXPECT_TRUE(f.controller->runShortcut("F9", false));
+  EXPECT_TRUE(f.controller->runShortcut("Ctrl+F9"));
   EXPECT_EQ(f.runs, 0);
   f.controller->setWindowState(false, false);
-  EXPECT_TRUE(f.controller->runShortcut("F9", false));
+  EXPECT_TRUE(f.controller->runShortcut("Ctrl+F9"));
   EXPECT_EQ(f.runs, 1);
 }
 
-TEST(ShellController, ShortcutsWithoutCtrlOrAltAreLeftToTextControls) {
+TEST(ShellController, OnlyRegisteredShortcutsAreClaimed) {
   Fixture f;
-  EXPECT_FALSE(f.controller->runShortcut("F9", true));
-  EXPECT_EQ(f.runs, 0);
-  EXPECT_TRUE(f.controller->runShortcut("Ctrl+O", true));
+  EXPECT_TRUE(f.controller->runShortcut("Ctrl+O"));
   EXPECT_EQ(f.runs, 1);
-  EXPECT_FALSE(f.controller->runShortcut("Ctrl+K", false));
+  EXPECT_FALSE(f.controller->runShortcut("Ctrl+K"));
+  // 登记过的默认快捷键不带 Ctrl、Alt 就不存在认领者
+  EXPECT_FALSE(f.controller->runShortcut("F9"));
+  EXPECT_EQ(f.runs, 1);
 }
 
 TEST(ShellController, KeysAreWrittenAsShortcutsThroughTheModel) {
   Fixture f;
   // 0x78 是 F9，0x4F 是 O，修饰键位 Ctrl=2
-  EXPECT_EQ(f.controller->shortcutFromKey(0x78, 0), "F9");
+  EXPECT_EQ(f.controller->shortcutFromKey(0x78, 2), "Ctrl+F9");
   EXPECT_EQ(f.controller->shortcutFromKey(0x4F, 2), "Ctrl+O");
   // 修饰键本身不是快捷键
   EXPECT_FALSE(f.controller->shortcutFromKey(0x11, 2).has_value());

@@ -632,12 +632,12 @@ TEST(RuntimeModule, RegistersMenusShortcutsAndStatusItemsOfTheSpecification) {
   const auto& registry = shell.registry();
   EXPECT_EQ(registry.screenOwner, "runtime");
   EXPECT_EQ(registry.shortcuts.at("Ctrl+O"), "runtime.openCartridge");
-  EXPECT_EQ(registry.shortcuts.at("F9"), "runtime.powerToggle");
-  EXPECT_EQ(registry.shortcuts.at("F8"), "runtime.pauseToggle");
-  EXPECT_EQ(registry.shortcuts.at("F7"), "runtime.softReset");
-  EXPECT_EQ(registry.shortcuts.at("Ctrl+F7"), "runtime.hardReset");
-  EXPECT_EQ(registry.shortcuts.at("F11"), "shell.toggleFullScreen");
-  EXPECT_EQ(registry.shortcuts.at("F12"), "runtime.colorToggle");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+F9"), "runtime.powerToggle");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+F8"), "runtime.pauseToggle");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+F7"), "runtime.softReset");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+Shift+F7"), "runtime.hardReset");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+F11"), "shell.toggleFullScreen");
+  EXPECT_EQ(registry.shortcuts.at("Ctrl+F12"), "runtime.colorToggle");
   const auto menus = shell.menus();
   ASSERT_EQ(menus.size(), 3U);
   ASSERT_EQ(menus[0].items.size(), 4U);

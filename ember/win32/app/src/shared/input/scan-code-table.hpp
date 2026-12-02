@@ -38,7 +38,12 @@ namespace ember::win32::shared {
  */
 [[nodiscard]] bool isShellKey(std::string_view code, unsigned commandModifiers);
 
-/** 键盘独占时也始终留给外壳的键（不上报给机器，机器的键盘没有这些键）：F9、F10、F11、F12。 */
-[[nodiscard]] bool isAlwaysShellKey(std::string_view code);
+/**
+ * 把此刻按着的修饰键换成快捷键用的修饰键位（shared/shortcut 的 kShortcutShift、
+ * kShortcutCtrl、kShortcutAlt 的和）；Meta 不算。
+ * @param commandModifiers 按着的 Ctrl、Alt、Meta 键（commandModifierBit 的位或）。
+ * @param shift 是否按着 Shift。
+ */
+[[nodiscard]] unsigned shortcutModifiers(unsigned commandModifiers, bool shift);
 
 }  // namespace ember::win32::shared

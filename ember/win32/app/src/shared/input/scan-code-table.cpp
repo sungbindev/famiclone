@@ -11,6 +11,8 @@
 
 #include "shared/input/scan-code-table.hpp"
 
+#include "shared/shortcut/shortcut.hpp"
+
 namespace ember::win32::shared {
 
 namespace {
@@ -85,6 +87,11 @@ bool isShellKey(std::string_view code, unsigned commandModifiers) {
   return functionKey || commandModifiers != 0;
 }
 
-bool isAlwaysShellKey(std::string_view code) { return code == "F9" || code == "F10" || code == "F11" || code == "F12"; }
+unsigned shortcutModifiers(unsigned commandModifiers, bool shift) {
+  unsigned result = shift ? kShortcutShift : 0;
+  if ((commandModifiers & (commandModifierBit("ControlLeft") | commandModifierBit("ControlRight"))) != 0) result |= kShortcutCtrl;
+  if ((commandModifiers & (commandModifierBit("AltLeft") | commandModifierBit("AltRight"))) != 0) result |= kShortcutAlt;
+  return result;
+}
 
 }  // namespace ember::win32::shared

@@ -598,8 +598,11 @@ int runApplication(const shared::LaunchArguments& launch) {
       core.stop();
       return 1;
     }
-    // 键盘独占时 F9 到 F12 也要触发外壳的快捷键
-    screenHost->setOnShellKey([&shell](std::string_view code) { shell.runShortcut(std::string(code), false); });
+    // 键盘独占时带 Ctrl 或 Alt 的已登记快捷键交给外壳，其余按键都是机器的
+    screenHost->setOnShellKey([&shell](int virtualKey, unsigned modifiers) {
+      const auto shortcut = shell.shortcutFromKey(virtualKey, modifiers);
+      return shortcut && shell.runShortcut(*shortcut);
+    });
 
     // 外壳界面：菜单、系统栏、底部面板与通知，显示区是运行画面，面板内容由这里按标识注入
     std::optional<ui::ShellView> shellViewStorage;

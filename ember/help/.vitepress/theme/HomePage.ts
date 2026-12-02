@@ -89,12 +89,12 @@ function quickStart() {
       step(1, '备齐 ROM', [path('设置 → 机型与 ROM'), '，点“下载 ROM”一键下载全部机型的 ROM 并自动添加；也可以自己准备 ', path('.rom'), ' 文件逐个添加。'], [
         h('div', { class: 'help-home__shot' }, [h('img', { src: romDialogShot, alt: '机型与 ROM 对话框：下载 ROM 按钮与各机型的 ROM 状态' })])
       ]),
-      step(2, '选机型开机', [path('机器 → 选择机型'), '，点哪个就用它的 ROM 直接开机，并记住这个机型；之后点系统栏的运行按钮展开面板，点蓝色的“开机”（或 ', h('kbd', null, 'F9'), '）。'], [
-        keys([['F8', '暂停 / 继续'], ['F7', '软复位'], ['F9', '开机 / 断电'], ['F11', '全屏']]),
+      step(2, '选机型开机', [path('机器 → 选择机型'), '，点哪个就用它的 ROM 直接开机，并记住这个机型；之后点系统栏的运行按钮展开面板，点蓝色的“开机”（或 ', h('kbd', null, 'Ctrl+F9'), '）。'], [
+        keys([['Ctrl+F8', '暂停 / 继续'], ['Ctrl+F7', '软复位'], ['Ctrl+F9', '开机 / 断电'], ['Ctrl+F11', '全屏']]),
         h('div', { class: 'help-home__shot' }, [h('img', { src: bootStackShot, alt: '上：机器菜单的选择机型子菜单；下：运行面板里蓝色的开机按钮' })])
       ]),
       step(3, '用盘带与外设', ['软盘、磁带镜像拖进窗口即载入；展开系统栏的设备按钮管理软驱。机器自带键盘直接用，裕兴等机型的鼠标也已接好。'], [
-        h('div', { class: 'help-home__keys' }, [h('span', null, '点击画面后键盘交给机器'), h('span', null, '点画面外恢复外壳快捷键')]),
+        h('div', { class: 'help-home__keys' }, [h('span', null, '点击画面后键盘交给机器'), h('span', null, '带 Ctrl、Alt 的快捷键仍由 Ember 处理')]),
         h('div', { class: 'help-home__shot' }, [h('img', { src: devicesShot, alt: '设备面板：软驱 A 已载入镜像，磁带机与打印机一行' })])
       ])
     ]),

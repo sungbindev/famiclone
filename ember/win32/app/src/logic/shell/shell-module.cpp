@@ -33,7 +33,7 @@ contracts::ShellModule createShellModule() {
   ShellCommandDefinition fullScreen;
   fullScreen.id = kShellFullScreenCommand;
   fullScreen.title = [] { return std::string("全屏"); };
-  fullScreen.defaultShortcut = "F11";
+  fullScreen.defaultShortcut = "Ctrl+F11";
   fullScreen.run = [](ShellApi& shell) { shell.toggleFullScreen(); };
   fullScreen.checked = [](const ShellViewState& view) { return view.fullScreen; };
   module.commands.push_back(std::move(fullScreen));

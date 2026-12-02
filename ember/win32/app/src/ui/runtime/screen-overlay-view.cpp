@@ -44,7 +44,7 @@ const Color kPausedFill = Color::rgba(0, 0, 0, 140);
 /** 提示框的底色：黑色，不透明度 0.5，下面是模糊后的画面（毛玻璃）。 */
 const Color kGlassFill = Color::rgba(0, 0, 0, 128);
 
-constexpr const char* kKeyboardHint = "键盘已被机器独占，快捷键无效";
+constexpr const char* kKeyboardHint = "键盘已被机器独占，仅 Ctrl、Alt 组合快捷键有效";
 constexpr const char* kMouseHint = "点击捕获鼠标，双击右键释放";
 
 TextStyle textStyle(double size, int weight) {
@@ -78,7 +78,7 @@ void ScreenOverlayView::paintState(rujian::ui::Canvas& canvas) const {
   const auto titleSize = measure(title, titleStyle);
   double contentHeight = kIconSize + kGapMd + titleSize.height;
   std::string caption;
-  if (state_ == OverlayState::PoweredOff) caption = "点系统栏的“运行”，按“开机”，或按 F9";
+  if (state_ == OverlayState::PoweredOff) caption = "点系统栏的“运行”，按“开机”，或按 Ctrl+F9";
   double captionHeight = 0;
   if (!caption.empty()) {
     captionHeight = measure(caption, captionStyle).height;

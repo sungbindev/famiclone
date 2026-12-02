@@ -22,7 +22,11 @@
 
 namespace ember::win32::contracts {
 
-/** 键盘怎么交给机器：Off 不采集；Shared 采集按键并上报（F 键、Tab、Esc 与带 Ctrl、Alt、Meta 的组合留给外壳，快捷键照常生效）；Exclusive 独占，所有物理按键都只交给机器。 */
+/**
+ * 键盘怎么交给机器：Off 不采集；Shared 采集按键并上报（F 键、Tab、
+ * Esc 与带 Ctrl、Alt、Meta 的组合留给外壳，快捷键照常生效）；Exclusive 独占，
+ * 物理按键都交给机器，只有带 Ctrl 或 Alt 且已登记为外壳快捷键的组合例外。
+ */
 enum class KeyboardMode { Off, Shared, Exclusive };
 
 /** 运行画面的宿主。 */

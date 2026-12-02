@@ -102,11 +102,10 @@ class ShellModel {
   [[nodiscard]] virtual std::optional<std::string> shortcutFromKey(int virtualKey, unsigned modifiers) const = 0;
   /**
    * 按了快捷键：找到命令并执行。
-   * @param shortcut 快捷键文字，如 F9。
-   * @param textEditing 焦点是否在文字输入控件里：是时不带 Ctrl 或 Alt 的快捷键不触发。
+   * @param shortcut 快捷键文字，如 Ctrl+F9。
    * @returns 是否有命令认领了这个快捷键（命令置灰时认领了但不执行）。
    */
-  virtual bool runShortcut(const std::string& shortcut, bool textEditing) = 0;
+  virtual bool runShortcut(const std::string& shortcut) = 0;
 
   [[nodiscard]] virtual std::vector<ShellPanelButton> panelButtons() = 0;
   [[nodiscard]] virtual std::vector<ShellStatusItemModel> statusItems(bool alignEnd) = 0;

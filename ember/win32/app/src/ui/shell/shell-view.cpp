@@ -395,10 +395,7 @@ bool ShellView::handleKeyDown(int virtualKey, unsigned modifiers, bool repeat) {
     if (!fullScreen_) menuBar_->openMenu(*menu);
     return true;
   }
-  // 焦点在输入控件里时，不带 Ctrl 或 Alt 的快捷键（如 F7）留给控件自己
-  const Widget* focused = root_.focusedWidget();
-  const bool textEditing = focused != nullptr && focused->acceptsText();
-  return model_.runShortcut(*shortcut, textEditing);
+  return model_.runShortcut(*shortcut);
 }
 
 void ShellView::handleMouseDown(Point position) {

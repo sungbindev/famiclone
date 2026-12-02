@@ -76,9 +76,6 @@ bool isValidKeyName(const std::string& key) {
   return false;
 }
 
-/** 是否是 F1 至 F24。 */
-bool isFunctionKey(const std::string& key) { return key.size() >= 2 && key[0] == 'F' && isValidKeyName(key); }
-
 /** 把快捷键文字拆成各段。 */
 std::vector<std::string> split(const std::string& text) {
   std::vector<std::string> parts;
@@ -124,10 +121,9 @@ bool isValidShortcutText(const std::string& shortcut) {
 
 std::optional<std::string> checkShortcut(const std::string& shortcut, const std::vector<char>& menuMnemonics) {
   if (!isValidShortcutText(shortcut)) return "写法不合格，应写成 Ctrl+Shift+K 这样的形式（修饰键按 Ctrl、Shift、Alt 排列）";
-  const auto parts = split(shortcut);
   if (std::any_of(std::begin(kReserved), std::end(kReserved), [&shortcut](const char* reserved) { return shortcut == reserved; })) return "留给系统、文本编辑或菜单，不能使用";
   if (std::any_of(menuMnemonics.begin(), menuMnemonics.end(), [&shortcut](char mnemonic) { return shortcut == std::string("Alt+") + mnemonic; })) return "留给系统、文本编辑或菜单，不能使用";
-  if (!shortcutHasCtrlOrAlt(shortcut) && !isFunctionKey(parts.back())) return "必须包含 Ctrl 或 Alt（F1 至 F24 除外）";
+  if (!shortcutHasCtrlOrAlt(shortcut)) return "必须包含 Ctrl 或 Alt";
   return std::nullopt;
 }
 

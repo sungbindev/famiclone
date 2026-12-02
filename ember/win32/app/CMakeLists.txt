@@ -129,6 +129,7 @@ add_library(ember_app STATIC
   src/platform/window/window-placement.cpp
   src/platform/window/window-shadow.cpp
   src/shared/input/scan-code-table.cpp
+  src/shared/input/shell-key-filter.cpp
   src/shared/help/help-request.cpp
   src/shared/last-directories/last-directories.cpp
   src/shared/launch/launch-args.cpp

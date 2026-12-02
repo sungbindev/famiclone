@@ -180,11 +180,11 @@ if ([W32]::GetForegroundWindow() -ne $target) {
 Write-Output ('RESULT foreground ' + ([W32]::GetForegroundWindow() -eq $target))
 $vk = @{ F2=0x71; F7=0x76; F8=0x77; F9=0x78; F11=0x7A; ESC=0x1B; ENTER=0x0D; DOWN=0x28; UP=0x26; COMMA=0xBC; CTRL=0x11; ALT=0x12; SHIFT=0x10 }
 function Press($code, $mods) {
-  foreach ($m in $mods) { [W32]::keybd_event([byte]$vk[$m], 0, 0, [UIntPtr]::Zero) }
+  foreach ($m in $mods) { [W32]::keybd_event([byte]$vk[$m], [byte][W32]::MapVirtualKeyW([uint32]$vk[$m], 0), 0, [UIntPtr]::Zero) }
   $scan = [byte][W32]::MapVirtualKeyW([uint32]$code, 0)
   [W32]::keybd_event([byte]$code, $scan, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
   [W32]::keybd_event([byte]$code, $scan, 2, [UIntPtr]::Zero)
-  foreach ($m in $mods) { [W32]::keybd_event([byte]$vk[$m], 0, 2, [UIntPtr]::Zero) }
+  foreach ($m in $mods) { [W32]::keybd_event([byte]$vk[$m], [byte][W32]::MapVirtualKeyW([uint32]$vk[$m], 0), 2, [UIntPtr]::Zero) }
 }
 $dlg = [IntPtr]::Zero
 $dlgWidth = 720.0
@@ -194,7 +194,9 @@ function Get-Scale { $r = Get-Rect; ($r.Right - $r.Left) / ${WINDOW_LOGICAL.widt
 
 /**
  * 在窗口上依次执行步骤，返回每个 RESULT 行解析成的对象。
- * 步骤写法（坐标是窗口的逻辑像素）：click:x:y、move:x:y、key:名称（F7、F8、F9、F11、ESC、ENTER、UP、DOWN）、chord:修饰键:名称（如 chord:CTRL:COMMA）、type:文字（逐个字母按键）、wait:毫秒、
+ * 步骤写法（坐标是窗口的逻辑像素）：click:x:y、move:x:y、key:名称（F7、F8、F9、
+ * F11、ESC、ENTER、UP、DOWN）、chord:修饰键:名称（如 chord:CTRL:COMMA、chord:CTRL:F8；
+ * 修饰键与名称都要在上面的键码表里）、type:文字（逐个字母按键）、wait:毫秒、
  * count:名称:x1:y1:x2:y2（统计区域里的亮像素数）、style:名称（读窗口的置顶状态、宽高与位置）、close（正常关闭窗口）；
  * 对话框：dlgfind:名称（找本进程的对话框并返回是否找到）、dlgwidth:逻辑宽度（告诉脚本对话框的逻辑宽度，用来换算缩放；写 0 表示按对话框窗口自己的 DPI 换算，对话框宽度会变时用）、dclick:x:y（点对话框里的位置，逻辑像素）、drclick:x:y（右键点对话框里的位置）、dmove:x:y（把鼠标移到对话框里的位置）、ddrag:x1:y1:x2:y2（在对话框里从一点按住拖到另一点再松开）、dlgvisible:名称、dshot:路径（把找到的对话框截成 PNG，路径里的盘符冒号照常写）。
  * @param {number} pid 进程号。

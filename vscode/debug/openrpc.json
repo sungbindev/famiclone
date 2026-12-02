@@ -5839,8 +5839,8 @@
     },
     {
       "name": "machines.setCard",
-      "summary": "装上或卸下一个机型的 Z80 卡或 128K 内存卡（只有 apple2、apple2plus、cec1 有这些卡）",
-      "description": "装上或卸下一个机型的 Z80 卡或 128K 内存卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。",
+      "summary": "装上或卸下一个机型的 Z80 卡或汉卡（只有 apple2、apple2plus、cec1 有这些卡）",
+      "description": "装上或卸下一个机型的 Z80 卡或汉卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。",
       "tags": [
         {
           "name": "machines"
@@ -5863,13 +5863,13 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "卡的种类：z80 是 Z80 卡，ram128 是 128K 内存卡",
+            "description": "卡的种类：z80 是 Z80 卡，hanzi 是汉卡",
             "enum": [
               "z80",
-              "ram128"
+              "hanzi"
             ]
           },
-          "description": "卡的种类：z80 是 Z80 卡，ram128 是 128K 内存卡"
+          "description": "卡的种类：z80 是 Z80 卡，hanzi 是汉卡"
         },
         {
           "name": "installed",
@@ -9255,13 +9255,13 @@
             "type": "boolean",
             "description": "是否已装 Z80 卡；没有可装的卡时为 false"
           },
-          "ramCard128Available": {
+          "hanziCardAvailable": {
             "type": "boolean",
-            "description": "是否有可装的 128K 内存卡（槽 4，出厂预装汉字库；apple2、apple2plus、cec1 为 true）"
+            "description": "是否有可装的汉卡（槽 4，128K 字库卡；apple2、apple2plus、cec1 为 true）"
           },
-          "ramCard128": {
+          "hanziCard": {
             "type": "boolean",
-            "description": "是否已装 128K 内存卡；没有可装的卡时为 false"
+            "description": "是否已装汉卡；没有可装的卡时为 false"
           }
         },
         "required": [
@@ -9272,8 +9272,8 @@
           "expansionSlots",
           "z80CardAvailable",
           "z80Card",
-          "ramCard128Available",
-          "ramCard128"
+          "hanziCardAvailable",
+          "hanziCard"
         ],
         "additionalProperties": false
       },

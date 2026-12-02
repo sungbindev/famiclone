@@ -369,10 +369,10 @@ export interface MachinesMachineInfo {
   z80CardAvailable: boolean;
   /** 是否已装 Z80 卡；没有可装的卡时为 false */
   z80Card: boolean;
-  /** 是否有可装的 128K 内存卡（槽 4，出厂预装汉字库；apple2、apple2plus、cec1 为 true） */
-  ramCard128Available: boolean;
-  /** 是否已装 128K 内存卡；没有可装的卡时为 false */
-  ramCard128: boolean;
+  /** 是否有可装的汉卡（槽 4，128K 字库卡；apple2、apple2plus、cec1 为 true） */
+  hanziCardAvailable: boolean;
+  /** 是否已装汉卡；没有可装的卡时为 false */
+  hanziCard: boolean;
 }
 
 /** 一项匹配条件：mapper 号必写，其余可选；写出的条件必须全部满足。 */
@@ -1688,8 +1688,8 @@ export interface MachinesRemoveRomResult {
 export interface MachinesSetCardParams {
   /** 机型标识 */
   machine: string;
-  /** 卡的种类：z80 是 Z80 卡，ram128 是 128K 内存卡 */
-  card: "z80" | "ram128";
+  /** 卡的种类：z80 是 Z80 卡，hanzi 是汉卡 */
+  card: "z80" | "hanzi";
   /** true 装上，false 卸下 */
   installed: boolean;
 }
@@ -2702,7 +2702,7 @@ export interface EmberApi {
     setRoms(params: MachinesSetRomsParams): Promise<MachinesSetRomsResult>;
     /** 删除机型的 ROM 文件；没有 ROM 时没有效果也不报错；删除后发 machines.changed。 */
     removeRom(params: MachinesRemoveRomParams): Promise<MachinesRemoveRomResult>;
-    /** 装上或卸下一个机型的 Z80 卡或 128K 内存卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。 */
+    /** 装上或卸下一个机型的 Z80 卡或汉卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。 */
     setCard(params: MachinesSetCardParams): Promise<MachinesSetCardResult>;
     /** 整机机型开机：读入已设置的 ROM，按机型的装卡状态装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的；成功后发 runtime.stateChanged（原因 load），不发 cartridges.loaded。 */
     boot(params: MachinesBootParams): Promise<MachinesBootResult>;

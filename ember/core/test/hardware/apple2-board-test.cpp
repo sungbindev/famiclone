@@ -19,7 +19,7 @@
 #include <vector>
 
 #include "bootstrap/machines/apple2/apple2-board.hpp"
-#include "bootstrap/machines/common/ram-card.hpp"
+#include "bootstrap/machines/common/hanzi-card.hpp"
 #include "logic/hardware/disk2/disk2.hpp"
 #include "logic/hardware/keyboard-apple2/keyboard-apple2.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
@@ -233,20 +233,21 @@ TEST(Apple2BoardPrinterCard, DriverRomIsAtTheStartOfSlotOne) {
   EXPECT_EQ(rig.board.peek(0xC1C4).value, 0x00);
 }
 
-TEST(Apple2BoardRamCard, SlotFourCardOverlaysTheHighSpaceAndTakesItsWrites) {
+TEST(Apple2BoardHanziCard, SlotFourCardGivesItsGlyphsInTheHighSpaceAndIgnoresWrites) {
   Rig rig;
-  ember::bootstrap::RamCard128 card(4);
+  ember::bootstrap::HanziCard card(4);
   card.powerOn();
-  rig.board.setRamCard(&card);
+  rig.board.setHanziCard(&card);
   EXPECT_EQ(rig.board.locateRead(0xD000).kind, Apple2Board::Location::Kind::Rom);
-  rig.read(0xC0CB);  // 卡：bank 1、读 RAM、写允许
-  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Apple2Board::Location::Kind::RamCard);
-  rig.write(0xE456, 0x3D);
-  EXPECT_EQ(rig.read(0xE456), 0x3D);
-  EXPECT_EQ(card.memory()[0x2456], 0x3D);
+  rig.read(0xC0CB);  // 卡：bank 1、驱动窗口
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Apple2Board::Location::Kind::HanziCard);
+  EXPECT_EQ(rig.read(0xD262), card.memory()[0x262]);
+  const std::uint8_t before = rig.read(0xD262);
+  rig.write(0xD262, static_cast<std::uint8_t>(before ^ 0xFF));
+  EXPECT_EQ(rig.read(0xD262), before) << "对窗口的写不进卡";
   rig.read(0xC0CF);  // 选块 7
   EXPECT_EQ(card.block(), 7U);
-  EXPECT_EQ(rig.read(0xE456), 0x00) << "块 7 没有写过这个位置";
+  EXPECT_EQ(rig.read(0xD000), card.memory()[7 * ember::bootstrap::HanziCard::BLOCK_SIZE]);
 }
 
 }  // namespace

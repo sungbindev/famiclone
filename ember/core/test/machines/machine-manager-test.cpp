@@ -422,11 +422,11 @@ TEST(MachineManager, ExpansionSlotCapabilitiesAreReported) {
   EXPECT_TRUE(byId("cec1").z80CardAvailable);
   EXPECT_EQ(byId("cec1").expansionSlots, 2);
   for (const char* id : {"apple2", "apple2plus", "cec1"}) {
-    EXPECT_TRUE(byId(id).ramCard128Available) << id;
-    EXPECT_FALSE(byId(id).ramCard128) << id << " 默认不装";
+    EXPECT_TRUE(byId(id).hanziCardAvailable) << id;
+    EXPECT_FALSE(byId(id).hanziCard) << id << " 默认不装";
   }
-  EXPECT_FALSE(byId("pec9588").ramCard128Available);
-  EXPECT_FALSE(byId("sb2000").ramCard128Available);
+  EXPECT_FALSE(byId("pec9588").hanziCardAvailable);
+  EXPECT_FALSE(byId("sb2000").hanziCardAvailable);
   EXPECT_EQ(byId("pec9588").expansionSlots, 2);
   EXPECT_FALSE(byId("pec9588").z80CardAvailable);
   EXPECT_EQ(byId("pec586").expansionSlots, 0);
@@ -449,19 +449,19 @@ TEST(MachineManager, InstallingZ80CardIsRememberedPerMachine) {
   EXPECT_FALSE(rig.manager->setCard(params).machine.z80Card);
 }
 
-TEST(MachineManager, InstallingRam128CardIsRememberedPerMachineAndIndependentOfTheZ80Card) {
+TEST(MachineManager, InstallingHanziCardIsRememberedPerMachineAndIndependentOfTheZ80Card) {
   Rig rig;
   api::MachinesSetCardParams params;
   params.machine = "cec1";
-  params.card = "ram128";
+  params.card = "hanzi";
   params.installed = true;
   const auto result = rig.manager->setCard(params);
-  EXPECT_TRUE(result.machine.ramCard128);
+  EXPECT_TRUE(result.machine.hanziCard);
   EXPECT_FALSE(result.machine.z80Card) << "两张卡各自记住";
   EXPECT_EQ(rig.events->count("machines.changed"), 1);
-  EXPECT_FALSE(rig.find("apple2").ramCard128) << "每个机型各自记住";
+  EXPECT_FALSE(rig.find("apple2").hanziCard) << "每个机型各自记住";
   params.installed = false;
-  EXPECT_FALSE(rig.manager->setCard(params).machine.ramCard128);
+  EXPECT_FALSE(rig.manager->setCard(params).machine.hanziCard);
 }
 
 TEST(MachineManager, InstallingZ80CardOnAMachineWithoutItIsRejected) {
@@ -471,7 +471,7 @@ TEST(MachineManager, InstallingZ80CardOnAMachineWithoutItIsRejected) {
   params.card = "z80";
   params.installed = true;
   EXPECT_EQ(errorCodeOf([&] { rig.manager->setCard(params); }), api::ERROR_CARD_UNSUPPORTED);
-  params.card = "ram128";
+  params.card = "hanzi";
   EXPECT_EQ(errorCodeOf([&] { rig.manager->setCard(params); }), api::ERROR_CARD_UNSUPPORTED);
   params.machine = "nope";
   EXPECT_EQ(errorCodeOf([&] { rig.manager->setCard(params); }), api::ERROR_NOT_FOUND);

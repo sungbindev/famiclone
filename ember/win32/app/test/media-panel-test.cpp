@@ -54,7 +54,7 @@ class FakeMediaModel final : public contracts::MediaModel {
   void stopTape() override { calls.push_back("tapeStop"); }
   void seekTape(double seconds) override { seeks.push_back(seconds); }
   void setZ80Card(bool installed) override { calls.push_back(installed ? "z80 on" : "z80 off"); }
-  void setRam128Card(bool installed) override { calls.push_back(installed ? "ram128 on" : "ram128 off"); }
+  void setHanziCard(bool installed) override { calls.push_back(installed ? "hanzi on" : "hanzi off"); }
   [[nodiscard]] contracts::MediaTimelineView timelineView() const override { return timeline; }
   void refresh() override { ++refreshes; }
   [[nodiscard]] std::function<void()> subscribe(std::function<void()> handler) override {
@@ -133,11 +133,11 @@ TEST(MediaPanelContent, ListsFloppyATapeAndExpansionSlotAndReadsStatusAtOnce) {
 TEST(MediaPanelContent, ExpansionSlotRowShowsUnsupportedWithoutSlots) {
   Scene s;
   EXPECT_FALSE(s.content->z80CardSwitch().visible());
-  EXPECT_FALSE(s.content->ram128CardSwitch().visible());
+  EXPECT_FALSE(s.content->hanziCardSwitch().visible());
   s.model.current.expansion = {2, false, false, false, false, "暂无可用扩展卡"};
   s.model.notify();
   EXPECT_FALSE(s.content->z80CardSwitch().visible());
-  EXPECT_FALSE(s.content->ram128CardSwitch().visible());
+  EXPECT_FALSE(s.content->hanziCardSwitch().visible());
 }
 
 TEST(MediaPanelContent, ExpansionSlotRowShowsSwitchAndTogglingInstallsTheCard) {
@@ -154,18 +154,18 @@ TEST(MediaPanelContent, ExpansionSlotRowShowsSwitchAndTogglingInstallsTheCard) {
   EXPECT_EQ(s.model.calls[0], "z80 on");
 }
 
-TEST(MediaPanelContent, ExpansionSlotRowShowsTheRam128SwitchNextToTheZ80SwitchAndTogglingInstallsTheCard) {
+TEST(MediaPanelContent, ExpansionSlotRowShowsTheHanziSwitchNextToTheZ80SwitchAndTogglingInstallsTheCard) {
   Scene s;
   s.model.current.expansion = {2, true, false, true, false, ""};
   s.model.notify();
   EXPECT_TRUE(s.content->z80CardSwitch().visible());
-  EXPECT_TRUE(s.content->ram128CardSwitch().visible());
-  EXPECT_FALSE(s.content->ram128CardSwitch().checked());
-  EXPECT_GT(s.content->ram128CardSwitch().bounds().x, s.content->z80CardSwitch().bounds().x);
-  const auto& box = s.content->ram128CardSwitch().bounds();
+  EXPECT_TRUE(s.content->hanziCardSwitch().visible());
+  EXPECT_FALSE(s.content->hanziCardSwitch().checked());
+  EXPECT_GT(s.content->hanziCardSwitch().bounds().x, s.content->z80CardSwitch().bounds().x);
+  const auto& box = s.content->hanziCardSwitch().bounds();
   s.clickAt({box.x + box.width / 2, box.y + box.height / 2});
   ASSERT_EQ(s.model.calls.size(), 1U);
-  EXPECT_EQ(s.model.calls[0], "ram128 on");
+  EXPECT_EQ(s.model.calls[0], "hanzi on");
 }
 
 TEST(MediaPanelContent, EjectButtonsShareTheRightmostPositionAndButtonColumnsAlign) {

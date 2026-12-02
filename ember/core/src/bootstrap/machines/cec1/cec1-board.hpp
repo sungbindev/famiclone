@@ -48,9 +48,9 @@
  *       其余地址的位 7 为 0；$C100 起的 26 字节是按接口卡行为重写的驱动程序（PR#1 用：
  *       等不忙、写 $C090、回车后追加换行），原卡的驱动 ROM 没有收集到，
  *       $C100-$C1FF 的其余部分读到 U35 里的内容；
- *       槽 4 的 128K 内存卡（装了才有，见 ram-card.hpp）：设备选择地址 $C0C0-$C0CF 由卡处理；
- *       卡读 RAM 打开时驱动 $D000-$FFFF 的读（优先于语言卡与 ROM，辅助零页开关不起作用），
- *       写允许打开时卡同时接收这段空间的写。
+ *       槽 4 的汉卡（128K 字库卡，装了才有，见 hanzi-card.hpp）：设备选择地址 $C0C0-$C0CF 由卡处理；
+ *       卡驱动窗口时 $D000-$FFFF 的读由卡给出（优先于语言卡与 ROM，辅助零页开关不起作用），
+ *       对这段空间的写不归卡。
  * ------------------------------------------------------------------------
  */
 
@@ -74,7 +74,7 @@
 namespace ember::bootstrap {
 
 class Z80Card;
-class RamCard128;
+class HanziCard;
 
 /** 中华学习机 CEC-I 的主板。 */
 class Cec1Board final : public contracts::hardware::BusDevice, public logic::hardware::Apple2VideoSource {
@@ -124,11 +124,11 @@ class Cec1Board final : public contracts::hardware::BusDevice, public logic::har
 
   /** CPU 地址所在的位置，调试用。 */
   struct Location {
-    enum class Kind : std::uint8_t { Ram, LanguageCard, RamCard, Rom, Font, PrinterRom, Register, None };
+    enum class Kind : std::uint8_t { Ram, LanguageCard, HanziCard, Rom, Font, PrinterRom, Register, None };
     Kind kind{Kind::None};
     /**
      * 存储区里的偏移：Rom 是 ROM 文件里的偏移，Font 是内置字库里的偏移，
-     * RamCard 是 128K 内存卡里的偏移，
+     * HanziCard 是汉卡字库里的偏移，
      * PrinterRom 是打印机卡驱动程序里的偏移，
      * Register 是 $C000 起的偏移。
      */
@@ -173,11 +173,11 @@ class Cec1Board final : public contracts::hardware::BusDevice, public logic::har
   void setZ80Card(Z80Card* card) { z80Card_ = card; }
 
   /**
-   * 接入 128K 内存卡（槽 4）：设备选择地址 $C0C0-$C0CF 由卡处理，
-   * 卡读 RAM 打开时驱动 $D000-$FFFF 的读，写允许打开时同时接收这段空间的写；
+   * 接入汉卡（槽 4）：设备选择地址 $C0C0-$C0CF 由卡处理，
+   * 卡驱动窗口时 $D000-$FFFF 的读由卡给出，对这段空间的写不归卡；
    * 不接时这些地址没有响应。
    */
-  void setRamCard(RamCard128* card) { ramCard_ = card; }
+  void setHanziCard(HanziCard* card) { hanziCard_ = card; }
 
   /**
    * 模拟手柄与按键：按手柄的按键掩码设置（方向键对应模拟手柄 0 的横向与手柄 1 的纵向，
@@ -227,8 +227,8 @@ class Cec1Board final : public contracts::hardware::BusDevice, public logic::har
   const logic::hardware::VideoApple2* video_{nullptr};
   /** Z80 协处理卡（槽 1）；不拥有，为空时没有卡。 */
   Z80Card* z80Card_{nullptr};
-  /** 128K 内存卡（槽 4）；不拥有，为空时没有卡。 */
-  RamCard128* ramCard_{nullptr};
+  /** 汉卡（槽 4）；不拥有，为空时没有卡。 */
+  HanziCard* hanziCard_{nullptr};
 
   std::vector<std::uint8_t> rom_;
   std::vector<std::uint8_t> ram_;

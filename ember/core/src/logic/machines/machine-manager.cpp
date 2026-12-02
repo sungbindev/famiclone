@@ -90,12 +90,12 @@ api::MachineInfo MachineManager::info(const Entry& item) const {
   } else {
     result.z80Card = false;
   }
-  result.ramCard128Available = item.ramCard128;
-  if (item.ramCard128) {
-    const auto found = ramCard128Installed_.find(item.id);
-    result.ramCard128 = found != ramCard128Installed_.end() && found->second;
+  result.hanziCardAvailable = item.hanziCard;
+  if (item.hanziCard) {
+    const auto found = hanziInstalled_.find(item.id);
+    result.hanziCard = found != hanziInstalled_.end() && found->second;
   } else {
-    result.ramCard128 = false;
+    result.hanziCard = false;
   }
   if (item.needsRom) {
     if (const auto stored = storage_->find(item.id)) result.rom = api::RomFile{stored->fileName, stored->size, labelOf(item, *stored)};
@@ -210,9 +210,9 @@ api::MachinesBootResult MachineManager::boot(const api::MachinesBootParams& para
     const auto found = z80Installed_.find(target.id);
     request.options.z80Card = found != z80Installed_.end() && found->second;
   }
-  if (target.ramCard128) {
-    const auto found = ramCard128Installed_.find(target.id);
-    request.options.ramCard128 = found != ramCard128Installed_.end() && found->second;
+  if (target.hanziCard) {
+    const auto found = hanziInstalled_.find(target.id);
+    request.options.hanziCard = found != hanziInstalled_.end() && found->second;
   }
   const contracts::runtime::RuntimeState state = runtime_->bootMachine(std::move(request));
   return api::MachinesBootResult{info(target), state};
@@ -221,9 +221,9 @@ api::MachinesBootResult MachineManager::boot(const api::MachinesBootParams& para
 api::MachinesSetCardResult MachineManager::setCard(const api::MachinesSetCardParams& params) {
   const Entry& target = entry(params.machine);
   const bool isZ80 = params.card == "z80" && target.z80Card;
-  const bool isRam128 = params.card == "ram128" && target.ramCard128;
-  if (!isZ80 && !isRam128) throw shared::CoreError(api::ERROR_CARD_UNSUPPORTED, target.name + " 没有这种扩展卡");
-  (isZ80 ? z80Installed_ : ramCard128Installed_)[target.id] = params.installed;
+  const bool isHanzi = params.card == "hanzi" && target.hanziCard;
+  if (!isZ80 && !isHanzi) throw shared::CoreError(api::ERROR_CARD_UNSUPPORTED, target.name + " 没有这种扩展卡");
+  (isZ80 ? z80Installed_ : hanziInstalled_)[target.id] = params.installed;
   events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{target.id}));
   return api::MachinesSetCardResult{info(target)};
 }

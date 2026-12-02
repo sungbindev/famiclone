@@ -433,15 +433,15 @@ TEST(MediaController, ExpansionSlotFollowsTheRememberedMachineBeforePowerOn) {
   MediaFixture f;
   f.state.state.layout.selectedMachine = "cec1";
   f.reply("runtime.status", json::object());
-  f.reply("machines.list", {{"machines", json::array({json{{"id", "fc"}, {"expansionSlots", 0}, {"z80CardAvailable", false}, {"z80Card", false}, {"ramCard128Available", false}, {"ramCard128", false}},
-                                                      json{{"id", "cec1"}, {"expansionSlots", 2}, {"z80CardAvailable", true}, {"z80Card", true}, {"ramCard128Available", true}, {"ramCard128", true}}})}});
+  f.reply("machines.list", {{"machines", json::array({json{{"id", "fc"}, {"expansionSlots", 0}, {"z80CardAvailable", false}, {"z80Card", false}, {"hanziCardAvailable", false}, {"hanziCard", false}},
+                                                      json{{"id", "cec1"}, {"expansionSlots", 2}, {"z80CardAvailable", true}, {"z80Card", true}, {"hanziCardAvailable", true}, {"hanziCard", true}}})}});
   f.attach();
   const auto expansion = f.controller.view().expansion;
   EXPECT_EQ(expansion.slots, 2U);
   EXPECT_TRUE(expansion.z80Available);
   EXPECT_TRUE(expansion.z80Installed);
-  EXPECT_TRUE(expansion.ram128Available);
-  EXPECT_TRUE(expansion.ram128Installed);
+  EXPECT_TRUE(expansion.hanziAvailable);
+  EXPECT_TRUE(expansion.hanziInstalled);
   EXPECT_TRUE(expansion.text.empty());
   // 开机后以主机的型号为准
   f.reply("runtime.status", {{"machine", "fc"}});
@@ -449,17 +449,17 @@ TEST(MediaController, ExpansionSlotFollowsTheRememberedMachineBeforePowerOn) {
   EXPECT_EQ(f.controller.view().expansion.text, "不支持");
 }
 
-TEST(MediaController, InstallingTheRam128CardSendsTheRequestAndRebootsTheMachine) {
+TEST(MediaController, InstallingTheHanziCardSendsTheRequestAndRebootsTheMachine) {
   MediaFixture f;
   f.state.state.layout.selectedMachine = "cec1";
   f.reply("runtime.status", json::object());
-  f.reply("machines.list", {{"machines", json::array({json{{"id", "cec1"}, {"expansionSlots", 2}, {"z80CardAvailable", true}, {"z80Card", false}, {"ramCard128Available", true}, {"ramCard128", false}}})}});
+  f.reply("machines.list", {{"machines", json::array({json{{"id", "cec1"}, {"expansionSlots", 2}, {"z80CardAvailable", true}, {"z80Card", false}, {"hanziCardAvailable", true}, {"hanziCard", false}}})}});
   f.reply("machines.setCard", json::object());
   f.reply("machines.boot", json::object());
   f.attach();
-  f.controller.setRam128Card(true);
+  f.controller.setHanziCard(true);
   ASSERT_NE(f.last("machines.setCard"), nullptr);
-  EXPECT_EQ(f.last("machines.setCard")->params, (json{{"machine", "cec1"}, {"card", "ram128"}, {"installed", true}}));
+  EXPECT_EQ(f.last("machines.setCard")->params, (json{{"machine", "cec1"}, {"card", "hanzi"}, {"installed", true}}));
   ASSERT_NE(f.last("machines.boot"), nullptr);
   EXPECT_EQ(f.last("machines.boot")->params, (json{{"machine", "cec1"}}));
 }

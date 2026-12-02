@@ -78,7 +78,7 @@ class MediaController final : public contracts::MediaModel {
   void seekTape(double seconds) override;
   [[nodiscard]] contracts::MediaTimelineView timelineView() const override;
   void setZ80Card(bool installed) override;
-  void setRam128Card(bool installed) override;
+  void setHanziCard(bool installed) override;
   void refresh() override { refreshAll(); }
   [[nodiscard]] std::function<void()> subscribe(std::function<void()> handler) override;
 

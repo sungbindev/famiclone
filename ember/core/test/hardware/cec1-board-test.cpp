@@ -201,6 +201,18 @@ TEST(Cec1Board, HanziLibraryPagesAndBitOrder) {
   EXPECT_EQ(rig.read(0x4000), 0xCC) << "reverse(0x33)";
 }
 
+TEST(Cec1Board, BuiltinHanziFontServesTheAsciiGlyphWhenNoChipsAreAttached) {
+  Rig rig;  // 64K ROM 没有接 U33、U34，读内置字库
+  rig.write(0xC003, 0);  // 辅存读开
+  rig.write(0xC0B0, 0x00);  // 页 0
+  // 'A'（字模序号 65）在 $4000 + 65 × 32：第 2 行左半 $08，第 9 行左半 $7F，右半都是 0
+  const std::uint16_t glyph = 0x4000 + 65 * 32;
+  EXPECT_EQ(rig.read(glyph + 2 * 2), 0x08);
+  EXPECT_EQ(rig.read(glyph + 2 * 2 + 1), 0x00);
+  EXPECT_EQ(rig.read(glyph + 9 * 2), 0x7F);
+  EXPECT_EQ(rig.read(glyph + 9 * 2 + 1), 0x00);
+}
+
 TEST(Cec1Board, PrinterCardDataAndStatus) {
   Rig rig;
   rig.write(0xC090, 0x41);

@@ -303,7 +303,7 @@
                       <td><a href="#machineslist"><code>machines.list</code></a>
                       </td>
 
-                      <td>机型清单，顺序固定为 fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、cec1、apple2、apple2plus
+                      <td>机型清单，顺序固定为 fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、bung、cec1、apple2、apple2plus
                       </td>
 
                     </tr>
@@ -343,7 +343,7 @@
                       <td><a href="#machinessetcard"><code>machines.setCard</code></a>
                       </td>
 
-                      <td>装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）
+                      <td>装上或卸下一个机型的 Z80 卡或汉卡（只有 apple2、apple2plus、cec1 有这些卡）
                       </td>
 
                     </tr>
@@ -366,7 +366,7 @@
               <h3 id="machineslist">machines.list
               </h3>
 
-              <p>机型清单，顺序固定为 fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、cec1、apple2、apple2plus。
+              <p>机型清单，顺序固定为 fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、bung、cec1、apple2、apple2plus。
               </p>
 
               <p><strong>参数</strong>
@@ -841,7 +841,7 @@
               <h3 id="machinessetcard">machines.setCard
               </h3>
 
-              <p>装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。
+              <p>装上或卸下一个机型的 Z80 卡或汉卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。
               </p>
 
               <p><strong>参数</strong>
@@ -893,13 +893,13 @@
                       <td><code>card</code>
                       </td>
 
-                      <td><code>&quot;z80&quot;</code>
+                      <td><code>&quot;z80&quot; | &quot;hanzi&quot;</code>
                       </td>
 
                       <td>是
                       </td>
 
-                      <td>卡的种类
+                      <td>卡的种类：z80 是 Z80 卡，hanzi 是汉卡
                       </td>
 
                     </tr>
@@ -984,7 +984,7 @@
               </p>
 
               <div class="code">
-                <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>machines.setCard machine=&#x3C;string> card=&#x3C;"z80"> installed=&#x3C;boolean></span></span>
+                <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>machines.setCard machine=&#x3C;string> card=&#x3C;"z80" | "hanzi"> installed=&#x3C;boolean></span></span>
 <span class="line"><span></span></span></code></pre>
               </div>
 
@@ -1409,7 +1409,7 @@
                       <td>是
                       </td>
 
-                      <td>机型标识：fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、cec1、apple2、apple2plus
+                      <td>机型标识：fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、bung、cec1、apple2、apple2plus
                       </td>
 
                     </tr>
@@ -1489,7 +1489,7 @@
                       <td>是
                       </td>
 
-                      <td>扩展槽数量：apple2、apple2plus、cec1 各 1，pec9588 为 2，其余为 0
+                      <td>扩展槽数量：apple2、apple2plus、cec1 各 2，pec9588 为 2，其余为 0
                       </td>
 
                     </tr>
@@ -1522,6 +1522,38 @@
                       </td>
 
                       <td>是否已装 Z80 卡；没有可装的卡时为 false
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>hanziCardAvailable</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>是否有可装的汉卡（槽 4，128K 字库卡；apple2、apple2plus、cec1 为 true）
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>hanziCard</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>是否已装汉卡；没有可装的卡时为 false
                       </td>
 
                     </tr>

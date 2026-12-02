@@ -12,7 +12,8 @@
  *       每行末尾的拉长周期由 stretchTicks 参数给出（苹果类机型为 2，其余为 0）；
  *       文本：每个字符 7×8 个点（见 apple2-font.hpp），字节的高两位决定显示方式：$00-$3F 反相、
  *       $40-$7F 闪烁（约每 16 帧翻转一次）、$80-$FF 正常，
- *       $E0-$FF 显示小写字母与符号，其余显示大写字母与符号；
+ *       $E0-$FF 显示小写字母与符号，其余显示大写字母与符号；机型接了字符发生器 ROM 时改按它取字模
+ *       （setCharacterRom，字节的低 7 位选字模，高两位只决定反相与闪烁）；
  *       高分辨率：每字节 7 个点（低位在左），每个点占两个半点，位 7 为 1 的字节整体延后半个点；
  *       颜色按理想方式取：连续亮三个半点以上显示为白，单独的点按起点相位显示为紫、蓝、绿、橙，
  *       两个同色的单独点之间补成同色，得到实心色块，不模拟电视机造成的色边；
@@ -27,6 +28,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "contracts/hardware/ppu.hpp"
@@ -87,6 +89,13 @@ class VideoApple2 final : public contracts::hardware::EventListener {
 
   /** 停止出帧（断电时）。 */
   void halt();
+
+  /**
+   * 接上字符发生器 ROM：128 个字模，每个 8 行，每行的低 7 位是点阵（位 0 在最左，1 为亮点），
+   * 下标是（显示字节 & $7F）× 8 + 行；显示字节小于 $40 时反相，$40 到 $7F 时闪烁。
+   * 没有接时用自带的字库。数据必须活到本对象销毁。
+   */
+  void setCharacterRom(std::span<const std::uint8_t> glyphs) { characterRom_ = glyphs; }
 
   /** 最近一次完成的画面；还没有完成过时宽高为 0。 */
   [[nodiscard]] contracts::hardware::FrameBuffer frame() const;
@@ -152,6 +161,8 @@ class VideoApple2 final : public contracts::hardware::EventListener {
   int cycleInLine_{0};
   /** 当前是否允许彩色（每个周期从显示开关读来）。 */
   bool colorEnabled_{true};
+  /** 接上的字符发生器 ROM；为空时用自带字库。 */
+  std::span<const std::uint8_t> characterRom_;
   std::uint64_t frameCount_{0};
   std::vector<std::uint32_t> pixels_;
   /** 高分辨率当前行的半点信号与增量上色状态。 */

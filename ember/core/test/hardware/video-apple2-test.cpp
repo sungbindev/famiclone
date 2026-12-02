@@ -2,7 +2,8 @@
  * ------------------------------------------------------------------------
  * 名称：video-apple2-test.cpp
  * 说明：苹果 II 类视频生成器周期级渲染的测试：同一行内切换文本与低分辨率各自生效、
- *       每行 65 个周期（含行末拉长周期）与每帧 262 行的节拍、高分辨率每行最后一个字节的显示。
+ *       每行 65 个周期（含行末拉长周期）与每帧 262 行的节拍、高分辨率每行最后一个字节的显示、
+ *       接上字符发生器 ROM 后文本字模的取法。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
@@ -12,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -100,6 +102,29 @@ TEST(VideoApple2Cycles, HiresLastByteOfALineIsDrawn) {
   const std::uint32_t black = rig.pixel(100, 0);
   EXPECT_NE(rig.pixel(558, 0), black) << "最右边的孤立亮点要画出来";
   EXPECT_EQ(rig.pixel(540, 0), black);
+}
+
+TEST(VideoApple2Cycles, CharacterRomSuppliesTheTextGlyphs) {
+  // 字符发生器：显示字节 $81 与 $01 都选字模 1，第 0 行只亮最左的点（位 0）。
+  std::array<std::uint8_t, 1024> rom{};
+  rom[1 * 8] = 0x01;
+  const std::vector<std::uint32_t> colors = VideoApple2::loresColors();
+  const std::uint32_t white = colors[15];
+  const std::uint32_t black = colors[0];
+
+  Rig normal;
+  normal.video.setCharacterRom(rom);
+  normal.source.fill = 0x81;  // $80 以上正常显示
+  normal.scheduler.advance(LINE_TICKS * VideoApple2::SCANLINES_PER_FRAME);
+  EXPECT_EQ(normal.pixel(0, 0), white) << "最左的点亮";
+  EXPECT_EQ(normal.pixel(2, 0), black) << "第二个点不亮";
+
+  Rig inverted;
+  inverted.video.setCharacterRom(rom);
+  inverted.source.fill = 0x01;  // $40 以下反相
+  inverted.scheduler.advance(LINE_TICKS * VideoApple2::SCANLINES_PER_FRAME);
+  EXPECT_EQ(inverted.pixel(0, 0), black);
+  EXPECT_EQ(inverted.pixel(2, 0), white);
 }
 
 TEST(VideoApple2Cycles, RenderNowEqualsCycleRenderingForStaticModes) {

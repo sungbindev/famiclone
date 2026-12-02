@@ -212,16 +212,21 @@ void VideoApple2::renderTextByte(int line, int column, std::uint16_t pageBase) {
   const int glyphLine = line % GLYPH_HEIGHT;
   const std::uint8_t value = source_.readVideoByte(static_cast<std::uint16_t>(pageBase + textRowOffset(row) + column));
   const bool inverted = value < 0x40 || (value < 0x80 && flashOff);
-  // 字符码：$E0 以上显示小写字母与符号，其余取低 6 位显示成 $20-$5F 的字符。
-  std::uint8_t ascii = 0;
-  if (value >= 0xE0) {
-    ascii = value & 0x7F;
+  std::uint8_t bits = 0;
+  if (!characterRom_.empty()) {
+    bits = characterRom_[static_cast<std::size_t>(value & 0x7F) * apple2::FONT_GLYPH_HEIGHT + static_cast<std::size_t>(glyphLine)];
   } else {
-    const std::uint8_t index = value & 0x3F;
-    ascii = index < 0x20 ? static_cast<std::uint8_t>(index + 0x40) : index;
+    // 字符码：$E0 以上显示小写字母与符号，其余取低 6 位显示成 $20-$5F 的字符。
+    std::uint8_t ascii = 0;
+    if (value >= 0xE0) {
+      ascii = value & 0x7F;
+    } else {
+      const std::uint8_t index = value & 0x3F;
+      ascii = index < 0x20 ? static_cast<std::uint8_t>(index + 0x40) : index;
+    }
+    const std::size_t glyph = static_cast<std::size_t>(std::clamp<int>(ascii, 0x20, 0x7F) - 0x20) * apple2::FONT_GLYPH_HEIGHT;
+    bits = apple2::TEXT_FONT[glyph + static_cast<std::size_t>(glyphLine)];
   }
-  const std::size_t glyph = static_cast<std::size_t>(std::clamp<int>(ascii, 0x20, 0x7F) - 0x20) * apple2::FONT_GLYPH_HEIGHT;
-  const std::uint8_t bits = apple2::TEXT_FONT[glyph + static_cast<std::size_t>(glyphLine)];
   for (int dot = 0; dot < GLYPH_WIDTH; ++dot) {
     const bool lit = (((bits >> dot) & 1U) != 0) != inverted;
     putDot(column * GLYPH_WIDTH + dot, line, lit ? WHITE : BLACK);

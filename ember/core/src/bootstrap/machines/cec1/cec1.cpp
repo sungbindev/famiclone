@@ -16,6 +16,7 @@
 #include <string>
 #include <variant>
 
+#include "bootstrap/machines/cec1/cec1-charset.hpp"
 #include "bootstrap/machines/cec1/cec1-font.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
@@ -54,6 +55,7 @@ Cec1Machine::Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::h
   // 真机每行 65 个周期里最后一个被拉长 2 拍：行内相位落在最后一格（≥64×14）的周期占 16 拍。
   cpu_.setCycleTicks([this] { return scheduler_.now() % MASTER_TICKS_PER_LINE >= (CYCLES_PER_LINE - 1) * CPU_TICKS_PER_CYCLE ? CPU_TICKS_PER_CYCLE + LINE_STRETCH_TICKS : CPU_TICKS_PER_CYCLE; });
   board_.setVideo(video_);
+  video_.setCharacterRom(cec1_charset::TEXT_CHARSET);
   if (withZ80Card) {
     // Z80 每个 T 状态占 7 个主时钟拍；CEC-I 的扩展槽是槽 1，卡挂 $C1xx 的写。
     z80Card_.emplace(cpuBus_, scheduler_, 1, 7);

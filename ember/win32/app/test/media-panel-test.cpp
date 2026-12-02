@@ -41,7 +41,7 @@ class FakeMediaModel final : public contracts::MediaModel {
     current.floppies.push_back(row);
     current.tape = {"空", "—", "无磁带", false, true, false, false};
     current.printer = "空闲";
-    current.expansion = {0, false, false, "不支持"};
+    current.expansion = {0, false, false, false, false, "不支持"};
   }
 
   [[nodiscard]] contracts::MediaView view() const override { return current; }
@@ -54,6 +54,7 @@ class FakeMediaModel final : public contracts::MediaModel {
   void stopTape() override { calls.push_back("tapeStop"); }
   void seekTape(double seconds) override { seeks.push_back(seconds); }
   void setZ80Card(bool installed) override { calls.push_back(installed ? "z80 on" : "z80 off"); }
+  void setRam128Card(bool installed) override { calls.push_back(installed ? "ram128 on" : "ram128 off"); }
   [[nodiscard]] contracts::MediaTimelineView timelineView() const override { return timeline; }
   void refresh() override { ++refreshes; }
   [[nodiscard]] std::function<void()> subscribe(std::function<void()> handler) override {
@@ -132,14 +133,16 @@ TEST(MediaPanelContent, ListsFloppyATapeAndExpansionSlotAndReadsStatusAtOnce) {
 TEST(MediaPanelContent, ExpansionSlotRowShowsUnsupportedWithoutSlots) {
   Scene s;
   EXPECT_FALSE(s.content->z80CardSwitch().visible());
-  s.model.current.expansion = {2, false, false, "暂无可用扩展卡"};
+  EXPECT_FALSE(s.content->ram128CardSwitch().visible());
+  s.model.current.expansion = {2, false, false, false, false, "暂无可用扩展卡"};
   s.model.notify();
   EXPECT_FALSE(s.content->z80CardSwitch().visible());
+  EXPECT_FALSE(s.content->ram128CardSwitch().visible());
 }
 
 TEST(MediaPanelContent, ExpansionSlotRowShowsSwitchAndTogglingInstallsTheCard) {
   Scene s;
-  s.model.current.expansion = {1, true, false, ""};
+  s.model.current.expansion = {1, true, false, false, false, ""};
   s.model.notify();
   EXPECT_TRUE(s.content->z80CardSwitch().visible());
   EXPECT_FALSE(s.content->z80CardSwitch().checked());
@@ -149,6 +152,20 @@ TEST(MediaPanelContent, ExpansionSlotRowShowsSwitchAndTogglingInstallsTheCard) {
   s.clickAt({box.x + box.width / 2, box.y + box.height / 2});
   ASSERT_EQ(s.model.calls.size(), 1U);
   EXPECT_EQ(s.model.calls[0], "z80 on");
+}
+
+TEST(MediaPanelContent, ExpansionSlotRowShowsTheRam128SwitchNextToTheZ80SwitchAndTogglingInstallsTheCard) {
+  Scene s;
+  s.model.current.expansion = {2, true, false, true, false, ""};
+  s.model.notify();
+  EXPECT_TRUE(s.content->z80CardSwitch().visible());
+  EXPECT_TRUE(s.content->ram128CardSwitch().visible());
+  EXPECT_FALSE(s.content->ram128CardSwitch().checked());
+  EXPECT_GT(s.content->ram128CardSwitch().bounds().x, s.content->z80CardSwitch().bounds().x);
+  const auto& box = s.content->ram128CardSwitch().bounds();
+  s.clickAt({box.x + box.width / 2, box.y + box.height / 2});
+  ASSERT_EQ(s.model.calls.size(), 1U);
+  EXPECT_EQ(s.model.calls[0], "ram128 on");
 }
 
 TEST(MediaPanelContent, EjectButtonsShareTheRightmostPositionAndButtonColumnsAlign) {

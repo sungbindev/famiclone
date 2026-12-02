@@ -193,7 +193,7 @@ contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, co
   view.expansion = expansion;
   if (expansion.slots == 0) {
     view.expansion.text = "不支持";
-  } else if (!expansion.z80Available) {
+  } else if (!expansion.z80Available && !expansion.ram128Available) {
     view.expansion.text = "暂无可用扩展卡";
   } else {
     view.expansion.text.clear();

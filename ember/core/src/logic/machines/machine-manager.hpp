@@ -57,6 +57,8 @@ class MachineManager final : public contracts::machines::MachineService {
     unsigned expansionSlots{0};
     /** 是否有可装的 Z80 卡。 */
     bool z80Card{false};
+    /** 是否有可装的 128K 内存卡（槽 4，出厂预装汉字库）。 */
+    bool ramCard128{false};
   };
 
   [[nodiscard]] const Entry& entry(const std::string& id) const;
@@ -72,6 +74,8 @@ class MachineManager final : public contracts::machines::MachineService {
   std::vector<Entry> entries_;
   /** 每个机型是否已装 Z80 卡（默认不装）。 */
   std::map<std::string, bool> z80Installed_;
+  /** 每个机型是否已装 128K 内存卡（默认不装）。 */
+  std::map<std::string, bool> ramCard128Installed_;
 };
 
 }  // namespace ember::logic::machines

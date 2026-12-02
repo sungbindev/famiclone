@@ -89,6 +89,10 @@ struct MediaExpansionRow {
   bool z80Available{false};
   /** Z80 卡是否已装。 */
   bool z80Installed{false};
+  /** 是否有可装的 128K 内存卡。 */
+  bool ram128Available{false};
+  /** 128K 内存卡是否已装。 */
+  bool ram128Installed{false};
   /** 行右侧的文字：没有槽是“不支持”，有槽没有可装的卡是“暂无可用扩展卡”，有开关时为空。 */
   std::string text;
   bool operator==(const MediaExpansionRow&) const = default;
@@ -129,6 +133,8 @@ class MediaModel {
   virtual void seekTape(double seconds) = 0;
   /** 装上或卸下当前主机的 Z80 卡；正在运行这个机型时接着重新开机生效。 */
   virtual void setZ80Card(bool installed) = 0;
+  /** 装上或卸下当前主机的 128K 内存卡；正在运行这个机型时接着重新开机生效。 */
+  virtual void setRam128Card(bool installed) = 0;
   /** 磁带时间轴弹层此刻要显示的内容。 */
   [[nodiscard]] virtual MediaTimelineView timelineView() const = 0;
 

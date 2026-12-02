@@ -20,6 +20,7 @@
 #include "bootstrap/machines/cec1/cec1-font.hpp"
 #include "bootstrap/machines/common/dram-power-up.hpp"
 #include "bootstrap/machines/common/printer-card.hpp"
+#include "bootstrap/machines/common/ram-card.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
@@ -65,6 +66,7 @@ constexpr std::uint8_t GROUP_LANGUAGE_CARD = 0x8;
 constexpr std::uint8_t GROUP_PRINTER = 0x9;
 constexpr std::uint8_t GROUP_SERIAL = 0xA;
 constexpr std::uint8_t GROUP_AUX = 0xB;
+constexpr std::uint8_t GROUP_RAM_CARD = 0xC;
 constexpr std::uint8_t GROUP_DISK = 0xE;
 
 /** 把一个字节的位序翻转（位 0 与位 7 互换，依次类推）。 */
@@ -131,6 +133,8 @@ Cec1Board::Location Cec1Board::locateRead(std::uint16_t address) const {
     const bool internal = switches_.internalRom || (address >= SLOT_THREE_FIRST && address <= SLOT_THREE_LAST && !switches_.slotThreeRom);
     return {Kind::Rom, (internal ? U7_HIGH : U35_HIGH) + (address - IO_FIRST)};
   }
+  // 卡读 RAM 打开时驱动 $D000-$FFFF，优先于主板自己的语言卡与 ROM。
+  if (ramCard_ != nullptr && ramCard_->readsRam()) return {Kind::RamCard, ramCard_->offset(address)};
   // 语言卡读 RAM 时，辅助零页开关把这段空间切到辅存（汉字程序 ROM）；读 ROM 时不起作用。
   if (switches_.lcReadRam) {
     if (switches_.altZeroPage) return {Kind::Rom, U35_HIGH + (address - IO_FIRST)};
@@ -163,6 +167,8 @@ hw::BusRead Cec1Board::read(std::uint16_t address) {
       return hw::driveBus(ram_[where.offset]);
     case Location::Kind::LanguageCard:
       return hw::driveBus(languageCard_[where.offset]);
+    case Location::Kind::RamCard:
+      return hw::driveBus(ramCard_->memory()[where.offset]);
     case Location::Kind::Rom:
       // 字库芯片里的字节与 CPU 读到的位序相反。
       return hw::driveBus(where.offset >= ROM_SIZE ? reverseBits(rom_[where.offset]) : rom_[where.offset]);
@@ -201,6 +207,8 @@ void Cec1Board::write(std::uint16_t address, std::uint8_t value) {
     if (z80Card_ != nullptr && address <= 0xC1FF) z80Card_->toggle();
     return;
   }
+  // 128K 内存卡写允许打开时接收这段空间的写。
+  if (ramCard_ != nullptr && ramCard_->writesRam()) ramCard_->write(address, value);
   // 辅助零页开关为 1 时这段空间是辅存里的 ROM，写不进去。
   if (switches_.lcWriteRam && !switches_.altZeroPage) languageCard_[languageCardOffset(address)] = value;
 }
@@ -295,6 +303,9 @@ hw::BusRead Cec1Board::readIo(std::uint8_t reg, bool side) {
     case GROUP_LANGUAGE_CARD:
       if (side) accessLanguageCard(reg);
       return hw::releaseBus();
+    case GROUP_RAM_CARD:
+      if (side && ramCard_ != nullptr && ramCard_->ownsRegister(reg)) ramCard_->access(reg);
+      return hw::releaseBus();
     case GROUP_SERIAL:
       if (reg == 0xAE) return hw::driveBus(SERIAL_TRANSMIT_READY);
       if (reg == 0xAF) return hw::driveBus(0);
@@ -333,6 +344,9 @@ void Cec1Board::writeIo(std::uint8_t reg, std::uint8_t value) {
       break;
     case GROUP_LANGUAGE_CARD:
       accessLanguageCard(reg);
+      break;
+    case GROUP_RAM_CARD:
+      if (ramCard_ != nullptr && ramCard_->ownsRegister(reg)) ramCard_->access(reg);
       break;
     case GROUP_AUX:
       if (reg == 0xB0) switches_.aux = value;

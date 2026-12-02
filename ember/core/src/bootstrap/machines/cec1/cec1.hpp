@@ -29,6 +29,7 @@
 
 #include "bootstrap/machines/cec1/cec1-board.hpp"
 #include "bootstrap/machines/common/z80-card.hpp"
+#include "bootstrap/machines/common/ram-card.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/machine.hpp"
@@ -79,10 +80,12 @@ class Cec1Machine final : public contracts::hardware::Machine, private contracts
    * 销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
    * @param printerOutput 槽 1 打印机接口卡接的打印机，打印出的页交给它，必须活到主机销毁；
    * 为空时不接打印机。
+   * @param withRamCard 是否插 128K 内存卡（槽 4，出厂预装汉字库）。
    * @throws shared::CoreError hardware.invalidArgument：ROM 大小不对。
    */
   explicit Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
-                       std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::PrinterOutput* printerOutput = nullptr, bool withZ80Card = false);
+                       std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::PrinterOutput* printerOutput = nullptr, bool withZ80Card = false,
+                       bool withRamCard = false);
   ~Cec1Machine() override;
 
   Cec1Machine(const Cec1Machine&) = delete;
@@ -181,6 +184,8 @@ class Cec1Machine final : public contracts::hardware::Machine, private contracts
   logic::hardware::Cpu6502 cpu_;
   /** Z80 协处理卡（槽 1）；装卡时才有。 */
   std::optional<Z80Card> z80Card_;
+  /** 128K 内存卡（槽 4）；装卡时才有。 */
+  std::optional<RamCard128> ramCard_;
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 

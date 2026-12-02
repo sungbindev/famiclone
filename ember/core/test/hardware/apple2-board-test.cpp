@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "bootstrap/machines/apple2/apple2-board.hpp"
+#include "bootstrap/machines/common/ram-card.hpp"
 #include "logic/hardware/disk2/disk2.hpp"
 #include "logic/hardware/keyboard-apple2/keyboard-apple2.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
@@ -230,6 +231,22 @@ TEST(Apple2BoardPrinterCard, DriverRomIsAtTheStartOfSlotOne) {
   EXPECT_EQ(rig.board.locateRead(0xC11A).kind, Apple2Board::Location::Kind::None) << "驱动之外的槽 1 ROM 区没有设备";
   // 状态寄存器的读不产生副作用，peek 也能读到。
   EXPECT_EQ(rig.board.peek(0xC1C4).value, 0x00);
+}
+
+TEST(Apple2BoardRamCard, SlotFourCardOverlaysTheHighSpaceAndTakesItsWrites) {
+  Rig rig;
+  ember::bootstrap::RamCard128 card(4);
+  card.powerOn();
+  rig.board.setRamCard(&card);
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Apple2Board::Location::Kind::Rom);
+  rig.read(0xC0CB);  // 卡：bank 1、读 RAM、写允许
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Apple2Board::Location::Kind::RamCard);
+  rig.write(0xE456, 0x3D);
+  EXPECT_EQ(rig.read(0xE456), 0x3D);
+  EXPECT_EQ(card.memory()[0x2456], 0x3D);
+  rig.read(0xC0CF);  // 选块 7
+  EXPECT_EQ(card.block(), 7U);
+  EXPECT_EQ(rig.read(0xE456), 0x00) << "块 7 没有写过这个位置";
 }
 
 }  // namespace

@@ -38,7 +38,7 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 // ---------------------------------------------------------------- 装配
 
 Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, hw::FloppyActivity* floppyActivity,
-                             std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, hw::PrinterOutput* printerOutput, bool withZ80Card)
+                             std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, hw::PrinterOutput* printerOutput, bool withZ80Card, bool withRamCard)
     : cartridgeIrq_(irq_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
@@ -62,6 +62,10 @@ Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> ro
     z80Card_.emplace(cpuBus_, scheduler_, 4, 7);
     board_.setZ80Card(&*z80Card_);
     cpu_.setYield([this] { return z80Card_->z80Active(); });
+  }
+  if (withRamCard) {
+    ramCard_.emplace(4);
+    board_.setRamCard(&*ramCard_);
   }
   debug_.setVideoPosition([this] { return hw::VideoPosition{video_.frameCount(), video_.scanline(), 0}; });
   cpuBus_.mount(0x0000, 0xFFFF, board_);
@@ -91,6 +95,7 @@ void Apple2Machine::powerOn() {
   disk_.reset(true);
   video_.reset(true);
   if (z80Card_) z80Card_->reset();
+  if (ramCard_) ramCard_->powerOn();
   poweredOn_ = true;
   debug_.clearStopState();
   cpu_.reset(true);
@@ -111,6 +116,7 @@ void Apple2Machine::softReset() {
   disk_.reset(false);
   video_.reset(false);
   if (z80Card_) z80Card_->reset();
+  if (ramCard_) ramCard_->reset();
   cpu_.reset(false);
   debug_.clearStopState();
 }
@@ -169,13 +175,15 @@ void Apple2Machine::input(const hw::InputEvent& event) {
 // ---------------------------------------------------------------- 调试接口
 
 std::vector<hw::MemorySpace> Apple2Machine::memorySpaces() const {
-  return {
+  std::vector<hw::MemorySpace> spaces = {
       {"cpu", "CPU 总线 $0000-$FFFF：读不产生副作用，软开关与 I/O 读出 0；写经真实的总线，与 CPU 写一样有副作用", CPU_SPACE_SIZE, true},
       {"board.ram", "主存（48K）", Apple2Board::RAM_SIZE, true},
       {"board.languageCard", "语言卡存储（16K：bank 1 的 4K、bank 2 的 4K 与 $E000-$FFFF 的 8K）", Apple2Board::LANGUAGE_CARD_SIZE, true},
       {"board.rom", "系统 ROM（12K，$D000-$FFFF），只读", board_.rom().size(), false},
       {"board.prom", "Disk II 接口卡的引导 PROM（256 字节，槽 6），只读", bootProm_.size(), false},
   };
+  if (ramCard_) spaces.push_back({"board.ramCard", "128K 内存卡（8 块×16K，每块的布局与语言卡相同）", RamCard128::MEMORY_SIZE, true});
+  return spaces;
 }
 
 void Apple2Machine::readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) {
@@ -190,6 +198,8 @@ void Apple2Machine::readMemory(std::string_view space, std::uint32_t address, st
     copyFrom(board_.ram());
   } else if (space == "board.languageCard") {
     copyFrom(board_.languageCard());
+  } else if (space == "board.ramCard" && ramCard_) {
+    copyFrom(ramCard_->memory());
   } else if (space == "board.rom") {
     copyFrom(board_.rom());
   } else if (space == "board.prom") {
@@ -214,6 +224,8 @@ void Apple2Machine::writeMemory(std::string_view space, std::uint32_t address, s
     copyTo(board_.ram());
   } else if (space == "board.languageCard") {
     copyTo(board_.languageCard());
+  } else if (space == "board.ramCard" && ramCard_) {
+    copyTo(ramCard_->memory());
   } else if (space == "board.rom") {
     throw shared::CoreError(hw::ERROR_SPACE_READ_ONLY, "空间 board.rom 是只读的");
   } else if (space == "board.prom") {
@@ -232,6 +244,8 @@ hw::AddressTarget Apple2Machine::resolve(std::string_view space, std::uint32_t a
       return {"ram", "board.ram", where.offset, "主存"};
     case Apple2Board::Location::Kind::LanguageCard:
       return {"ram", "board.languageCard", where.offset, "语言卡存储"};
+    case Apple2Board::Location::Kind::RamCard:
+      return {"ram", "board.ramCard", where.offset, "128K 内存卡"};
     case Apple2Board::Location::Kind::Rom:
       return {"rom", "board.rom", where.offset, "系统 ROM（$D000-$FFFF）"};
     case Apple2Board::Location::Kind::BootProm:

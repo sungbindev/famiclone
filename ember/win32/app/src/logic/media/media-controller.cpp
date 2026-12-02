@@ -215,6 +215,8 @@ void MediaController::refreshExpansion() {
           next.slots = item.value("expansionSlots", 0U);
           next.z80Available = item.value("z80CardAvailable", false);
           next.z80Installed = item.value("z80Card", false);
+          next.ram128Available = item.value("ramCard128Available", false);
+          next.ram128Installed = item.value("ramCard128", false);
         }
       }
       currentMachine_ = machine;
@@ -231,6 +233,19 @@ void MediaController::setZ80Card(bool installed) {
   ask("machines.setCard", {{"machine", machine}, {"card", "z80"}, {"installed", installed}}, [this, machine](const contracts::CoreReply& reply) {
     if (!reply.ok) {
       report("Z80 卡", reply.error.message);
+      return;
+    }
+    // 插拔卡是硬件配置变化：重新装配开机生效
+    perform("开机", "machines.boot", {{"machine", machine}});
+  });
+}
+
+void MediaController::setRam128Card(bool installed) {
+  if (shell_ == nullptr || currentMachine_.empty()) return;
+  const std::string machine = currentMachine_;
+  ask("machines.setCard", {{"machine", machine}, {"card", "ram128"}, {"installed", installed}}, [this, machine](const contracts::CoreReply& reply) {
+    if (!reply.ok) {
+      report("128K 内存卡", reply.error.message);
       return;
     }
     // 插拔卡是硬件配置变化：重新装配开机生效

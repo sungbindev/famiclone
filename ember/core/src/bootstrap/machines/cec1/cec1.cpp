@@ -38,7 +38,7 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 // ---------------------------------------------------------------- 装配
 
 Cec1Machine::Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive,
-                         hw::PrinterOutput* printerOutput, bool withZ80Card)
+                         hw::PrinterOutput* printerOutput, bool withZ80Card, bool withRamCard)
     : cartridgeIrq_(irq_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
@@ -61,6 +61,10 @@ Cec1Machine::Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::h
     z80Card_.emplace(cpuBus_, scheduler_, 1, 7);
     board_.setZ80Card(&*z80Card_);
     cpu_.setYield([this] { return z80Card_->z80Active(); });
+  }
+  if (withRamCard) {
+    ramCard_.emplace(4);
+    board_.setRamCard(&*ramCard_);
   }
   debug_.setVideoPosition([this] { return hw::VideoPosition{video_.frameCount(), video_.scanline(), 0}; });
   cpuBus_.mount(0x0000, 0xFFFF, board_);
@@ -90,6 +94,7 @@ void Cec1Machine::powerOn() {
   disk_.reset(true);
   video_.reset(true);
   if (z80Card_) z80Card_->reset();
+  if (ramCard_) ramCard_->powerOn();
   poweredOn_ = true;
   debug_.clearStopState();
   cpu_.reset(true);
@@ -110,6 +115,7 @@ void Cec1Machine::softReset() {
   disk_.reset(false);
   video_.reset(false);
   if (z80Card_) z80Card_->reset();
+  if (ramCard_) ramCard_->reset();
   cpu_.reset(false);
   debug_.clearStopState();
 }
@@ -168,13 +174,15 @@ void Cec1Machine::input(const hw::InputEvent& event) {
 // ---------------------------------------------------------------- 调试接口
 
 std::vector<hw::MemorySpace> Cec1Machine::memorySpaces() const {
-  return {
+  std::vector<hw::MemorySpace> spaces = {
       {"cpu", "CPU 总线 $0000-$FFFF：读不产生副作用，软开关与 I/O 读出 0；写经真实的总线，与 CPU 写一样有副作用", CPU_SPACE_SIZE, true},
       {"board.ram", "主存（64K）", Cec1Board::RAM_SIZE, true},
       {"board.languageCard", "语言卡存储（16K：bank 1 的 4K、bank 2 的 4K 与 $E000-$FFFF 的 8K）", Cec1Board::LANGUAGE_CARD_SIZE, true},
       {"board.rom", "ROM 文件原样：U7（32K）、U35（32K），接了汉字字库时后面是 U33（128K）与 U34（128K），只读", board_.rom().size(), false},
       {"board.font", "内置汉字字库（256K，只读，没有接 U33、U34 时汉字程序读这份）", cec1_font::FONT_SIZE, false},
   };
+  if (ramCard_) spaces.push_back({"board.ramCard", "128K 内存卡（8 块×16K，每块的布局与语言卡相同）", RamCard128::MEMORY_SIZE, true});
+  return spaces;
 }
 
 void Cec1Machine::readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) {
@@ -189,6 +197,8 @@ void Cec1Machine::readMemory(std::string_view space, std::uint32_t address, std:
     copyFrom(board_.ram());
   } else if (space == "board.languageCard") {
     copyFrom(board_.languageCard());
+  } else if (space == "board.ramCard" && ramCard_) {
+    copyFrom(ramCard_->memory());
   } else if (space == "board.rom") {
     copyFrom(board_.rom());
   } else if (space == "board.font") {
@@ -213,6 +223,8 @@ void Cec1Machine::writeMemory(std::string_view space, std::uint32_t address, std
     copyTo(board_.ram());
   } else if (space == "board.languageCard") {
     copyTo(board_.languageCard());
+  } else if (space == "board.ramCard" && ramCard_) {
+    copyTo(ramCard_->memory());
   } else if (space == "board.rom") {
     throw shared::CoreError(hw::ERROR_SPACE_READ_ONLY, "空间 board.rom 是只读的");
   } else if (space == "board.font") {
@@ -231,6 +243,8 @@ hw::AddressTarget Cec1Machine::resolve(std::string_view space, std::uint32_t add
       return {"ram", "board.ram", where.offset, "主存"};
     case Cec1Board::Location::Kind::LanguageCard:
       return {"ram", "board.languageCard", where.offset, "语言卡存储"};
+    case Cec1Board::Location::Kind::RamCard:
+      return {"ram", "board.ramCard", where.offset, "128K 内存卡"};
     case Cec1Board::Location::Kind::Rom:
       return {"rom", "board.rom", where.offset, "ROM（U7 低 16K 是 LOGO、高 16K 是监控与 CEC-BASIC，U35 低 16K 是汉字表、高 16K 是汉字程序与槽 ROM，U33 与 U34 是汉字字库）"};
     case Cec1Board::Location::Kind::Register:

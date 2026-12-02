@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "bootstrap/machines/cec1/cec1-board.hpp"
+#include "bootstrap/machines/common/ram-card.hpp"
 #include "contracts/hardware/parallel-port.hpp"
 #include "logic/hardware/disk2/disk2.hpp"
 #include "logic/hardware/keyboard-apple2/keyboard-apple2.hpp"
@@ -230,6 +231,34 @@ TEST(Cec1Board, PrinterCardDataAndStatus) {
   // 内部 ROM 开时读不到打印机状态
   rig.write(0xC007, 0);
   EXPECT_EQ(rig.read(0xC1C0), U7_HIGH_MARK);
+}
+
+TEST(Cec1Board, RamCardInSlotFourOverlaysTheHighSpaceAndTakesItsWrites) {
+  Rig rig;
+  ember::bootstrap::RamCard128 card(4);
+  card.powerOn();
+  rig.board.setRamCard(&card);
+  EXPECT_EQ(rig.read(0xD000), U7_HIGH_MARK) << "卡没打开时读主板 ROM";
+  rig.read(0xC0CB);  // 卡：bank 1、读 RAM、写允许
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Cec1Board::Location::Kind::RamCard);
+  rig.write(0xD123, 0x6E);
+  EXPECT_EQ(rig.read(0xD123), 0x6E);
+  EXPECT_EQ(card.memory()[0x123], 0x6E) << "bank 1 在块的起点";
+  // 卡的读 RAM 优先于主板的语言卡
+  rig.read(0xC083);
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Cec1Board::Location::Kind::RamCard);
+  // 卡转为读 ROM（偶数地址）后，主板的语言卡重新可见
+  rig.write(0xC0CA, 0);
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Cec1Board::Location::Kind::LanguageCard);
+  rig.read(0xC0CD);  // 选块 5
+  EXPECT_EQ(card.block(), 5U);
+}
+
+TEST(Cec1Board, RamCardRegistersDoNothingWithoutTheCard) {
+  Rig rig;
+  rig.read(0xC0CB);
+  EXPECT_EQ(rig.read(0xD000), U7_HIGH_MARK);
+  EXPECT_EQ(rig.board.locateRead(0xD000).kind, Cec1Board::Location::Kind::Rom);
 }
 
 }  // namespace

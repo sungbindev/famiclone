@@ -5839,8 +5839,8 @@
     },
     {
       "name": "machines.setCard",
-      "summary": "装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）",
-      "description": "装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。",
+      "summary": "装上或卸下一个机型的 Z80 卡或 128K 内存卡（只有 apple2、apple2plus、cec1 有这些卡）",
+      "description": "装上或卸下一个机型的 Z80 卡或 128K 内存卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。",
       "tags": [
         {
           "name": "machines"
@@ -5863,12 +5863,13 @@
           "required": true,
           "schema": {
             "type": "string",
-            "description": "卡的种类",
+            "description": "卡的种类：z80 是 Z80 卡，ram128 是 128K 内存卡",
             "enum": [
-              "z80"
+              "z80",
+              "ram128"
             ]
           },
-          "description": "卡的种类"
+          "description": "卡的种类：z80 是 Z80 卡，ram128 是 128K 内存卡"
         },
         {
           "name": "installed",
@@ -9243,7 +9244,7 @@
           },
           "expansionSlots": {
             "type": "integer",
-            "description": "扩展槽数量：apple2、apple2plus、cec1 各 1，pec9588 为 2，其余为 0",
+            "description": "扩展槽数量：apple2、apple2plus、cec1 各 2，pec9588 为 2，其余为 0",
             "minimum": 0
           },
           "z80CardAvailable": {
@@ -9253,6 +9254,14 @@
           "z80Card": {
             "type": "boolean",
             "description": "是否已装 Z80 卡；没有可装的卡时为 false"
+          },
+          "ramCard128Available": {
+            "type": "boolean",
+            "description": "是否有可装的 128K 内存卡（槽 4，出厂预装汉字库；apple2、apple2plus、cec1 为 true）"
+          },
+          "ramCard128": {
+            "type": "boolean",
+            "description": "是否已装 128K 内存卡；没有可装的卡时为 false"
           }
         },
         "required": [
@@ -9262,7 +9271,9 @@
           "supported",
           "expansionSlots",
           "z80CardAvailable",
-          "z80Card"
+          "z80Card",
+          "ramCard128Available",
+          "ramCard128"
         ],
         "additionalProperties": false
       },

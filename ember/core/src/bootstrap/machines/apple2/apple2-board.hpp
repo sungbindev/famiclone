@@ -26,7 +26,10 @@
  *       $C060 磁带输入、$C061 与 $C062 游戏接口的按键 0 与 1（手柄的 A 与 B 和两个苹果键）、
  *       $C063 读 Shift 键是否按着、$C064-$C067 模拟手柄 0 到 3 的计时、$C070 触发模拟手柄计时；
  *       $C0E0-$C0EF Disk II 接口卡（槽 6）的 16 个软开关；
- *       $C090、$C091 槽 1 打印机接口卡的数据寄存器与文本口（写）。
+ *       $C090、$C091 槽 1 打印机接口卡的数据寄存器与文本口（写）；
+ *       槽 4 的 128K 内存卡（装了才有，见 ram-card.hpp）：设备选择地址 $C0C0-$C0CF 由卡处理；
+ *       卡读 RAM 打开时驱动 $D000-$FFFF 的读（优先于语言卡与系统 ROM），
+ *       写允许打开时卡同时接收这段空间的写。
  * ------------------------------------------------------------------------
  */
 
@@ -50,6 +53,7 @@
 namespace ember::bootstrap {
 
 class Z80Card;
+class RamCard128;
 
 /** 苹果 II/II+ 的主板。 */
 class Apple2Board final : public contracts::hardware::BusDevice, public logic::hardware::Apple2VideoSource {
@@ -79,10 +83,11 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
 
   /** CPU 地址所在的位置，调试用。 */
   struct Location {
-    enum class Kind : std::uint8_t { Ram, LanguageCard, Rom, BootProm, PrinterRom, Register, None };
+    enum class Kind : std::uint8_t { Ram, LanguageCard, RamCard, Rom, BootProm, PrinterRom, Register, None };
     Kind kind{Kind::None};
     /**
      * 存储区里的偏移：Rom 是 ROM 文件里的偏移，BootProm 是引导 PROM 里的偏移，
+     * RamCard 是 128K 内存卡里的偏移，
      * PrinterRom 是打印机卡驱动程序里的偏移，
      * Register 是 $C000 起的偏移（$C100 以上是打印机卡的状态寄存器）。
      */
@@ -132,6 +137,13 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   /** 接入 Z80 协处理卡（槽 4）：写 $C400-$C4FF 翻转活动 CPU；不接时这些写忽略。 */
   void setZ80Card(Z80Card* card) { z80Card_ = card; }
 
+  /**
+   * 接入 128K 内存卡（槽 4）：设备选择地址 $C0C0-$C0CF 由卡处理，
+   * 卡读 RAM 打开时驱动 $D000-$FFFF 的读，写允许打开时同时接收这段空间的写；
+   * 不接时这些地址没有响应。
+   */
+  void setRamCard(RamCard128* card) { ramCard_ = card; }
+
   /** CPU 读这个地址时读到的位置。 */
   [[nodiscard]] Location locateRead(std::uint16_t address) const;
 
@@ -177,6 +189,8 @@ class Apple2Board final : public contracts::hardware::BusDevice, public logic::h
   const logic::hardware::VideoApple2* video_{nullptr};
   /** Z80 协处理卡（槽 4）；不拥有，为空时没有卡。 */
   Z80Card* z80Card_{nullptr};
+  /** 128K 内存卡（槽 4）；不拥有，为空时没有卡。 */
+  RamCard128* ramCard_{nullptr};
 
   /** 磁带输出线当前的电平。 */
   bool tapeOutput_{false};

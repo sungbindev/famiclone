@@ -30,11 +30,13 @@
         "needsRom": { "type": "boolean", "description": "是否需要 ROM；fc 为 false，其余整机机型（学习机）为 true" },
         "supported": { "type": "boolean", "description": "是否已支持；未支持的机型不能添加 ROM，也不能开机" },
         "rom": { "$ref": "#/types/RomFile", "description": "已添加的 ROM；没有添加、或不需要 ROM 时没有这一项" },
-        "expansionSlots": { "type": "integer", "minimum": 0, "description": "扩展槽数量：apple2、apple2plus、cec1 各 1，pec9588 为 2，其余为 0" },
+        "expansionSlots": { "type": "integer", "minimum": 0, "description": "扩展槽数量：apple2、apple2plus、cec1 各 2，pec9588 为 2，其余为 0" },
         "z80CardAvailable": { "type": "boolean", "description": "是否有可装的 Z80 卡（apple2、apple2plus、cec1 为 true）" },
-        "z80Card": { "type": "boolean", "description": "是否已装 Z80 卡；没有可装的卡时为 false" }
+        "z80Card": { "type": "boolean", "description": "是否已装 Z80 卡；没有可装的卡时为 false" },
+        "ramCard128Available": { "type": "boolean", "description": "是否有可装的 128K 内存卡（槽 4，出厂预装汉字库；apple2、apple2plus、cec1 为 true）" },
+        "ramCard128": { "type": "boolean", "description": "是否已装 128K 内存卡；没有可装的卡时为 false" }
       },
-      "required": ["id", "name", "needsRom", "supported", "expansionSlots", "z80CardAvailable", "z80Card"]
+      "required": ["id", "name", "needsRom", "supported", "expansionSlots", "z80CardAvailable", "z80Card", "ramCard128Available", "ramCard128"]
     }
   },
   "requests": {
@@ -99,12 +101,12 @@
       "errors": ["machines.notFound", "machines.romNotNeeded", "machines.romAccessFailed"]
     },
     "setCard": {
-      "description": "装上或卸下一个机型的 Z80 卡（只有 apple2、apple2plus、cec1 有这种卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。",
+      "description": "装上或卸下一个机型的 Z80 卡或 128K 内存卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。",
       "params": {
         "type": "object",
         "properties": {
           "machine": { "type": "string", "minLength": 1, "description": "机型标识" },
-          "card": { "type": "string", "enum": ["z80"], "description": "卡的种类" },
+          "card": { "type": "string", "enum": ["z80", "ram128"], "description": "卡的种类：z80 是 Z80 卡，ram128 是 128K 内存卡" },
           "installed": { "type": "boolean", "description": "true 装上，false 卸下" }
         },
         "required": ["machine", "card", "installed"]

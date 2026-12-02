@@ -95,7 +95,15 @@ MediaPanelContent::MediaPanelContent(contracts::MediaModel& model, std::function
   z80->setVisible(view.expansion.z80Available);
   z80->setOnChange([this](bool installed) { model_.setZ80Card(installed); });
   expansionZ80_ = z80.get();
-  expansion->setMainWidget(std::move(z80));
+  auto ram128 = std::make_unique<rujian::ui::Checkbox>("128K 内存卡");
+  ram128->setChecked(view.expansion.ram128Installed);
+  ram128->setVisible(view.expansion.ram128Available);
+  ram128->setOnChange([this](bool installed) { model_.setRam128Card(installed); });
+  expansionRam128_ = ram128.get();
+  auto cards = std::make_unique<rujian::ui::Row>();
+  cards->addChild(std::move(z80));
+  cards->addChild(std::move(ram128));
+  expansion->setMainWidget(std::move(cards));
   expansion_ = static_cast<rujian::ui::RowListItem*>(list->addChild(std::move(expansion)));
 
   list_ = static_cast<rujian::ui::RowList*>(addChild(std::move(list)));
@@ -150,12 +158,14 @@ void MediaPanelContent::refresh() {
   tape_.stop->setEnabled(view.tape.canStop);
   tape_.item->setCellActionEnabled(0, view.tape.canOpenTimeline);
   expansion_->setTitle(view.expansion.text);
-  if (expansionZ80_->visible() != view.expansion.z80Available) {
+  if (expansionZ80_->visible() != view.expansion.z80Available || expansionRam128_->visible() != view.expansion.ram128Available) {
     expansionZ80_->setVisible(view.expansion.z80Available);
+    expansionRam128_->setVisible(view.expansion.ram128Available);
     // 显隐改变行内的布局占用，按控件库约定由使用方请求重新布局
     requestLayout();
   }
   expansionZ80_->setChecked(view.expansion.z80Installed);
+  expansionRam128_->setChecked(view.expansion.ram128Installed);
   syncTimeline();
 }
 

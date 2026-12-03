@@ -1,0 +1,46 @@
+{
+  "plugin": "bung-kw",
+  "image": {
+    "mapper": 173,
+    "crc32Prg": "9982BF45",
+    "prgKiB": 128
+  },
+  "steps": [
+    {
+      "expectMap": [
+        { "address": "$E000", "storage": "prg", "offset": 0 },
+        { "address": "$F000", "storage": "prg", "offset": 28672 },
+        { "address": "$8000", "storage": "pram", "offset": 0 },
+        { "address": "$9000", "storage": "pram", "offset": 4096 }
+      ]
+    },
+    {
+      "write": "$4180",
+      "value": 1
+    },
+    {
+      "expectMap": [
+        { "address": "$E000", "storage": "prg", "offset": 4096 }
+      ]
+    },
+    {
+      "write": "$4190",
+      "value": 2
+    },
+    {
+      "expectMap": [
+        { "address": "$8000", "storage": "pram", "offset": 65536 }
+      ]
+    },
+    {
+      "write": "$41A5",
+      "value": 1
+    },
+    {
+      "expectMap": [
+        { "address": "$8000", "storage": "prg", "offset": 0 },
+        { "address": "$C000", "storage": "prg", "offset": 114688 }
+      ]
+    }
+  ]
+}

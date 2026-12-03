@@ -15,13 +15,15 @@
 | `host` | 字符串数组 | 是 | 要求的主机型号，目前只有 `["fc"]` |
 | `devices` | 字符串数组 | 否 | 卡带用到的外设，目前只有 `mouse`，最多一项，不重复 |
 | `busConflict` | 布尔 | 否 | 写寄存器时是否发生总线冲突，默认 `false` |
+| `hardware` | 对象 | 否 | 学习机比普通 FC 多出来的硬件：制式、键盘、语音芯片、软驱控制器等，见[清单：硬件声明](hardware.md) |
+| `profiles` | 对象 | 否 | 多份硬件声明，让同一块板子上的多张卡共用一个插件，`match` 的 `profile` 选用其中一份，见[清单：硬件声明](hardware.md) |
 | `match` | 数组 | 是 | 匹配条件，1 到 32 项，见下 |
 
 说明：
 
 - `devices`：经典 FC 只有声明了 `mouse` 的卡带，点击画面才会捕获鼠标，没有声明的点不进去；鼠标事件用脚本的 `onMouse` 接收，见[脚本接口](script.md)。
 - `busConflict`：为 `true` 时，CPU 写入的数据先与该地址当前读到的 ROM 字节按位相与，再交给寄存器；该地址没有映射 ROM 时不相与。每次复位回到清单的值，脚本可以用 `ctx.busConflict.set(true 或 false)` 按变体改。
-- 其余部分的字段（`storage`、`windows`、`nametable`、`registers`、`state`、`settings`、`tables`、`tape`、`circuits`）见后面两页。
+- 其余部分的字段（`storage`、`windows`、`nametable`、`registers`、`state`、`settings`、`tables`、`tape`、`circuits`）见后面两页，`hardware` 与 `profiles` 见[清单：硬件声明](hardware.md)。
 
 ## 匹配
 
@@ -48,6 +50,7 @@
 | `prgSize`、`chrSize` | 整数 | 程序 ROM、图案 ROM 的字节数 |
 | `chr` | `"present"` 或 `"none"` | 文件里有 CHR ROM，或没有 |
 | `crc32Prg`、`crc32All` | 8 位十六进制字符串，如 `"A1B2C3D4"` | 校验值，大小写都行 |
+| `profile` | 字符串 | 选用 `profiles` 里的哪一份硬件声明，不写就用顶层的 `hardware` |
 
 - 一项里写出的条件必须全部满足；数组里任意一项满足，插件就匹配。
 - 同一个 mapper 号对应多种卡带时，用变体、大小或校验值区分，可以写成一个插件的多项匹配，也可以每种卡带一个插件。

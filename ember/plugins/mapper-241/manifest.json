@@ -7,8 +7,55 @@
   "description": "合集卡（mapper 241）：$8000-$FFFF 写入值整个作为 32K 的 PRG bank 号（超过 bank 数取模）；CHR 固定 8K。",
   "host": ["fc"],
   "match": [
-    { "mapper": 241 }
+    { "mapper": 241 },
+    { "mapper": 241, "crc32Prg": "24DC1303", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "2A330088", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "2B74253D", "profile": "subor-speech" },
+    { "mapper": 241, "crc32Prg": "33A93F6E", "profile": "subor-speech" },
+    { "mapper": 241, "crc32Prg": "34D9C9F2", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "45A9F4E5", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "488482C0", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "5C422ED2", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "5CE9864D", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "5DD45CFA", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "5F2FA921", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "6058DB1C", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "6A21D8F8", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "6AA52ED1", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "6B03AC00", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "6DAD612B", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "8B23F1AA", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "900D9E00", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "903EADB8", "profile": "subor-speech" },
+    { "mapper": 241, "crc32Prg": "935CE367", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "9D91BF0F", "profile": "family-long" },
+    { "mapper": 241, "crc32Prg": "BACB4CDE", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "CC330906", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "E406218A", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "E475D89A", "profile": "subor" },
+    { "mapper": 241, "crc32Prg": "E90A6AEB", "profile": "subor" }
   ],
+  "profiles": {
+    "subor": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] },
+    "subor-speech": {
+      "timing": { "region": "dendy" },
+      "ports": [
+        { "id": "keyboard", "device": "keyboard-subor" }
+      ],
+      "bus": [
+        {
+          "id": "speech",
+          "device": "speech-lpc",
+          "range": "$5000-$5FFF",
+          "options": { "variant": "yuxing" },
+          "map": [
+            { "address": "$0000", "mask": "$0000", "read": "ready", "write": "pe" }
+          ]
+        }
+      ]
+    },
+    "family-long": { "timing": { "region": "dendy", "frameLines": 313 }, "ports": [{ "id": "keyboard", "device": "keyboard-fc" }] }
+  },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },
     { "id": "chr", "kind": "rom", "from": "file.chr", "fallback": { "kind": "ram", "size": { "header": "chrRam", "default": 8192 } } },

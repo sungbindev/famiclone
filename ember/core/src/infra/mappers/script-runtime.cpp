@@ -56,7 +56,12 @@ enum Operation : int {
   CircuitWrite,
   CircuitGet,
   CircuitBank,
-  NametableMap
+  NametableMap,
+  DeviceRead,
+  DevicePeek,
+  DeviceWrite,
+  DeviceGet,
+  DeviceReset
 };
 
 /** JS 数字能精确表示的最大整数。 */
@@ -79,8 +84,9 @@ struct ScriptRuntime::Impl {
       for (const JSValue value : storageObjects) JS_FreeValue(js, value);
       for (const JSValue value : padObjects) JS_FreeValue(js, value);
       for (const JSValue value : circuitObjects) JS_FreeValue(js, value);
+      for (const JSValue value : deviceObjects) JS_FreeValue(js, value);
       JS_FreeValue(js, settingValues);
-      for (const JSValue value : {hostObject, plugin, resetFn, readFn, writeFn, keyFn, mouseFn, tapeEdgeFn, timerFn, circuitFn, a12Fn, tablesObject, tapeObject, cpuName, ppuName, powerName, softName}) JS_FreeValue(js, value);
+      for (const JSValue value : {hostObject, plugin, resetFn, readFn, writeFn, keyFn, mouseFn, tapeEdgeFn, timerFn, circuitFn, deviceFn, a12Fn, tablesObject, tapeObject, cpuName, ppuName, powerName, softName}) JS_FreeValue(js, value);
       JS_FreeContext(js);
     }
     if (runtime != nullptr) JS_FreeRuntime(runtime);
@@ -106,6 +112,7 @@ struct ScriptRuntime::Impl {
   JSValue tapeEdgeFn = JS_UNDEFINED;
   JSValue timerFn = JS_UNDEFINED;
   JSValue circuitFn = JS_UNDEFINED;
+  JSValue deviceFn = JS_UNDEFINED;
   JSValue a12Fn = JS_UNDEFINED;
   /** 脚本导出的 tables 对象（按查表标识放计算函数）；没有时为 undefined。 */
   JSValue tablesObject = JS_UNDEFINED;
@@ -119,6 +126,8 @@ struct ScriptRuntime::Impl {
   std::vector<JSValue> storageObjects;
   std::vector<JSValue> padObjects;
   std::vector<JSValue> circuitObjects;
+  /** 清单 hardware 声明的设备对象，下标与 layout.devices 对应。 */
+  std::vector<JSValue> deviceObjects;
   /** 设置项的当前值（key 到值），ctx.settings.get 从这里取。 */
   JSValue settingValues = JS_UNDEFINED;
   std::chrono::steady_clock::time_point deadline;
@@ -239,6 +248,16 @@ struct ScriptRuntime::Impl {
       addFunction(tapeObject, "setComparator", &Impl::hostCall, 3, TapeSetComparator, 0);
       JS_FreezeObject(js, tapeObject);
     }
+    for (std::size_t index = 0; index < layout.devices.size(); ++index) {
+      JSValue device = JS_NewObject(js);
+      addFunction(device, "read", &Impl::hostCall, 1, DeviceRead, index);
+      addFunction(device, "peek", &Impl::hostCall, 1, DevicePeek, index);
+      addFunction(device, "write", &Impl::hostCall, 2, DeviceWrite, index);
+      addFunction(device, "get", &Impl::hostCall, 1, DeviceGet, index);
+      addFunction(device, "reset", &Impl::hostCall, 0, DeviceReset, index);
+      JS_FreezeObject(js, device);
+      deviceObjects.push_back(device);
+    }
     for (std::size_t port = 0; port < layout.padPorts; ++port) {
       JSValue pad = JS_NewObject(js);
       addFunction(pad, "set", &Impl::hostCall, 2, PadSet, port);
@@ -326,6 +345,7 @@ struct ScriptRuntime::Impl {
     tapeEdgeFn = readHandler("onTapeEdge");
     timerFn = readHandler("onTimer");
     circuitFn = readHandler("onCircuit");
+    deviceFn = readHandler("onDevice");
     a12Fn = readHandler("onA12");
     tablesObject = JS_GetPropertyStr(js, plugin, "tables");
     if (JS_IsException(tablesObject)) throw describeFailure("读取导出的 tables", true);
@@ -656,6 +676,28 @@ struct ScriptRuntime::Impl {
           host.nametableMap(static_cast<std::size_t>(slot), source, bank);
           return JS_UNDEFINED;
         }
+        case DeviceRead:
+        case DevicePeek: {
+          std::string name;
+          if (!stringArgument(context, argument(argc, argv, 0), name)) throw ScriptArgumentError("参数 register 必须是字符串");
+          return JS_NewInt32(context, host.deviceRead(index, name, magic == DeviceRead));
+        }
+        case DeviceWrite: {
+          std::string name;
+          if (!stringArgument(context, argument(argc, argv, 0), name)) throw ScriptArgumentError("参数 register 必须是字符串");
+          const std::int64_t value = integerArgument(context, argument(argc, argv, 1), "value");
+          if (value < 0 || value > 255) throw ScriptArgumentError("参数 value 必须在 0 到 255 之间");
+          host.deviceWrite(index, name, static_cast<std::uint8_t>(value));
+          return JS_UNDEFINED;
+        }
+        case DeviceGet: {
+          std::string name;
+          if (!stringArgument(context, argument(argc, argv, 0), name)) throw ScriptArgumentError("参数 name 必须是字符串");
+          return JS_NewUint32(context, host.deviceGet(index, name));
+        }
+        case DeviceReset:
+          host.deviceReset(index);
+          return JS_UNDEFINED;
         default:
           throw std::logic_error("未知的宿主函数");
       }
@@ -708,11 +750,14 @@ struct ScriptRuntime::Impl {
     return lookup(context, argc, argv, runtimeSelf->layout.circuits, runtimeSelf->circuitObjects, "电路");
   }
 
-  /** ctx.device(name)：取主机上的功能模块；目前只有 'tape'（磁带机），主机没有它时抓错。 */
+  /** ctx.device(name)：'tape' 是主机上的磁带机，其他名字是清单 hardware 声明的设备标识。 */
   static JSValue lookupDevice(JSContext* context, JSValueConst, int argc, JSValueConst* argv) {
     const Impl* runtimeSelf = self(context);
     std::string name;
     if (!stringArgument(context, argument(argc, argv, 0), name)) return JS_ThrowTypeError(context, "功能模块的名称必须是字符串");
+    const auto& devices = runtimeSelf->layout.devices;
+    const auto declared = std::find(devices.begin(), devices.end(), name);
+    if (declared != devices.end()) return JS_DupValue(context, runtimeSelf->deviceObjects[static_cast<std::size_t>(declared - devices.begin())]);
     if (name != "tape") return JS_ThrowRangeError(context, "没有这种功能模块：%s", name.c_str());
     if (!runtimeSelf->layout.hasTape) return JS_ThrowRangeError(context, "当前主机没有磁带机");
     return JS_DupValue(context, runtimeSelf->tapeObject);
@@ -769,6 +814,7 @@ bool ScriptRuntime::hasTapeEdge() const noexcept { return !JS_IsUndefined(impl_-
 bool ScriptRuntime::hasTimer() const noexcept { return !JS_IsUndefined(impl_->timerFn); }
 
 bool ScriptRuntime::hasCircuit() const noexcept { return !JS_IsUndefined(impl_->circuitFn); }
+bool ScriptRuntime::hasDevice() const noexcept { return !JS_IsUndefined(impl_->deviceFn); }
 bool ScriptRuntime::hasA12() const noexcept { return !JS_IsUndefined(impl_->a12Fn); }
 
 bool ScriptRuntime::hasTable(std::string_view id) const {
@@ -827,6 +873,22 @@ void ScriptRuntime::a12() {
 void ScriptRuntime::circuit(std::string_view id) {
   if (!hasCircuit()) return;
   impl_->invokeInput("onCircuit", impl_->circuitFn, JS_NewStringLen(impl_->js, id.data(), id.size()));
+}
+
+void ScriptRuntime::device(std::string_view id, std::string_view event) {
+  if (!hasDevice()) return;
+  JSValue arguments[3] = {impl_->hostObject, JS_NewStringLen(impl_->js, id.data(), id.size()), JS_NewStringLen(impl_->js, event.data(), event.size())};
+  JSValue result = JS_UNDEFINED;
+  try {
+    result = impl_->invoke("onDevice", impl_->deviceFn, 3, arguments);
+  } catch (...) {
+    JS_FreeValue(impl_->js, arguments[1]);
+    JS_FreeValue(impl_->js, arguments[2]);
+    throw;
+  }
+  JS_FreeValue(impl_->js, arguments[1]);
+  JS_FreeValue(impl_->js, arguments[2]);
+  JS_FreeValue(impl_->js, result);
 }
 
 void ScriptRuntime::key(const contracts::hardware::KeyInput& input) {

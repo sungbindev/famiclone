@@ -94,7 +94,7 @@ std::uint32_t resolveRamSize(const std::optional<HeaderSize>& header, std::uint3
 }  // namespace
 
 MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, hw::IrqOutput& irq, hw::PadSink& pads, ScriptLimits limits,
-                       const contracts::hardware::CircuitCatalog* circuitCatalog)
+                       const contracts::hardware::CircuitCatalog* circuitCatalog, const contracts::hardware::CartridgeHardware* declared)
     : plugin_(std::move(plugin)),
       pads_(pads),
       tape_(pads.tapeLine()),
@@ -129,6 +129,8 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
       }
     }
     storages_.push_back(std::move(block));
+    if (!decl.ram && decl.from == StorageSource::FileChr && characterRom_ == nullptr && storages_.back()->kind() == hw::StorageKind::Rom) characterRom_ = storages_.back().get();
+    if (decl.ram && decl.id == "chr-ram") characterRam_ = storages_.back().get();
     layout.storages.push_back(decl.id);
   }
 
@@ -160,6 +162,26 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
       slots[address].reg = static_cast<std::int16_t>(index);
       slots[address].readRegister = decl.read;
       slots[address].writeRegister = decl.write;
+    }
+  }
+
+  // 清单 hardware 声明的设备由主机创建并持有，这里按标识取用；卡带地址范围内的设备把它的地址范围登记到译码表。
+  if (declared != nullptr) {
+    const auto attach = [&](const hw::HardwareDevice& spec) -> hw::CartridgeDevice& {
+      hw::CartridgeDevice* device = pads.cartridgeDevice(spec.id);
+      if (device == nullptr) throw shared::CoreError(mapper_error::ERROR_INVALID_PACKAGE, "插件 " + manifest.id + " 声明的设备 " + spec.id + " 在主机上不存在");
+      declaredDevices_.push_back(device);
+      declaredDeviceIds_.push_back(spec.id);
+      layout.devices.push_back(spec.id);
+      return *device;
+    };
+    for (const hw::HardwareDevice& spec : declared->ports) attach(spec);
+    for (const hw::HardwareDevice& spec : declared->bus) {
+      hw::CartridgeDevice& device = attach(spec);
+      if (spec.routes.empty()) continue;
+      const auto index = static_cast<std::int16_t>(busSlots_.size());
+      busSlots_.push_back(BusSlot{&device, spec.routes});
+      for (std::uint32_t address = spec.first; address <= spec.last; ++address) cpuSlots_[address].bus = index;
     }
   }
 
@@ -231,6 +253,8 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     layout.circuits.push_back(decl.id);
     circuits_.push_back(std::move(slot));
   }
+  for (const CircuitSlot& slot : circuits_) remapsVideo_ = remapsVideo_ || slot.circuit->remapsVideoRead();
+  for (const CircuitSlot& slot : circuits_) readsVideo_ = readsVideo_ || slot.circuit->readsVideo();
   for (const SettingDecl& setting : manifest.settings) {
     layout.settings.push_back(ScriptSetting{setting.key, setting.kind == SettingKind::Switch, setting.switchDefault, setting.textDefault});
   }
@@ -252,11 +276,28 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     tapeListening_ = true;
     tape_->setEdgeListener([this](bool level, std::uint32_t samples) { onTapeEdge(level, samples); });
   }
+  // 设备的事件（中断、数据请求）在发生时回调脚本的 onDevice。
+  if (script_ != nullptr && script_->hasDevice() && !declaredDevices_.empty()) {
+    deviceListening_ = true;
+    for (std::size_t index = 0; index < declaredDevices_.size(); ++index) {
+      declaredDevices_[index]->setEventListener([this, index](std::string_view event) { onDeviceEvent(index, event); });
+    }
+  }
 }
 
 MapperChip::~MapperChip() {
   cancelTimers();
   if (tapeListening_) tape_->setEdgeListener({});
+  if (deviceListening_) {
+    for (contracts::hardware::CartridgeDevice* device : declaredDevices_) device->setEventListener({});
+  }
+}
+
+void MapperChip::onDeviceEvent(std::size_t device, std::string_view event) {
+  if (script_ == nullptr) return;
+  // 名字先复制：脚本回调里设备可能再触发事件。
+  const std::string id = declaredDeviceIds_.at(device);
+  runScript([&] { script_->device(id, event); });
 }
 
 template <typename Call>
@@ -390,6 +431,7 @@ std::optional<std::uint8_t> MapperChip::cpuPeek(std::uint16_t address) {
 hw::BusRead MapperChip::peekBus(bool ppu, std::uint16_t address) const {
   if (ppu && address >= PPU_SLOT_COUNT) return readOwnNametable(address);
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
+  if (slot.bus >= 0) return readBusDevice(slot.bus, address, false);
   if (slot.readRegister) {
     // 调试读不能有副作用：只有声明的固定值与状态可以直接给出，回调脚本的读不触发。
     const ResolvedRegister& decl = registers_[static_cast<std::size_t>(slot.reg)];
@@ -423,7 +465,7 @@ contracts::mappers::AddressInfo MapperChip::describeAddress(bool ppu, std::uint1
   }
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
   // 读寄存器会回调脚本；只写的寄存器不影响读，所以它下面有窗口时仍给出窗口的译码。
-  if (slot.readRegister || (slot.writeRegister && slot.window < 0)) {
+  if (slot.bus >= 0 || slot.readRegister || (slot.writeRegister && slot.window < 0)) {
     info.kind = Info::Kind::Register;
     return info;
   }
@@ -448,9 +490,36 @@ void MapperChip::Side::write(std::uint16_t address, std::uint8_t value) { owner_
 hw::BusRead MapperChip::readBus(bool ppu, std::uint16_t address) {
   // 名称表地址只在四屏或 custom 映射到存储区时由卡带响应；图案表地址按窗口译码。
   if (ppu && address >= PPU_SLOT_COUNT) return readOwnNametable(address);
+  if (ppu && remapsVideo_) {
+    for (CircuitSlot& circuit : circuits_) address = circuit.circuit->remapVideoRead(address);
+  }
+  if (ppu && readsVideo_) {
+    for (CircuitSlot& circuit : circuits_) {
+      if (const std::optional<std::uint8_t> value = circuit.circuit->readVideo(address, *this)) return hw::driveBus(*value);
+    }
+  }
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
+  if (slot.bus >= 0) return readBusDevice(slot.bus, address, true);
   if (slot.readRegister) return readRegister(ppu, address, slot.reg);
   return slot.window >= 0 ? readWindow(windows_[static_cast<std::size_t>(slot.window)], address) : hw::releaseBus();
+}
+
+hw::BusRead MapperChip::readBusDevice(std::int16_t index, std::uint16_t address, bool sideEffects) const {
+  const BusSlot& slot = busSlots_[static_cast<std::size_t>(index)];
+  for (const hw::RegisterRoute& route : slot.routes) {
+    if ((address & route.mask) == route.address && !route.read.empty()) return hw::driveBus(slot.device->readRegister(route.read, sideEffects));
+  }
+  return hw::releaseBus();
+}
+
+void MapperChip::writeBusDevice(std::int16_t index, std::uint16_t address, std::uint8_t value) const {
+  const BusSlot& slot = busSlots_[static_cast<std::size_t>(index)];
+  for (const hw::RegisterRoute& route : slot.routes) {
+    if ((address & route.mask) == route.address && !route.write.empty()) {
+      slot.device->writeRegister(route.write, value);
+      return;
+    }
+  }
 }
 
 hw::BusRead MapperChip::readRegister(bool ppu, std::uint16_t address, std::int16_t index) {
@@ -482,6 +551,10 @@ void MapperChip::writeBus(bool ppu, std::uint16_t address, std::uint8_t value) {
     return;
   }
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
+  if (slot.bus >= 0) {
+    writeBusDevice(slot.bus, address, value);
+    return;
+  }
   if (slot.writeRegister) {
     // 总线冲突：CPU 写入的数据与 ROM 同时驱动数据线，结果是两者相与；该地址没有映射 ROM 时不相与。
     if (busConflict_ && !ppu && slot.window >= 0) {
@@ -651,6 +724,18 @@ hw::BusRead MapperChip::readOwnNametable(std::uint16_t address) const {
   return hw::releaseBus();
 }
 
+std::uint8_t MapperChip::nametable(std::uint16_t address) const { return readOwnNametable(static_cast<std::uint16_t>(0x2000U | (address & 0xFFFU))).value; }
+
+std::uint8_t MapperChip::characterRom(std::size_t offset) const {
+  if (characterRom_ == nullptr || characterRom_->size() == 0) return 0;
+  return characterRom_->byteAt(offset % characterRom_->size());
+}
+
+std::uint8_t MapperChip::characterRam(std::size_t offset) const {
+  if (characterRam_ == nullptr || characterRam_->size() == 0) return 0;
+  return characterRam_->byteAt(offset % characterRam_->size());
+}
+
 void MapperChip::writeOwnNametable(std::uint16_t address, std::uint8_t value) {
   if (nametable_ == NametableMode::Four) {
     ownNametable_[address & 0xFFFU] = value;
@@ -741,6 +826,32 @@ void MapperChip::tapeSetComparator(std::int16_t low, std::int16_t high, bool inv
   if (tape_ == nullptr) throw ScriptArgumentError("当前主机没有磁带机");
   tape_->setComparator(hw::TapeComparator{low, high, invert});
 }
+
+std::uint8_t MapperChip::deviceRead(std::size_t device, std::string_view registerName, bool sideEffects) {
+  try {
+    return declaredDevices_.at(device)->readRegister(registerName, sideEffects);
+  } catch (const std::out_of_range& error) {
+    throw ScriptArgumentError(error.what());
+  }
+}
+
+void MapperChip::deviceWrite(std::size_t device, std::string_view registerName, std::uint8_t value) {
+  try {
+    declaredDevices_.at(device)->writeRegister(registerName, value);
+  } catch (const std::out_of_range& error) {
+    throw ScriptArgumentError(error.what());
+  }
+}
+
+std::uint32_t MapperChip::deviceGet(std::size_t device, std::string_view name) {
+  try {
+    return declaredDevices_.at(device)->state(name);
+  } catch (const std::out_of_range& error) {
+    throw ScriptArgumentError(error.what());
+  }
+}
+
+void MapperChip::deviceReset(std::size_t device) { declaredDevices_.at(device)->reset(false); }
 
 std::uint64_t MapperChip::cycle() {
   if (scheduler_ == nullptr) throw ScriptArgumentError("当前主机没有调度器");

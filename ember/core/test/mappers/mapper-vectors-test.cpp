@@ -5,7 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-17
- * 备注：向量文件是 { plugin, image, steps }：plugin 等于文件名（同一插件的多个向量用 <标识>.<后缀>.json）；image 给 mapper、variant、prgKiB（或 prgSize）、prgFill（PRG 的填充字节，默认 0）、chrKiB（或 chrSize）、mirroring、battery；
+ * 备注：向量文件是 { plugin, image, steps }：plugin 等于文件名（同一插件的多个向量用 <标识>.<后缀>.json）；image 给 mapper、variant、crc32Prg（十六进制文字，用于按程序区 CRC32 匹配的插件）、prgKiB（或 prgSize）、prgFill（PRG 的填充字节，默认 0）、chrKiB（或 chrSize）、mirroring、battery；
  *       steps 的每一步可含 cycles（先让时间走过这么多个 CPU 周期，卡带的计时事件在其中触发）、reset（power、soft）、write 加 value（bus 默认 cpu；after 是写入后让时间走过的 CPU 周期数，默认 4，相当于一条指令，所以连续两次写入的间隔默认不会小于 2 个周期）、read 加可选的 expect（不写表示没有驱动总线）、
  *       expectMap（地址落到哪块存储区的哪个偏移，或 unmapped）、expectState、expectNametable（地址、a10、enable）、expectIrq。
  *       steps 还可以含 a12（让 PPU 地址线 A12 出现这么多次上升沿，每次先有几次 A12 为低的访问再有一次为高的访问，只对观察 PPU 地址的卡带有效）；video（地址数组，让 PPU 依次访问这些显存地址，同样只对观察 PPU 地址的卡带有效）。\n *       image 还可以给 nes20、prgRamKiB、prgNvramKiB、chrRamKiB、chrNvramKiB（文件头里的 RAM 大小，写了 nes20 才按 NES 2.0 解释）。
@@ -75,6 +75,7 @@ mappers::CartridgeImage makeImage(const json& spec) {
   image.description.chrSize = chr;
   image.description.mirroring = mirroringOf(spec.value("mirroring", "horizontal"));
   image.description.battery = spec.value("battery", false);
+  if (spec.contains("crc32Prg")) image.description.crc32Prg = static_cast<std::uint32_t>(std::stoul(spec["crc32Prg"].get<std::string>(), nullptr, 16));
   if (spec.value("nes20", false)) {
     image.description.nes20 = true;
     image.description.prgRamSize = static_cast<std::uint32_t>(number(spec.value("prgRamKiB", 0)) * 1024);

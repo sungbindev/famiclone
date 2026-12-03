@@ -1,6 +1,6 @@
 # mapper 插件规范
 
-mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片：声明卡带有哪些存储元件、地址如何译码、要哪种主机，寄存器与磁带的接线用清单里的声明表达（宿主原生执行），声明写不出的逻辑用脚本实现；整机机型（学习机，自带 ROM）的译码与胶合逻辑在主机型号里，整机的 ROM 不是卡带，都不属于本规范，见 [02-硬件模块.md](02-硬件模块.md)。模拟器程序不内置任何 mapper，更新或增加卡带适配只需安装或更新插件。本文写给插件作者，也是核心实现插件宿主的依据。硬件结构见 02。
+mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片，也能用模拟器已有的硬件模块描述一台插卡学习机：声明卡带有哪些存储元件、地址如何译码、要哪种主机，用 `hardware` 声明制式、键盘、语音芯片、软驱等设备与它们的地址映射，寄存器与磁带的接线用清单里的声明表达（宿主原生执行），声明写不出的逻辑用脚本实现；用户把学习卡或学习机 BIOS 的 NES 文件放进模拟器就能开机，增加一台学习机不用写 C++。内置的整机机型（自带 `.rom` 文件，译码与胶合逻辑在主机型号里）不属于本规范，见 [02-硬件模块.md](02-硬件模块.md)。模拟器程序不内置任何 mapper，更新或增加卡带适配只需安装或更新插件。本文写给插件作者，也是核心实现插件宿主的依据。硬件结构见 02。
 
 状态说明同 [01-软件架构设计.md](01-软件架构设计.md)。
 
@@ -10,10 +10,11 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片：声明卡�
 
 | 决策项 | 结论 | 状态 |
 | --- | --- | --- |
-| 插件的含义 | 插件就是卡带上的 mapper 芯片：清单描述卡带的存储区、窗口与寄存器，脚本实现芯片行为 | 已定 |
-| 范围 | 只描述卡带（含学习卡）；整机机型的译码与胶合逻辑在主机型号里，插件不访问整机机型的功能模块 | 已定 |
+| 插件的含义 | 插件就是卡带（含学习卡）上的 mapper 芯片，也可以描述一台插卡学习机：清单描述卡带的存储区、窗口与寄存器，`hardware` 声明用到的设备，脚本实现芯片行为 | 已定 |
+| 范围 | 卡带（含学习卡）与以 NES 文件开机的学习机；内置整机机型（用 `.rom` 开机）的译码与胶合逻辑在主机型号里，不属于本规范 | 已定 |
 | 不内置 | 程序里没有任何内置 mapper，包括 NROM；官方 mapper 以插件形式预装（内置在程序里） | 已定 |
-| 主机的选择 | 清单只能按名字选择主机型号（`host` 字段，目前只有 `fc`），不能修改芯片内部、主板上的功能模块与存储 | 已定 |
+| 主机的选择 | 清单按名字选择主机型号（`host` 字段，目前只有 `fc`）；`hardware` 只能按类型名从设备目录里选主机已有的设备，不能修改芯片内部与设备内部 | 已定 |
+| 硬件声明 | `hardware` 声明制式、接在输入口 `$4016-$4017` 上的设备、接在卡带地址范围内的设备，设备由主机创建并持有，地址映射由宿主原生执行；`profiles` 让同一块板子上的多张卡共用一个插件，见第 4.11 节 | 已定 |
 | 匹配 | 按 NES 文件头的 mapper 号和变体匹配，规则写在清单里；程序只做通用查询，不认识任何具体卡带；mapper 171（BBG、SB2K 的 BIOS 文件）没有匹配的插件时按 `mappers.noMatch` 报错，不自动识别成学习机，学习机 ROM 只能走“机型与 ROM”开机 | 已定 |
 | 脚本语言 | JavaScript（ES2023 模块），推荐用 TypeScript 编写后打包为单个文件 | 拟定 |
 | 运行环境 | C++ 核心中的 QuickJS-ng，每个插件一个独立的运行时；不能访问文件、网络与进程，一切外部访问只经宿主对象 `ctx` | 拟定 |
@@ -61,8 +62,10 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片：声明卡�
 | `devices` | 字符串数组 | 可选；卡带用到的外设，目前只有 `mouse`（鼠标），最多 1 项、不重复；不写等于没有外设，见下面的说明 |
 | `busConflict` | 布尔 | 可选，默认 `false`；写寄存器时是否发生总线冲突：CPU 写入的数据与该地址当前读到的 ROM 字节相与，再交给寄存器的处理；该地址没有映射 ROM 时不相与；每次复位回到这个值，脚本可以用 `ctx.busConflict.set(true 或 false)` 按变体改 |
 | `match` | 数组 | 匹配条件，见第 4.2 节 |
+| `hardware` | 对象 | 可选，卡带声明的硬件，见第 4.11 节 |
+| `profiles` | 对象 | 可选，命名的硬件配置，`match` 的 `profile` 引用它们，见第 4.11 节 |
 
-- 清单里不认识的字段一律拒绝（`mappers.invalidPackage`），包括已取消的 `wires`、`uses`、`irq`：清单不声明连线，也不声明用了哪些功能模块，脚本在读写回调里译码并直接用 `ctx.device(名称)` 访问，主机没有该功能模块时运行时报错并暂停；卡带要向 CPU 发中断只能经 `ctx.irq`；这些字段以后也不恢复。
+- 清单里不认识的字段一律拒绝（`mappers.invalidPackage`），`wires`、`uses`、`irq` 也是不认识的字段：卡带上用到的设备写在 `hardware`（第 4.11 节），脚本经 `ctx.device(标识)` 访问它们；卡带要向 CPU 发中断只能经 `ctx.irq`。
 - `devices` 声明卡带用到的外设，界面据此决定要不要把鼠标交给这张卡带：整机机型（学习机）自带串口鼠标，不看这个字段；经典 FC 只有声明了 `mouse` 的卡带，点击画面才会捕获鼠标，没有声明的卡带点不进去。不认识的外设名、重复的外设、不是数组的写法一律拒绝（`mappers.invalidPackage`）；`mappers.list`、`mappers.info` 的插件摘要与 `runtime.status`、`cartridges.info` 的卡带信息里都带 `devices`。声明了 `mouse` 的卡带用 `onMouse` 接收鼠标事件（见第 6.5 节）。
 
 ### 4.2 匹配
@@ -79,7 +82,7 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片：声明卡�
 | `prgRamSize`、`prgNvramSize`、`chrRamSize`、`chrNvramSize` | 头里写明的 PRG RAM、PRG NVRAM（带电池）、CHR RAM、CHR NVRAM 字节数；只有 NES 2.0 头写明（字节 10、11 的每个半字节，0 表示没有，否则是 `64 << n`），旧 iNES 头没有写明，在 `ctx.header` 里为 `null` |
 | `crc32Prg`、`crc32All` | PRG 的校验值、PRG 加 CHR 的校验值 |
 
-`match` 的每一项是一组条件，必须写 `mapper`，其余可选：`variant`、`prgSize`、`chrSize`、`chr`（`"present"` 表示文件里有 CHR ROM，`"none"` 表示没有）、`crc32Prg`、`crc32All`；写出的条件必须全部满足，任一项满足即匹配。`crc32Prg`、`crc32All` 在清单里写成 8 位十六进制字符串（如 `"A1B2C3D4"`，大小写均可）。
+`match` 的每一项是一组条件，必须写 `mapper`，其余可选：`variant`、`prgSize`、`chrSize`、`chr`（`"present"` 表示文件里有 CHR ROM，`"none"` 表示没有）、`crc32Prg`、`crc32All`；写出的条件必须全部满足，任一项满足即匹配；另可写不算条件的 `profile`，选用 `profiles` 里的一份硬件声明（第 4.11 节）。`crc32Prg`、`crc32All` 在清单里写成 8 位十六进制字符串（如 `"A1B2C3D4"`，大小写均可）。
 
 文件头的解析规则（`core/src/logic/cartridges/ines-parser.cpp`）：
 
@@ -220,7 +223,7 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片：声明卡�
 | 字段 | 说明 |
 | --- | --- |
 | `id` | 电路标识，同一插件内不重复；寄存器声明的 `circuit` 与脚本的 `ctx.circuit(id)` 引用它 |
-| `type` | 电路类型，主机里有的才行：`mmc3`（MMC3：8 个页寄存器、镜像位、PRG RAM 保护位、按 A12 上升沿计数的扫描线 IRQ）、`mmc2`（MMC2：8K 程序页、左右两个 4K 图案区各有两个页号、按取到 $FD、$FE 图块的地址切换）、`mmc4`（MMC4：16K 程序页，左半区锁存器认 8 个地址一组） |
+| `type` | 电路类型，主机里有的才行：`mmc3`（MMC3：8 个页寄存器、镜像位、PRG RAM 保护位、按 A12 上升沿计数的扫描线 IRQ）、`mmc2`（MMC2：8K 程序页、左右两个 4K 图案区各有两个页号、按取到 $FD、$FE 图块的地址切换）、`mmc4`（MMC4：16K 程序页，左半区锁存器认 8 个地址一组）、`nametable-pattern`（背景图案表跟随名称表：背景图块按它所在的名称表选图案表 0 或 1，写寄存器位 n 为 1 表示名称表 n 的背景读图案表 1）、`nametable-font`（字库显示：背景图块的图案按名称表里的字节从图案 ROM 取字模，写寄存器选方式：0 关闭、1 单平面、2 字库页（单平面）、3 字库页（单色））、`nametable-band`（分带显示：屏幕分四条，每条用自己的 4K 图案页作图案表 1，写寄存器不为 0 打开分带，图案页号经 `wire.chr` 接线）、`nametable-quarter`（按名称表分四带读图案：位图模式下背景图块的图案取自图案 RAM 里与所在带对应的 4K 单元，写寄存器不为 0 打开）、`bitmap-text`（位图文字：打开后背景图块按“一格 16 字节、左右两列各取一半”的单色字模读取，写寄存器不为 0 打开） |
 | `revA` | 可选；`true` 时 `mmc3` 的 IRQ 按 A 版行为（计数器从 0 重载到 0 不发 IRQ），其他类型忽略 |
 | `wire` | 可选，电路给窗口的接线（见下） |
 
@@ -231,6 +234,52 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片：声明卡�
 - 只有声明了电路的卡带（或脚本导出了 `onA12`，见第 6.1 节）才会收到 PPU 的取指地址；电路的页号因显存访问而变化时（MMC2、MMC4 的锁存器），宿主重新按 `wire` 设置窗口。
 - 页号需要再加工时（外部 bank 寄存器、掩码、偏移）不写 `wire`，由脚本用 `ctx.circuit(id).write` 把写入交给电路，再用 `ctx.circuit(id).bank`、`get` 取页号和内部状态自己设置窗口（官方的 `mmc3-*` 系列插件都是这样用的）；声明式寄存器 `write: { circuit }` 交给电路之后，脚本的 `onCircuit(ctx, id)` 被调用，可以在那里重算窗口。
 - 电路的状态名（`ctx.circuit(id).get(名称)`）：`mmc3` 有 `selector`、`r0`-`r7`、`horizontalMirroring`、`irqLatch`、`irqCounter`、`irqEnabled`、`ramProtect`（上电值 $80：允许、可写）；`mmc2`、`mmc4` 有 `prg`、`left0`、`left1`、`right0`、`right1`、`leftLatch`、`rightLatch`、`horizontalMirroring`。
+- 显示类电路（`nametable-pattern`、`nametable-font`、`nametable-band`、`nametable-quarter`、`bitmap-text`）不挂地址、不含存储：卡带在 PPU 每次读图案表时先把显存地址交给电路（背景与精灵靠属性字节之后的两次图案表读取区分），再让它改写读取的地址（`remapsVideoRead`）或直接给出读到的字节（`readsVideo`，可读卡带自己的名称表、图案 ROM 与图案 RAM）；它们的寄存器用声明式的 `write: { circuit }` 或脚本的 `ctx.circuit(id).write` 写入，只有声明了这类电路的卡带才会逐次读图案表。
+
+### 4.11 硬件
+
+`hardware`（可选）声明卡带或学习机比普通 FC 多出来的硬件：宿主按声明从设备目录里创建主机已有的模块并接线，由宿主原生执行，不进脚本，所以不受脚本回调速度的限制。设备目录只含程序里已有的设备（实现在 `bootstrap/machines/common/hardware-catalog.*`，契约在 `contracts/hardware/cartridge-hardware.hpp`），插件只能按类型名选择，不能改设备内部。
+
+| 字段 | 说明 |
+| --- | --- |
+| `timing` | 制式：`region`（`ntsc` 或 `dendy`；Dendy 每帧 312 行、CPU 约 1.7734 MHz、没有奇数帧跳点），可选 `frameLines`（只用于 `dendy`，312 或 313）；缺省是 NTSC |
+| `ports` | 数组，最多 4 项，接在输入口 `$4016-$4017` 上的设备；每项 `id`、`device`、可选 `options` 与 `keymap`；手柄口保留，设备叠加在手柄口之上（驱动同一位时按线与处理） |
+| `bus` | 数组，最多 8 项，卡带地址范围内的设备；每项 `id`、`device`、可选 `options`；`range` 与 `map` 要么都写（设备占卡带地址），要么都不写（设备不占地址，只经脚本的 `ctx.device(id)` 访问） |
+
+- `id` 用小写字母、数字与 `-`，在同一份声明里不重复，不能是 `tape`；`options` 的键是字母开头的 camelCase，最多 16 项。
+- `map` 是 1 到 64 项的路由，每项 `address`、可选 `mask`（默认 `$FFFF`）、`read`、`write`（至少写一个）：总线上的绝对地址按掩码相与后等于 `address` 时，读写交给设备里名字为 `read`、`write` 的寄存器；`address` 在掩码之外还有位时拒绝；范围内没有路由的地址不驱动数据线，写入被丢弃。
+- 占地址的设备不能与其他设备、CPU 侧的窗口、寄存器的地址范围重叠（写不占地址的设备可以在寄存器范围里的地址上由脚本自己转发，如邦谷 KW2000 的软驱）。
+- `keymap` 把宿主上的物理键位名对应到设备键盘上的键位名，只写与设备默认键位不同的项；目标键位必须是这个键盘上有的。声明了键盘类设备后，键盘事件只交给设备（键位表里没有的键丢弃），不当手柄用，也不交给脚本的 `onKey`。
+- 安装时检查每个设备：类型在目录里且角色（`ports` 或 `bus`）对、选项、键位表、寄存器名都合格，否则拒绝（`mappers.invalidPackage`）；创建卡带时主机没有设备需要的资源（如软驱）报 `hardware.floppyUnavailable`。
+
+设备类型（设备对脚本公开的寄存器、状态与事件也在这里）：
+
+| 类型 | 角色 | 内容 |
+| --- | --- | --- |
+| `keyboard-subor` | `ports` | 小霸王学习卡的键盘：13 个扫描位置的矩阵，写 `$4016` 选扫描位置与半边（`$05` 回到起点、`$04` 位置加 1 并翻转半边、`$06` 只翻转半边），读 `$4017` 的位 1-4 得到 4 个键（按下为 0）；寄存器 `scan`（写）、`data`（读），状态 `position`、`firstHalf` |
+| `keyboard-fc` | `ports` | Family BASIC 键盘（行、列选择的矩阵）；寄存器 `scan`（写）、`data`（读），状态 `row` |
+| `speech-lpc` | `bus` | 语音芯片，选项 `variant`：`subor`、`bbg`、`yuxing`（默认）、`bung`，声音混进机器的声音；读寄存器 `status`（芯片状态）、`ready`（位 6 为 1 表示还能收数据），写寄存器 `data`（一个码流字节）、`nibble`（半个字节，低半在先）、`pe`（`$5x` 送一个半字节，凑满两个成一个字节送入，其他值复位芯片）、`reset`；状态 `ended`、`pending`、`playing` |
+| `fdc-upd765` | `bus` | 软驱控制器，接软驱 A（盘片经界面或调试服务随时插拔，设备创建时接入、销毁时解除）；寄存器 `r0` 到 `r7` 读写（控制器的寄存器号：0 状态 A、2 数字输出、3 磁带驱动、4 主状态、5 数据、7 数据率与盘片更换）；状态 `irq`、`dmaRequest`、`motor`、`inserted`、`cylinder`；事件 `irq`（控制器请求中断，不直接接 CPU，需要中断的卡带由 `onDevice` 经 `ctx.irq` 自己拉低） |
+
+`profiles` 让同一块板子上硬件不同的多张卡（键盘类型、制式、有没有语音芯片）共用一个插件：它是对象，键是配置名（小写字母、数字与 `-`，最多 32 项），值的写法同 `hardware`；`match` 的每一项可以写 `profile` 选用其中一份，没写的项用顶层的 `hardware`。学习卡文件头里的 mapper 号不可靠，所以匹配用 `mapper` 加 `crc32Prg`，条件数比只按 mapper 号匹配的通用条目多，按第 4.2 节优先；没有收录的卡退回通用条目，只有换页，没有外设。
+
+示意（八通 BT-686 的软驱：写 `$4200`、`$4201`、`$4205` 分别到控制器的寄存器 7、2、5，读 `$4300` 起的 8 个地址得到寄存器 0 到 7）：
+
+```json
+"profiles": {
+  "bt686": {
+    "timing": { "region": "dendy", "frameLines": 313 },
+    "ports": [{ "id": "keyboard", "device": "keyboard-subor" }],
+    "bus": [{
+      "id": "fdc", "device": "fdc-upd765", "range": "$4200-$43FF",
+      "map": [
+        { "address": "$4200", "write": "r7" }, { "address": "$4201", "write": "r2" }, { "address": "$4205", "write": "r5" },
+        { "address": "$4300", "read": "r0" }, { "address": "$4304", "read": "r4" }, { "address": "$4305", "read": "r5" }
+      ]
+    }]
+  }
+}
+```
 
 ## 5. 加载流程
 
@@ -275,6 +324,7 @@ export default definePlugin({
   write(ctx, bus, addr, value) { /* 处理寄存器写入 */ },
   onTimer(ctx, name) { /* ctx.timer.after 登记的定时事件到期 */ },
   onCircuit(ctx, id) { /* 声明式寄存器把写入交给电路之后：按电路的新状态重算窗口 */ },
+  onDevice(ctx, id, event) { /* 清单声明的设备发生了事件：id 是设备标识，event 是设备类型规定的事件名 */ },
   onA12(ctx) { /* PPU 地址线 A12 出现一次上升沿 */ },
   onKey(ctx, event) { /* 键盘：event.code、event.down */ },
   onMouse(ctx, event) { /* 鼠标：event.kind、x、y、dx、dy、buttons、wheel */ },
@@ -288,6 +338,7 @@ export default definePlugin({
 - `reset` 的 `kind` 是 `'power'` 或 `'soft'`；上电复位时宿主先把窗口回到 `initial`、状态清零、名称表回到初始连法、释放 IRQ，再调用脚本的 `reset`；软复位只调用 `reset`（寄存器与窗口的状态按真机保持或清除，由脚本自己决定）。
 - 函数是同步的，宿主在模拟线程中直接调用；没有 Promise、没有定时器。
 - 返回值与参数由宿主校验：读返回值必须是 0 到 255 的整数或 `undefined`，窗口与状态的写入必须合法，否则按插件错误处理。
+- `onDevice(ctx, id, event)` 在清单声明的设备发生事件时调用（目前是软驱控制器请求中断时的 `irq`，见第 4.11 节）；脚本只在事件发生时被调用，回调里可以经 `ctx.irq` 拉低卡带的 IRQ，也可以读写设备；卡带销毁后设备不会回调它。
 
 ### 6.2 宿主对象 `ctx`
 
@@ -300,7 +351,7 @@ export default definePlugin({
 | `ctx.nametable.set(mode)` | 设置名称表连法：`horizontal`、`vertical`、`single0`、`single1`、`four` |
 | `ctx.nametable.map(slot, source, bank)` | 清单的 `nametable` 是 `custom` 时，给 4 个 1K 名称表槽（`slot` 为 0 到 3）指定来源，见第 4.4 节 |
 | `ctx.irq` | 卡带的 IRQ 引脚：`assert()` 拉低，`release()` 释放 |
-| `ctx.device(name)` | 主机上的功能模块；目前只有 `'tape'`（磁带机，见第 6.6 节）：`level()`、`setComparator(low, high, invert)`；主机没有该功能模块时抛出 `RangeError`（“当前主机没有磁带机”），按插件错误处理 |
+| `ctx.device(name)` | 主机上的功能模块：`'tape'` 是磁带机（见第 6.6 节）：`level()`、`setComparator(low, high, invert)`；其他名字是清单 `hardware` 声明的设备标识（第 4.11 节），设备对象有 `read(register)`（和程序读一样带副作用）、`peek(register)`（无副作用）、`write(register, value)`（`value` 为 0 到 255）、`get(name)`（只读状态）、`reset()`（软复位）；寄存器、状态与事件的名字由设备类型规定；名字或参数不合格、主机没有磁带机时抛出 `RangeError`，按插件错误处理 |
 | `ctx.storage(id)` | 存储区：`size`、`read(offset)`、`write(offset, value)`（ROM 拒绝写） |
 | `ctx.cycle()` | 自上电起的 CPU 周期数（整数），用来忘略连续写入、算计数器的当前值；主机没有调度器时抛 `RangeError` |
 | `ctx.timer` | `after(name, cpuCycles)` 登记事件（同名的计时还在等待时先取消，周期数为 1 到 2 的 40 次方），到期时调用 `onTimer(ctx, name)`；`cancel(name)` 取消；时间单位是 CPU 周期，由宿主调度器预测到期时刻，不逐周期运行脚本；复位取消全部计时；同时最多 32 个不同的名字 |
@@ -313,7 +364,7 @@ export default definePlugin({
 | `ctx.pad(port)` | 手柄口 `port`（经典 FC 为 0 与 1）：`set(button, down)` 按下或松开一个键，`button` 是 `a`、`b`、`select`、`start`、`up`、`down`、`left`、`right`；`release()` 松开这个口的全部按键；见第 6.5 节 |
 
 - 脚本不能访问文件、网络、进程、系统时间和 `Math.random`；需要随机数时用 `ctx.random`。
-- **实现范围**：已实现 `ctx.header`、`ctx.window`、`ctx.busConflict`、`ctx.peek`、`ctx.nametable`（`set`、`map`）、`ctx.irq`（`assert`、`release`）、`ctx.storage`、`ctx.state`、`ctx.random`、`ctx.log.warn`、`ctx.keys`、`ctx.pad`、`ctx.device('tape')`、`ctx.cycle`、`ctx.timer`、`ctx.circuit`、`ctx.settings`（只有默认值）。目前脚本能访问的主机功能模块只有磁带机，卡带与主机之间另有卡槽引脚。
+- **实现范围**：已实现 `ctx.header`、`ctx.window`、`ctx.busConflict`、`ctx.peek`、`ctx.nametable`（`set`、`map`）、`ctx.irq`（`assert`、`release`）、`ctx.storage`、`ctx.state`、`ctx.random`、`ctx.log.warn`、`ctx.keys`、`ctx.pad`、`ctx.device`（磁带机与清单声明的设备）、`ctx.cycle`、`ctx.timer`、`ctx.circuit`、`ctx.settings`（只有默认值）。脚本能访问的主机功能模块是磁带机与清单 `hardware` 声明的设备，卡带与主机之间另有卡槽引脚。
 - 沙箱里只加载确定性的内置对象：没有 `Date`、`console`、`performance`、`setTimeout`、`fetch`、`process`、`require` 与 quickjs-libc，`Math.random` 被删除，访问它们报 `ReferenceError` 或 `TypeError`（即 `mappers.scriptError`）。`Promise` 仅作为语言内置保留，宿主不执行异步任务，顶层 `await` 报 `mappers.invalidPackage`。
 - `ctx` 与其中的窗口、存储区对象都是冻结的，`ctx.state` 不能增加属性；参数不合法（bank 为负、不是整数、标识不存在、存储区偏移越界、写入值不在 0 到 255、名称表连法不认识）抛出 `RangeError` 或 `TypeError`，按插件错误处理。`ctx.log.warn` 只接受字符串，超过 2000 字节在 UTF-8 字符边界截断，卡带保留最近 200 条（`MapperCartridge::scriptLog`，运行消息日志模块做好后经它写入）。
 - 宿主对象是脚本与硬件之间的全部接口，所以插件的行为是确定的，同样的输入得到同样的结果，方便测试与调试。
@@ -330,7 +381,7 @@ export default definePlugin({
 - 超出限制或脚本抛出异常时，模拟器暂停并报告：超时、内存或栈超限为 `mappers.limitExceeded`，其他异常与不合法的返回值为 `mappers.scriptError`，说明里带插件标识与脚本位置；写入运行消息日志，调试服务推送 `runtime.error` 事件。
 - 实现：卡带在总线访问里不抛异常（异常会穿过 CPU 的指令执行），而是记下错误并停止调用脚本，之后对寄存器的读按开放总线、写被丢弃；`MapperCartridge::failure()` 返回这个错误，运行模块在每一帧与每条命令执行之后检查它，发现错误就暂停模拟器、写入系统错误日志并发事件 `runtime.error`（模块为 `mappers`）与 `runtime.stateChanged`（原因 `error`），同一个错误只报告一次；复位后清除错误。
 - 时长限制按真实时间判断（中断处理函数每执行一批字节码检查一次），超时的中止脚本捕获不了；脚本的加载（顶层代码）同样受时长与内存限制。
-- 回调只发生在回调脚本的寄存器访问、查表表项的首次计算、复位、定时事件、用户输入和磁带数据线翻转（第 6.6 节）上，所以脚本不会拖慢普通的程序执行；寄存器访问特别频繁的 mapper 要写成声明（第 4.5、4.8 节），每个周期都要观察总线的电路见第 6.4 节。
+- 回调只发生在回调脚本的寄存器访问、查表表项的首次计算、复位、定时事件、设备事件、用户输入和磁带数据线翻转（第 6.6 节）上，所以脚本不会拖慢普通的程序执行；寄存器访问特别频繁的 mapper 要写成声明（第 4.5、4.8 节），每个周期都要观察总线的电路见第 6.4 节。
 
 ### 6.4 宿主电路构件
 
@@ -402,7 +453,7 @@ export default {
 
 做法：寄存器写入每帧才几次的用回调脚本；每帧要观察很多次的（MMC3 家族的 A12 计数、MMC2/MMC4 的图案页锁存）经 `circuits` 引用宿主里的电路（第 4.10 节）；CPU 周期计数器用 `ctx.timer` 由调度器预测溢出时刻（第 6.2 节）；需要观察 A12 上升沿的小计数器用 `onA12`。MMC3 的变体（`mmc3-*`）都是“电路加外部寄存器”的写法：脚本把写入交给电路，再按外部寄存器重新算窗口。
 
-台账：284 个 mapper 号，264 个号已有插件（共 232 个插件），20 个号还没有插件（17 个插件未做）；4 号的 MMC3 已做，只缺 McAcc 变体。未做的插件、已做插件的功能缺口与要补的宿主能力详见 [待办-mapper移植.md](待办-mapper移植.md)。
+台账：284 个 mapper 号，265 个号已有插件，19 个号还没有插件（16 个插件未做）；4 号的 MMC3 已做，只缺 McAcc 变体；官方插件共 247 个，其中学习卡与学习机的插件见台账后的“学习卡与学习机插件”。未做的插件、已做插件的功能缺口与要补的宿主能力详见 [待办-mapper移植.md](待办-mapper移植.md)。
 
 | 插件 | mapper 号 | 状态与说明 |
 | --- | --- | --- |
@@ -648,7 +699,7 @@ export default {
 | `oeka-kids` | 96 | **未做**：要逐次观察显存地址的变化（脚本逐次回调太慢，宿主还没有按条件过滤的观察） |
 | `nanjing` | 163 | **未做**：要读 PPU 的扫描线与周期，宿主还没有提供 |
 | `mmc3-165` | 165 | **未做**：MMC2 式的图案页锁存叠加在 MMC3 上，MMC2 电路与 MMC3 电路还不能组合 |
-| `fk23-c` | 176 | **未做**：同类的复杂多合一卡，尚未编写 |
+| `fk23-c` | 176 | 已完成；子映射器 4 的学习卡带语音芯片（见学习卡与学习机插件） |
 | `bmc70in1` | 236 | **未做**：读地址被 DIP 开关改写，需要“读 ROM 的同时改变读出值”，见第 4.5 节 |
 | `unl-drip-game` | 284 | **未做**：扩展声音，尚未做 |
 | `dragon-fighter` | 292 | **未做**：要读 CPU 的工作 RAM，脚本还不能读 |
@@ -659,7 +710,27 @@ export default {
 - 已有的 `nrom`、`qls`、`plq` 与测试用的 `test-cnrom` 见下面的说明；mapper 172 的 `txc22211-b` 只按 mapper 号匹配，条件数比 `qls`（加 PRG 32K）、`plq`（加 PRG 16K）少，所以 PRG 为 32K 或 16K 的 172 号文件仍由它们处理。
 - 几个插件的 DIP 开关取清单里的默认值（设置页做好之前用户改不了，见第 4.7 节）；读寄存器时没有被芯片驱动的数据线位按 0 返回（脚本取不到开放总线的值）。
 - 每个插件的初始值以真机上电后的常见状态为准；MMC3 的页寄存器上电为 0，不是真机上某些变体的特殊值，游戏一般会先初始化。
-- 台账之外的学习卡 mapper（如 241、178、169、170、177、560）要用的主机与外设放在经典 FC 之后做，见 02 第 11 节待核对；声像磁带的 mapper 172 同样是插件。学习机整机的 ROM（mapper 171 等）不是插件，见 02。
+- 声像磁带的 mapper 172 同样是插件；学习卡与学习机的插件见下一小节。内置整机机型的 ROM（`.rom`，如 SB2000 的 BIOS）不是插件，见 02；mapper 171 的 SB2000、BBG BIOS 文件没有匹配的插件时仍报 `mappers.noMatch`。
+
+### 学习卡与学习机插件
+
+`reference/study_roms/其他学习机/` 的 64 个 NES 文件（低级 58 个学习卡、高级 6 个带内置 ROM 的学习机）由下面的插件处理，每个文件的头信息、PRG 校验值与对应插件见该目录的 `README.md`，64 个文件用 `tools/dev/study-cards-boot.mjs` 逐个检查都能进入开机画面。学习卡的文件头不可靠，所以都用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
+
+| 插件 | 内容 | 硬件配置 |
+| --- | --- | --- |
+| `mapper-241`、`waixing178`、`henggedianzi177` | 小霸王与其他品牌的 241、178、177 板学习卡；在原有的换页逻辑上加按 `crc32Prg` 匹配的条目 | `subor`：Dendy 制式加 `keyboard-subor`；`mapper-241` 还有 `subor-speech`（加 `$5000-$5FFF` 的 `speech-lpc`）与 `family-long`（313 行帧加 `keyboard-fc`） |
+| `subor-168`、`subor-518` | 小霸王 V7.0、V7.1 与 V13.0；电路 `nametable-pattern` | Dendy、`keyboard-subor`，`subor-168` 还有 `$5300` 的 `speech-lpc` |
+| `subor-560` | C/E BASIC 与小霸王 V1.0（mapper 560）；电路 `nametable-font` | Dendy、`keyboard-fc` |
+| `sachen-133-card` | mapper 133 板子上的学习卡 | Dendy、`keyboard-subor` |
+| `fk23-c` | mapper 176，子映射器 4 的学习卡带语音芯片 | `speech`：Dendy、`keyboard-subor`、`$4800-$4FFF` 的 `speech-lpc` |
+| `bbk-928`、`bbk-yuyin2` | 步步高 928、968 与语音二号（mapper 171 的变体 3 与 2） | Dendy、`keyboard-subor`，`bbk-yuyin2` 还有 `$5007` 的 `speech-lpc`（`bbg` 变体） |
+| `bit-170`、`zecheng-170` | mapper 170 的无敌学习卡与八通电脑；电路 `bitmap-text` | Dendy；这两种卡的键盘协议设备目录里还没有，没有声明键盘 |
+| `yuxing-v50` | 语星 V5.0（mapper 169）；电路 `bitmap-text` | Dendy、313 行帧，没有声明键盘 |
+| `bt686` | 八通 BT-686 学习机的三个 BIOS；电路 `nametable-band` | Dendy、313 行帧、`keyboard-subor`、`$4200-$43FF` 的 `fdc-upd765`（无系统卡的 BIOS 要从软盘启动） |
+| `bung-kw` | 邦谷 KW2000、KW3000 | Dendy、只经脚本访问的 `fdc-upd765`（`$4188`、`$4189`、`$418B`），没有声明键盘 |
+| `lingtong-128b` | 灵童 SMART-128B；电路 `nametable-quarter` | Dendy，没有声明键盘 |
+
+这些插件只保证进入开机画面；没有声明键盘的几个需要新的键盘设备类型（拓展方法是在设备目录里登记新类型，见第 4.11 节），鼠标、打印机与各卡的其他设备没有逐卡核对。
 
 已有的几个插件：
 
@@ -723,11 +794,12 @@ export default definePlugin({
 | 部分 | 状态 | 说明 |
 | --- | --- | --- |
 | 插件包（第 3 节） | 已实现 | `core/src/infra/mappers/emap-package.*`；用 miniz 读取，拒绝路径穿越、目录、符号链接、加密、重复与其他文件，限制大小，检查图标 |
-| 清单（第 4 节） | 已实现 | `manifest.*`；全部字段解析与检查（含 `circuits`、`nametable: custom`、`settings`） |
+| 清单（第 4 节） | 已实现 | `manifest.*`；全部字段解析与检查（含 `circuits`、`nametable: custom`、`settings`、`hardware`、`profiles`） |
 | 卡带（第 4.3-4.5 节） | 已实现 | `mapper-chip.*`；存储区、窗口译码表、寄存器（回调脚本或宿主执行的声明）、名称表连法、IRQ 引脚、状态位宽与初值 |
 | 查表与磁带声明（第 4.8、4.9 节） | 已实现 | `manifest.*`、`mapper-chip.*`、`script-runtime.*`（`tables.<id>` 的计算）；表项按索引缓存，磁带的比较器与边沿计时在宿主里执行 |
-| 沙箱（第 6 节） | 已实现 | `script-runtime.*`；每个卡带一个 QuickJS-ng 运行时；`ctx` 实现 `header`、`window`、`nametable`（`set`、`map`）、`irq`、`storage`、`state`、`log`、`keys`、`pad`、`cycle`、`timer`、`circuit`、`settings`；回调 `onKey`、`onMouse`、`onTimer`、`onCircuit`、`onA12` |
-| 电路（第 4.10 节） | 已实现 | `mapper-chip.*`（电路槽、接线、IRQ 混合）、`contracts/hardware/mapper-circuit-catalog.hpp`、`bootstrap/machines/common/mapper-circuit-catalog.*`；MMC3 与 MMC2、MMC4 电路在 `logic/hardware/mapper-chips/` |
+| 沙箱（第 6 节） | 已实现 | `script-runtime.*`；每个卡带一个 QuickJS-ng 运行时；`ctx` 实现 `header`、`window`、`nametable`（`set`、`map`）、`irq`、`storage`、`state`、`log`、`keys`、`pad`、`device`、`cycle`、`timer`、`circuit`、`settings`；回调 `onKey`、`onMouse`、`onTimer`、`onCircuit`、`onDevice`、`onA12` |
+| 电路（第 4.10 节） | 已实现 | `mapper-chip.*`（电路槽、接线、IRQ 混合）、`contracts/hardware/mapper-circuit-catalog.hpp`、`bootstrap/machines/common/mapper-circuit-catalog.*`；MMC3 与 MMC2、MMC4 电路以及显示类电路（`nametable-pattern`、`nametable-font`、`nametable-band`、`nametable-quarter`、`bitmap-text`）在 `logic/hardware/mapper-chips/` |
+| 硬件声明（第 4.11 节） | 已实现 | `contracts/hardware/cartridge-hardware.hpp`（设备、设备目录、软驱接入口的契约）、`bootstrap/machines/common/hardware-catalog.*`（目录的实现）、`bootstrap/machines/fc/fc.*`（制式、输入口设备与卡带地址范围内的设备）、`mapper-chip.*`（地址路由、`ctx.device`、`onDevice`） |
 | 匹配与加载（第 5 节） | 已实现 | `plugin-registry.*` 与 `logic/cartridges`；条件数优先、冲突与无匹配的错误码 |
 | 插件管理（第 7 节） | 已实现 | `list`、`info`、`install`、`uninstall`、`setEnabled`、`reload` 与事件 `mappers.changed` |
 | 官方插件（第 9 节） | 部分完成 | 台账里已做的有测试向量；未做的原因写在台账里 |

@@ -17,6 +17,7 @@ export default {
   onKey(ctx, event) {},
   onMouse(ctx, event) {},
   onTapeEdge(ctx, level, samples) {},
+  onDevice(ctx, id, event) {},
   tables: { 表标识(ctx, ...各来源的值) {} }
 };
 ```
@@ -39,6 +40,7 @@ export default {
 | `onKey(ctx, event)` | 键盘事件，见下面的“键盘与鼠标” |
 | `onMouse(ctx, event)` | 鼠标事件，见下面的“键盘与鼠标” |
 | `onTapeEdge(ctx, level, samples)` | 磁带数据线翻转，见下面的“磁带机” |
+| `onDevice(ctx, id, event)` | 清单 `hardware` 声明的设备发生事件（目前是软驱控制器请求中断的 `irq`），`id` 是设备标识；回调里可以用 `ctx.irq` 拉低卡带的中断，也可以读写设备，见[清单：硬件声明](hardware.md) |
 | `tables.<表标识>` | 查表的一个表项，见[寄存器与状态](registers.md) |
 
 - 清单里声明了 `read: true` 的寄存器，就必须实现 `read`；声明了 `write: true`，就必须实现 `write`。
@@ -66,6 +68,7 @@ export default {
 | `ctx.keys.isDown(code)` | 物理键现在是否按着，见“键盘与鼠标” |
 | `ctx.pad(port)` | 手柄口：`set(button, down)`、`release()`，见“键盘与鼠标” |
 | `ctx.device('tape')` | 磁带机，见“磁带机” |
+| `ctx.device(标识)` | 清单 `hardware` 声明的设备：`read(寄存器)`（和程序读一样有副作用）、`peek(寄存器)`（无副作用）、`write(寄存器, 值)`（值为 0 到 255）、`get(状态名)`（只读状态）、`reset()`；寄存器、状态与事件的名字由设备类型规定，名字或参数不合格时抛出 `RangeError`，见[清单：硬件声明](hardware.md) |
 
 ### 窗口 ctx.window(id)
 

@@ -483,6 +483,7 @@ rt::CartridgeInsertionResult SimulationRuntime::insertCartridge(rt::CartridgeIns
   return submit([this, insertion = std::move(insertion)] {
     // 先装配好新的主机与卡带，任何一步失败都不影响正在运行的旧主机。
     auto machine = options_.machines->create(insertion.match.host);
+    machine->applyCartridgeHardware(insertion.match.hardware);
     auto cartridge = options_.mappers->create(insertion.match, insertion.image, machine->cartridgeIrq(), *machine);
     machine->cartridgeSlot().insert(*cartridge);
     auto summary = makeSummary(insertion, cartridge->storageList());

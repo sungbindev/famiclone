@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/mapper-circuit-catalog.hpp"
 #include "contracts/mappers/mapper-factory.hpp"
 #include "contracts/mappers/mapper-service.hpp"
@@ -59,6 +60,8 @@ struct PluginRegistryOptions {
   ScriptLimits limits;
   /** 电路目录：插件清单里的 circuits 按它创建主机里已有的 mapper 电路；为空时引用电路的插件无法安装。 */
   std::shared_ptr<const contracts::hardware::CircuitCatalog> circuits;
+  /** 设备目录：插件清单里的 hardware 按它检查设备类型与选项；为空时声明了设备的插件无法安装。 */
+  std::shared_ptr<const contracts::hardware::HardwareCatalog> devices;
 };
 
 /** 插件登记。 */

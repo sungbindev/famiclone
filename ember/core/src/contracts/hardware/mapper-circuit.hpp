@@ -35,6 +35,21 @@ struct CircuitStateField {
   std::string description;
 };
 
+/** 电路读显存时用的取数口：卡带自己的名称表、图案 ROM 与图案 RAM。 */
+class VideoSource {
+ public:
+  virtual ~VideoSource() = default;
+
+  /** 卡带自己的名称表里这个 PPU 地址（$2000-$2FFF）的字节；卡带没有自己的名称表时为 0。 */
+  [[nodiscard]] virtual std::uint8_t nametable(std::uint16_t address) const = 0;
+
+  /** 图案 ROM 里的字节，偏移超出容量时回绕；卡带没有图案 ROM 时为 0。 */
+  [[nodiscard]] virtual std::uint8_t characterRom(std::size_t offset) const = 0;
+
+  /** 图案 RAM（清单里标识为 chr-ram 的存储区）里的字节，偏移超出容量时回绕；卡带没有图案 RAM 时为 0。 */
+  [[nodiscard]] virtual std::uint8_t characterRam(std::size_t offset) const = 0;
+};
+
 /** mapper 电路。 */
 class MapperCircuit {
  public:
@@ -60,7 +75,21 @@ class MapperCircuit {
 
   /** 上一次取走之后，电路因显存访问（如 MMC2 的锁存器）改变过页号时返回 true 并清除标志，板子据此重新设置窗口；页号只随寄存器写入变化的电路始终返回 false。 */
   virtual bool takeBankChange() { return false; }
+  /** 电路是否改写 PPU 读图案表（$0000-$1FFF）的地址（背景图块的图案表选择、位图显示等）；改写的电路在 PPU 每次读图案表时被问一次，不改写的电路不用重写。 */
+  [[nodiscard]] virtual bool remapsVideoRead() const { return false; }
 
+  /** 改写 PPU 读图案表的地址，返回实际要读的地址；onVideoAddress 先于它被调用，电路据此认出这次读取属于背景还是精灵。 */
+  [[nodiscard]] virtual std::uint16_t remapVideoRead(std::uint16_t address) { return address; }
+
+  /** 电路是否直接决定 PPU 读图案表（$0000-$1FFF）得到的字节（按名称表里的字节从图案 ROM 取字模等）；是的电路在 PPU 每次读图案表时被问一次。 */
+  [[nodiscard]] virtual bool readsVideo() const { return false; }
+
+  /** PPU 读图案表的一个地址：电路驱动数据线时给出字节，不驱动时为空（按窗口译码读取）；onVideoAddress 先于它被调用。 */
+  [[nodiscard]] virtual std::optional<std::uint8_t> readVideo(std::uint16_t address, const VideoSource& source) {
+    static_cast<void>(address);
+    static_cast<void>(source);
+    return std::nullopt;
+  }
   /** 这个地址所在的页的大小（字节）。 */
   [[nodiscard]] virtual std::size_t bankSize(BankSpace space, std::uint16_t address) const = 0;
 

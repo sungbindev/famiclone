@@ -96,6 +96,20 @@ class FakeBindings final : public ScriptBindings {
     return 7;
   }
   [[nodiscard]] std::uint32_t circuitBank(std::size_t, bool character, std::uint16_t address) override { return (character ? 100U : 0U) + address; }
+  std::uint8_t deviceRead(std::size_t device, std::string_view name, bool sideEffects) override {
+    if (name == "bad") throw ScriptArgumentError("没有这个寄存器");
+    calls.push_back("device" + std::to_string(device) + (sideEffects ? ".read " : ".peek ") + std::string(name));
+    return 42;
+  }
+  void deviceWrite(std::size_t device, std::string_view name, std::uint8_t value) override {
+    if (name == "bad") throw ScriptArgumentError("没有这个寄存器");
+    calls.push_back("device" + std::to_string(device) + ".write " + std::string(name) + " " + std::to_string(value));
+  }
+  [[nodiscard]] std::uint32_t deviceGet(std::size_t, std::string_view name) override {
+    if (name == "bad") throw ScriptArgumentError("没有这项状态");
+    return 1;
+  }
+  void deviceReset(std::size_t device) override { calls.push_back("device" + std::to_string(device) + ".reset"); }
 
   bool tapeHigh{false};
   static inline const std::vector<std::string> WINDOWS = {"chr", "prg"};
@@ -113,6 +127,7 @@ ScriptLayout layout() {
   result.storages = {"rom", "ram"};
   result.states = {"bank", "flags"};
   result.circuits = {"mmc3"};
+  result.devices = {"fdc"};
   result.padPorts = 2;
   result.hasTape = true;
   result.headerJson = R"({"mapper":7,"variant":1,"prgSize":16384,"chrSize":0,"mirroring":"vertical","battery":false,"trainer":false,"crc32Prg":1,"crc32All":2})";
@@ -171,6 +186,61 @@ TEST(ScriptRuntime, TheTapeDeviceReadsTheLevelAndSetsTheComparator) {
   EXPECT_EQ(runtime.read(false, 0), 0);
   bindings.tapeHigh = true;
   EXPECT_EQ(runtime.read(false, 0), 1);
+}
+
+TEST(ScriptRuntime, ADeclaredDeviceIsReadWrittenAndResetByTheScript) {
+  FakeBindings bindings;
+  ScriptRuntime runtime("demo", R"(
+    export default {
+      reset(ctx) { ctx.device('fdc').reset(); },
+      read(ctx, bus, addr) { return ctx.device('fdc').read('r4') + ctx.device('fdc').peek('r5') + ctx.device('fdc').get('inserted'); },
+      write(ctx, bus, addr, value) { ctx.device('fdc').write('r2', value); }
+    };)",
+                       layout(), bindings);
+  runtime.reset(true);
+  EXPECT_EQ(runtime.read(false, 0), 42 + 42 + 1);
+  runtime.write(false, 0, 9);
+  EXPECT_EQ(bindings.calls, (std::vector<std::string>{"device0.reset", "device0.read r4", "device0.peek r5", "device0.write r2 9"}));
+}
+
+TEST(ScriptRuntime, ADeviceCallWithABadNameOrArgumentIsAScriptError) {
+  FakeBindings bindings;
+  ScriptRuntime runtime("demo", R"(
+    export default {
+      read(ctx, bus, addr) {
+        const device = ctx.device('fdc');
+        switch (addr) {
+          case 1: device.read('bad'); break;
+          case 2: device.write('bad', 1); break;
+          case 3: device.get('bad'); break;
+          case 4: device.read(7); break;
+          case 5: device.write('r2', 256); break;
+          case 6: ctx.device('other'); break;
+        }
+        return 0;
+      }
+    };)",
+                       layout(), bindings);
+  for (const std::uint16_t address : std::initializer_list<std::uint16_t>{1, 2, 3, 4, 5, 6}) expectError([&] { static_cast<void>(runtime.read(false, address)); }, mapper_error::ERROR_SCRIPT_ERROR, "");
+}
+
+TEST(ScriptRuntime, OnDeviceReceivesTheDeviceIdAndTheEventName) {
+  FakeBindings bindings;
+  ScriptRuntime runtime("demo", "export default { onDevice(ctx, id, event) { ctx.log.warn(id + ':' + event); } };", layout(), bindings);
+  EXPECT_TRUE(runtime.hasDevice());
+  runtime.device("fdc", "irq");
+  runtime.device("fdc", "data");
+  EXPECT_EQ(bindings.logs, (std::vector<std::string>{"fdc:irq", "fdc:data"}));
+
+  FakeBindings quiet;
+  ScriptRuntime without("demo", "export default {};", layout(), quiet);
+  EXPECT_FALSE(without.hasDevice());
+  without.device("fdc", "irq");
+  EXPECT_TRUE(quiet.logs.empty());
+
+  FakeBindings failing;
+  ScriptRuntime thrower("demo", "export default { onDevice() { throw new Error('boom'); } };", layout(), failing);
+  expectError([&] { thrower.device("fdc", "irq"); }, mapper_error::ERROR_SCRIPT_ERROR, "onDevice");
 }
 
 TEST(ScriptRuntime, OnTapeEdgeReceivesTheLevelAndTheSamplesSinceThePreviousEdge) {

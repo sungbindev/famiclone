@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "contracts/hardware/button-input.hpp"
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/cartridge-slot.hpp"
 #include "contracts/hardware/clock.hpp"
 #include "contracts/hardware/input-event.hpp"
@@ -130,6 +131,12 @@ class Machine : public PadSink {
 
   /** 把彩色/单色开关拨到彩色（true）或单色（false）；没有这个开关的机型没有效果。只在模拟线程使用。 */
   virtual void setColorSwitch(bool on) { static_cast<void>(on); }
+
+  /**
+   * 应用卡带（学习机）的 mapper 插件声明的硬件：制式、输入口设备与卡带地址范围内的设备；必须在上电之前、创建卡带之前调用，只有带卡槽的主机型号支持。
+   * @throws shared::CoreError hardware.deviceUnknown：设备类型不在目录里。
+   */
+  virtual void applyCartridgeHardware(const CartridgeHardware& hardware) { static_cast<void>(hardware); }
 };
 
 }  // namespace ember::contracts::hardware

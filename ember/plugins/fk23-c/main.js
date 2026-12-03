@@ -1,0 +1,254 @@
+/*
+ * ------------------------------------------------------------------------
+ * 名称：main.js
+ * 说明：FK23C（mapper 176）的寄存器逻辑：$5010-$5013 的外部寄存器、$8000-$FFFF 的 MMC3 式寄存器（含扩展模式）、扫描线 IRQ 与子映射器 4 的语音芯片。
+ * 作者：sungbin
+ * 邮箱：sungbin@3578.cn
+ * 日期：2026-12-04
+ * 备注：寄存器写入后统一按状态重新计算各窗口；IRQ 按 PPU 地址线 A12 的上升沿计数，条件满足后延迟 2 个 CPU 周期拉低 IRQ。
+ * ------------------------------------------------------------------------
+ */
+
+const PRG_WINDOWS = ['prg-8000', 'prg-a000', 'prg-c000', 'prg-e000'];
+const CHR_WINDOWS = ['chr-0000', 'chr-0400', 'chr-0800', 'chr-0c00', 'chr-1000', 'chr-1400', 'chr-1800', 'chr-1c00'];
+const MIRRORING = ['vertical', 'horizontal', 'single0', 'single1'];
+const INITIAL_REGISTERS = [0, 2, 4, 5, 6, 7, 0, 1, 0xfe, 0xff, 0xff, 0xff];
+const SPEECH_VARIANT = 4;
+
+/** 把 8K 的程序页 page 放进第 slot 个 8K 窗口。 */
+function prg8(ctx, slot, page) {
+  ctx.window(PRG_WINDOWS[slot]).setBank(page);
+}
+
+/** 从第 slot 个 16K 位置起放两个连续的 8K 页。 */
+function prg16(ctx, slot, page) {
+  prg8(ctx, slot * 2, page);
+  prg8(ctx, slot * 2 + 1, page + 1);
+}
+
+function chr1(ctx, slot, page) {
+  ctx.window(CHR_WINDOWS[slot]).setBank(page);
+}
+
+function updatePrg(ctx) {
+  const state = ctx.state;
+  switch (state.prgMode) {
+    case 0:
+    case 1:
+    case 2: {
+      const swap = state.invertPrg ? 2 : 0;
+      if (state.extended) {
+        const outer = state.prgBase << 1;
+        prg8(ctx, 0 ^ swap, state.r6 | outer);
+        prg8(ctx, 1, state.r7 | outer);
+        prg8(ctx, 2 ^ swap, state.r8 | outer);
+        prg8(ctx, 3, state.r9 | outer);
+      } else {
+        const innerMask = 0x3f >> state.prgMode;
+        const outer = (state.prgBase << 1) & ~innerMask;
+        prg8(ctx, 0 ^ swap, (state.r6 & innerMask) | outer);
+        prg8(ctx, 1, (state.r7 & innerMask) | outer);
+        prg8(ctx, 2 ^ swap, (0xfe & innerMask) | outer);
+        prg8(ctx, 3, (0xff & innerMask) | outer);
+      }
+      break;
+    }
+    case 3:
+      prg16(ctx, 0, state.prgBase << 1);
+      prg16(ctx, 1, state.prgBase << 1);
+      break;
+    case 4: {
+      const first = (state.prgBase & 0xffe) << 1;
+      for (let slot = 0; slot < 4; slot++) prg8(ctx, slot, first + slot);
+      break;
+    }
+    case 5: {
+      const base = (state.prgBase << 1) & ~0x0f;
+      prg16(ctx, 0, base | ((state.latch & 0x07) << 1));
+      prg16(ctx, 1, base | 0x0e);
+      break;
+    }
+    default:
+      for (let slot = 0; slot < 4; slot++) prg8(ctx, slot, slot);
+      break;
+  }
+}
+
+function updateChr(ctx) {
+  const state = ctx.state;
+  if (!state.mmc3ChrMode) {
+    const innerMask = state.cnromMode ? (state.outerChrSize ? 1 : 3) : 0;
+    for (let slot = 0; slot < 8; slot++) chr1(ctx, slot, (((state.cnromChr & innerMask) | state.chrBase) << 3) + slot);
+    return;
+  }
+  const swap = state.invertChr ? 4 : 0;
+  if (state.extended) {
+    const outer = state.chrBase << 3;
+    chr1(ctx, 0 ^ swap, state.r0 | outer);
+    chr1(ctx, 1 ^ swap, state.r10 | outer);
+    chr1(ctx, 2 ^ swap, state.r1 | outer);
+    chr1(ctx, 3 ^ swap, state.r11 | outer);
+    chr1(ctx, 4 ^ swap, state.r2 | outer);
+    chr1(ctx, 5 ^ swap, state.r3 | outer);
+    chr1(ctx, 6 ^ swap, state.r4 | outer);
+    chr1(ctx, 7 ^ swap, state.r5 | outer);
+    return;
+  }
+  const innerMask = state.outerChrSize ? 0x7f : 0xff;
+  const outer = (state.chrBase << 3) & ~innerMask;
+  chr1(ctx, 0 ^ swap, ((state.r0 & 0xfe) & innerMask) | outer);
+  chr1(ctx, 1 ^ swap, ((state.r0 | 0x01) & innerMask) | outer);
+  chr1(ctx, 2 ^ swap, ((state.r1 & 0xfe) & innerMask) | outer);
+  chr1(ctx, 3 ^ swap, ((state.r1 | 0x01) & innerMask) | outer);
+  chr1(ctx, 4 ^ swap, (state.r2 & innerMask) | outer);
+  chr1(ctx, 5 ^ swap, (state.r3 & innerMask) | outer);
+  chr1(ctx, 6 ^ swap, (state.r4 & innerMask) | outer);
+  chr1(ctx, 7 ^ swap, (state.r5 & innerMask) | outer);
+}
+
+function updateState(ctx) {
+  const state = ctx.state;
+  ctx.nametable.set(MIRRORING[state.mirroring & (state.allowSingle ? 3 : 1)]);
+  updatePrg(ctx);
+  updateChr(ctx);
+  const ram = ctx.window('prg-ram');
+  if (state.wramConfig) {
+    ram.setBank(state.wramBank);
+    ram.setAccess('rw');
+  } else if (state.wramEnabled) {
+    ram.setBank(0);
+    ram.setAccess(state.wramProtect ? 'r' : 'rw');
+  } else {
+    ram.unmap();
+  }
+}
+
+function hasSpeech(ctx) {
+  return ctx.header.variant === SPEECH_VARIANT;
+}
+
+/** $5000-$5FFF 的写入：地址位 11 为 1 且有语音芯片时给语音芯片，否则是外部寄存器。 */
+function writeLow(ctx, addr, value) {
+  const state = ctx.state;
+  if (hasSpeech(ctx) && (addr & 0x800) !== 0) {
+    ctx.device('speech').write('pe', value);
+    return;
+  }
+  if (!state.fk23Regs && state.wramConfig) return;
+  const mask = 0x5010;
+  if ((addr & mask) !== mask) return;
+  switch (addr & 0x03) {
+    case 0:
+      state.prgMode = value & 0x07;
+      state.outerChrSize = (value & 0x10) >> 4;
+      state.selectChrRam = (value & 0x20) !== 0 ? 1 : 0;
+      state.mmc3ChrMode = (value & 0x40) === 0 ? 1 : 0;
+      if (!hasSpeech(ctx)) state.prgBase = (state.prgBase & ~0x180) | ((value & 0x80) << 1) | ((value & 0x08) << 4);
+      break;
+    case 1:
+      state.prgBase = (state.prgBase & ~0x7f) | (value & 0x7f);
+      break;
+    case 2:
+      if (hasSpeech(ctx)) state.prgBase = (state.prgBase & ~0x80) | (value & 0x80);
+      else state.prgBase = (state.prgBase & ~0x200) | ((value & 0x40) << 3);
+      state.chrBase = value;
+      state.cnromChr = 0;
+      break;
+    default:
+      state.extended = (value & 0x02) !== 0 ? 1 : 0;
+      state.cnromMode = (value & 0x44) !== 0 ? 1 : 0;
+      break;
+  }
+  updateState(ctx);
+}
+
+/** $8000-$FFFF 的写入：MMC3 式的寄存器、镜像、工作 RAM 控制与 IRQ。 */
+function writeHigh(ctx, addr, rawValue) {
+  const state = ctx.state;
+  let value = rawValue;
+  if (state.cnromMode && (addr <= 0x9fff || addr >= 0xc000)) {
+    state.cnromChr = value & 0x03;
+    updateState(ctx);
+  }
+  state.latch = value;
+  if (state.prgMode >= 5) {
+    updateState(ctx);
+    return;
+  }
+  switch (addr & 0xe001) {
+    case 0x8000:
+      if (ctx.header.prgSize === 16384 * 1024 && (value === 0x46 || value === 0x47)) value ^= 1;
+      state.invertPrg = (value & 0x40) !== 0 ? 1 : 0;
+      state.invertChr = (value & 0x80) !== 0 ? 1 : 0;
+      state.curReg = value & 0x0f;
+      updateState(ctx);
+      break;
+    case 0x8001: {
+      const reg = state.curReg & (state.extended ? 0x0f : 0x07);
+      if (reg < 12) {
+        state['r' + reg] = value;
+        updateState(ctx);
+      }
+      break;
+    }
+    case 0xa000:
+      state.mirroring = value & 0x03;
+      updateState(ctx);
+      break;
+    case 0xa001:
+      if ((value & 0x20) === 0) value &= 0xc0;
+      state.wramBank = value & 0x03;
+      state.allowSingle = (value & 0x08) !== 0 ? 1 : 0;
+      state.wramConfig = (value & 0x20) !== 0 ? 1 : 0;
+      state.fk23Regs = (value & 0x40) !== 0 ? 1 : 0;
+      state.wramProtect = (value & 0x40) !== 0 ? 1 : 0;
+      state.wramEnabled = (value & 0x80) !== 0 ? 1 : 0;
+      updateState(ctx);
+      break;
+    case 0xc000:
+      state.irqLatch = value;
+      break;
+    case 0xc001:
+      state.irqCounter = 0;
+      state.irqReload = 1;
+      break;
+    case 0xe000:
+      state.irqEnabled = 0;
+      ctx.irq.release();
+      break;
+    default:
+      state.irqEnabled = 1;
+      break;
+  }
+}
+
+export default {
+  reset(ctx, kind) {
+    if (kind !== 'power') return;
+    const state = ctx.state;
+    state.prgMode = 0;
+    state.mmc3ChrMode = 1;
+    state.prgBase = ctx.header.prgSize === 1024 * 1024 && ctx.header.prgSize === ctx.header.chrSize ? 0x20 : 0;
+    state.wramEnabled = hasSpeech(ctx) ? 1 : 0;
+    for (let index = 0; index < INITIAL_REGISTERS.length; index++) state['r' + index] = INITIAL_REGISTERS[index];
+    updateState(ctx);
+  },
+  read(ctx, bus, addr) {
+    if (hasSpeech(ctx) && (addr & 0x800) !== 0) return ctx.device('speech').read('ready');
+    return undefined;
+  },
+  write(ctx, bus, addr, value) {
+    if (addr < 0x8000) writeLow(ctx, addr, value);
+    else writeHigh(ctx, addr, value);
+  },
+  onA12(ctx) {
+    const state = ctx.state;
+    if (state.irqCounter === 0 || state.irqReload) state.irqCounter = state.irqLatch;
+    else state.irqCounter = state.irqCounter - 1;
+    if (state.irqCounter === 0 && state.irqEnabled) ctx.timer.after('irq', 2);
+    state.irqReload = 0;
+  },
+  onTimer(ctx) {
+    ctx.irq.assert();
+  }
+};

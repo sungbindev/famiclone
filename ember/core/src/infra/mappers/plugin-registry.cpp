@@ -33,6 +33,7 @@ namespace {
 
 namespace fs = std::filesystem;
 namespace api = contracts::mappers;
+namespace hw = contracts::hardware;
 
 constexpr const char* PACKAGE_EXTENSION = ".emap";
 constexpr const char* STATE_FILE = "state.json";
@@ -103,6 +104,25 @@ void writeFileAtomically(const fs::path& path, const std::string& content) {
   }
 }
 
+/** 检查清单里的硬件声明（顶层与全部命名配置）：设备类型在目录里，选项、键位与寄存器名都合格。 */
+void checkDeclaredHardware(const Manifest& manifest, const hw::HardwareCatalog* catalog) {
+  const auto checkOne = [&](const hw::CartridgeHardware& hardware, const std::string& where) {
+    const auto checkDevices = [&](hw::DeviceRole role, const std::vector<hw::HardwareDevice>& devices) {
+      for (const hw::HardwareDevice& device : devices) {
+        if (catalog == nullptr || !catalog->knows(role, device.type)) {
+          throw shared::CoreError(api::ERROR_INVALID_PACKAGE, "插件 " + manifest.id + " 的 " + where + " 里的设备 " + device.id + " 用了主机里没有的类型：" + device.type);
+        }
+        const std::string problem = catalog->check(role, device);
+        if (!problem.empty()) throw shared::CoreError(api::ERROR_INVALID_PACKAGE, "插件 " + manifest.id + " 的 " + where + " 里的设备 " + device.id + "：" + problem);
+      }
+    };
+    checkDevices(hw::DeviceRole::Port, hardware.ports);
+    checkDevices(hw::DeviceRole::Bus, hardware.bus);
+  };
+  checkOne(manifest.hardware, "hardware");
+  for (const auto& [name, profile] : manifest.profiles) checkOne(profile, "profiles." + name);
+}
+
 }  // namespace
 
 PluginRegistry::PluginRegistry(PluginRegistryOptions options) : options_(std::move(options)) {
@@ -134,6 +154,7 @@ std::shared_ptr<const LoadedPlugin> PluginRegistry::checkContents(const EmapPack
   }
 
   // 用空卡带试创建一次：检查脚本能加载并导出了清单声明的函数。
+  checkDeclaredHardware(manifest, options_.devices.get());
   NullIrqOutput irq;
   NullPadSink pads;
   const MapperChip probe(plugin, api::CartridgeImage{}, irq, pads, options_.limits, options_.circuits.get());
@@ -360,6 +381,8 @@ api::MapperMatch PluginRegistry::match(const api::CartridgeDescription& descript
   struct Candidate {
     int conditions;
     Entry entry;
+    /** 满足条件最多的匹配项，指向插件清单里的一项，随 entry 一起保活。 */
+    const MatchRule* rule;
   };
   std::vector<Candidate> candidates;
   std::vector<std::string> disabledMatches;
@@ -367,12 +390,16 @@ api::MapperMatch PluginRegistry::match(const api::CartridgeDescription& descript
     const std::lock_guard lock(mutex_);
     for (Entry& entry : effectiveEntriesLocked()) {
       int conditions = 0;
+      const MatchRule* best = nullptr;
       for (const MatchRule& rule : entry.plugin->manifest.match) {
-        if (rule.matches(description)) conditions = std::max(conditions, rule.conditionCount());
+        if (rule.matches(description) && rule.conditionCount() > conditions) {
+          conditions = rule.conditionCount();
+          best = &rule;
+        }
       }
       if (conditions == 0) continue;
       if (disabled_.contains(entry.plugin->manifest.id)) disabledMatches.push_back(entry.plugin->manifest.id);
-      else candidates.push_back(Candidate{conditions, std::move(entry)});
+      else candidates.push_back(Candidate{conditions, std::move(entry), best});
     }
   }
   const std::string subject = "mapper 号 " + std::to_string(description.mapper) + "、变体 " + std::to_string(description.variant);
@@ -394,7 +421,7 @@ api::MapperMatch PluginRegistry::match(const api::CartridgeDescription& descript
   const Manifest& manifest = top.front()->entry.plugin->manifest;
   const auto host = std::find_if(manifest.host.begin(), manifest.host.end(), [&](const std::string& name) { return options_.hosts.hosts.contains(name); });
   if (host == manifest.host.end()) throw shared::CoreError(api::ERROR_HOST_UNKNOWN, "插件 " + manifest.id + " 要求的主机型号 " + join(manifest.host) + " 都不存在");
-  return api::MapperMatch{manifest.id, manifest.name, manifest.version, *host, manifest.devices};
+  return api::MapperMatch{manifest.id, manifest.name, manifest.version, *host, manifest.devices, manifest.hardwareFor(*top.front()->rule)};
 }
 
 std::unique_ptr<api::MapperCartridge> PluginRegistry::create(const api::MapperMatch& match, const api::CartridgeImage& image, contracts::hardware::IrqOutput& irq,
@@ -406,7 +433,7 @@ std::unique_ptr<api::MapperCartridge> PluginRegistry::create(const api::MapperMa
     if (!entry || disabled_.contains(match.pluginId)) throw shared::CoreError(api::ERROR_NOT_FOUND, "插件 " + match.pluginId + " 已被卸载或停用");
     plugin = entry->plugin;
   }
-  return std::make_unique<MapperChip>(std::move(plugin), image, irq, pads, options_.limits, options_.circuits.get());
+  return std::make_unique<MapperChip>(std::move(plugin), image, irq, pads, options_.limits, options_.circuits.get(), &match.hardware);
 }
 
 }  // namespace ember::infra::mappers

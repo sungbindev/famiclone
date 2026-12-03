@@ -7,8 +7,20 @@
   "description": "Waixing（mapper 178）：寄存器在 $4800-$4FFF，地址低 2 位选四个寄存器之一；寄存器 0 的位 0 选名称表镜像、位 1-2 选 PRG 模式，寄存器 1、2 拼成 16K 的 bank 号；寄存器 3 的低 2 位选 $6000-$7FFF 的 8K 工作 RAM 页（共 32K）。",
   "host": ["fc"],
   "match": [
-    { "mapper": 178 }
+    { "mapper": 178 },
+    { "mapper": 178, "crc32Prg": "1A13AB55", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "2726FC11", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "328A2876", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "77E83AE2", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "845E9A94", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "85FD927E", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "8E53518B", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "9B004BF8", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "B72B17ED", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "D58CDBDA", "profile": "subor" },
+    { "mapper": 178, "crc32Prg": "F18BC238", "profile": "subor" }
   ],
+  "profiles": { "subor": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] } },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },
     { "id": "chr", "kind": "rom", "from": "file.chr", "fallback": { "kind": "ram", "size": { "header": "chrRam", "default": 8192 } } },

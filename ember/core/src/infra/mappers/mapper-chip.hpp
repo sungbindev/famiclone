@@ -27,6 +27,7 @@
 
 #include "contracts/hardware/bus-device.hpp"
 #include "contracts/hardware/button-input.hpp"
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/cartridge.hpp"
 #include "contracts/hardware/irq-output.hpp"
 #include "contracts/hardware/irq-line.hpp"
@@ -45,7 +46,7 @@ namespace ember::infra::mappers {
 inline constexpr std::uint32_t RANDOM_SEED = 0x2545F491U;
 
 /** 一个插件创建的卡带。 */
-class MapperChip final : public contracts::mappers::MapperCartridge, private ScriptBindings, private contracts::hardware::EventListener {
+class MapperChip final : public contracts::mappers::MapperCartridge, private ScriptBindings, private contracts::hardware::EventListener, private contracts::hardware::VideoSource {
  public:
   /**
    * @param plugin 插件，卡带持有它的引用计数。
@@ -54,10 +55,11 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
    * @param pads 主机上的手柄口，脚本经 ctx.pad 设置按键，必须活到卡带销毁。
    * @param limits 脚本的执行限制。
    * @param circuits 电路目录，清单引用了电路时必须给出，必须活到创建完成（创建出的电路归卡带所有）。
-   * @throws shared::CoreError mappers.invalidPackage：脚本无法加载或没有导出清单声明的函数、引用了主机里没有的电路；mappers.limitExceeded：加载脚本时超限。
+   * @param declared 匹配到的硬件声明：其中的设备由主机创建并持有，卡带经 pads.cartridgeDevice 按标识取用，卡带地址范围内的设备按其路由处理读写；空表示没有声明（试创建时）。
+   * @throws shared::CoreError mappers.invalidPackage：脚本无法加载或没有导出清单声明的函数、引用了主机里没有的电路或设备；mappers.limitExceeded：加载脚本时超限。
    */
   MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, contracts::hardware::IrqOutput& irq, contracts::hardware::PadSink& pads,
-             ScriptLimits limits = {}, const contracts::hardware::CircuitCatalog* circuits = nullptr);
+             ScriptLimits limits = {}, const contracts::hardware::CircuitCatalog* circuits = nullptr, const contracts::hardware::CartridgeHardware* declared = nullptr);
   ~MapperChip() override;
 
   MapperChip(const MapperChip&) = delete;
@@ -109,6 +111,14 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
     std::int16_t reg{-1};
     bool readRegister{false};
     bool writeRegister{false};
+    /** 卡带地址范围内的设备（对应 busSlots_）；不是设备的地址为 -1。 */
+    std::int16_t bus{-1};
+  };
+
+  /** 卡带地址范围内的一个设备：主机持有的设备，以及地址到寄存器名的路由。 */
+  struct BusSlot {
+    contracts::hardware::CartridgeDevice* device{nullptr};
+    std::vector<contracts::hardware::RegisterRoute> routes;
   };
 
   /** 查表索引的一个来源（已把状态名解析成下标）。 */
@@ -160,6 +170,11 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
     bool ppu_;
   };
 
+  // VideoSource
+  [[nodiscard]] std::uint8_t nametable(std::uint16_t address) const override;
+  [[nodiscard]] std::uint8_t characterRom(std::size_t offset) const override;
+  [[nodiscard]] std::uint8_t characterRam(std::size_t offset) const override;
+
   // ScriptBindings
   void windowSetBank(std::size_t window, std::int64_t bank) override;
   void windowSetOffset(std::size_t window, std::int64_t offset) override;
@@ -185,6 +200,10 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   void padRelease(std::size_t port) override;
   [[nodiscard]] bool tapeLevel() override;
   void tapeSetComparator(std::int16_t low, std::int16_t high, bool invert) override;
+  std::uint8_t deviceRead(std::size_t device, std::string_view registerName, bool sideEffects) override;
+  void deviceWrite(std::size_t device, std::string_view registerName, std::uint8_t value) override;
+  [[nodiscard]] std::uint32_t deviceGet(std::size_t device, std::string_view name) override;
+  void deviceReset(std::size_t device) override;
   [[nodiscard]] std::uint64_t cycle() override;
   void timerAfter(std::string_view name, std::int64_t cycles) override;
   void timerCancel(std::string_view name) override;
@@ -201,6 +220,10 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   [[nodiscard]] contracts::hardware::BusRead readBus(bool ppu, std::uint16_t address);
   [[nodiscard]] contracts::hardware::BusRead peekBus(bool ppu, std::uint16_t address) const;
   void writeBus(bool ppu, std::uint16_t address, std::uint8_t value);
+  /** 读卡带地址范围内的设备：按路由找到寄存器名，没有路由的地址不驱动数据线。 */
+  [[nodiscard]] contracts::hardware::BusRead readBusDevice(std::int16_t index, std::uint16_t address, bool sideEffects) const;
+  /** 写卡带地址范围内的设备。 */
+  void writeBusDevice(std::int16_t index, std::uint16_t address, std::uint8_t value) const;
   /** 读寄存器：脚本回调，或按声明由宿主直接回答。 */
   [[nodiscard]] contracts::hardware::BusRead readRegister(bool ppu, std::uint16_t address, std::int16_t index);
   /** 写寄存器：脚本回调，或按声明由宿主直接执行（存状态、切 bank、查表）。 */
@@ -209,6 +232,8 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   [[nodiscard]] std::optional<std::uint32_t> lookup(std::size_t table, std::uint16_t address, std::uint8_t value);
   /** 磁带数据线翻转：先做清单声明的边沿计时，再通知脚本。 */
   void onTapeEdge(bool level, std::uint32_t samples);
+  /** 声明的设备发生了事件：回调脚本的 onDevice。 */
+  void onDeviceEvent(std::size_t device, std::string_view event);
   /** 复位时执行清单声明的部分：写了 initial 的状态回到初值、边沿计时撤销 IRQ、设置比较器。 */
   void applyDeclaredReset();
   [[nodiscard]] contracts::hardware::BusRead readWindow(const Window& window, std::uint16_t address) const;
@@ -279,6 +304,21 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   IrqMixer mixer_;
   contracts::hardware::SignalSource scriptIrq_{0};
   std::vector<CircuitSlot> circuits_;
+  /** 有电路改写 PPU 读图案表的地址。 */
+  bool remapsVideo_{false};
+  /** 有电路直接决定 PPU 读图案表得到的字节。 */
+  bool readsVideo_{false};
+  /** 图案 ROM（清单里来源为文件图案区的只读存储区），没有时为空。 */
+  StorageBlock* characterRom_{nullptr};
+  /** 图案 RAM（清单里标识为 chr-ram 的存储区），没有时为空。 */
+  StorageBlock* characterRam_{nullptr};
+  /** 卡带地址范围内的设备，下标对应译码表项的 bus。 */
+  std::vector<BusSlot> busSlots_;
+  /** 清单 hardware 声明的全部设备（先输入口设备，后卡带地址范围内的设备），下标即脚本里的设备号。 */
+  std::vector<contracts::hardware::CartridgeDevice*> declaredDevices_;
+  /** declaredDevices_ 里各设备在清单里的标识；脚本导出 onDevice 时卡带在设备上挂了事件通知，设备由主机持有、比卡带活得久，销毁时要摘掉。 */
+  std::vector<std::string> declaredDeviceIds_;
+  bool deviceListening_{false};
   /** 给脚本的 A12 上升沿滤波：A12 的当前电平与先前连续为低的显存访问次数。 */
   bool a12High_{false};
   unsigned a12LowAccesses_{0};

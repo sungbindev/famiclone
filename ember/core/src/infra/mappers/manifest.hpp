@@ -15,11 +15,13 @@
 
 #include <compare>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/mappers/cartridge-image.hpp"
 
 namespace ember::infra::mappers {
@@ -58,6 +60,8 @@ struct MatchRule {
   std::optional<std::uint32_t> crc32All;
   /** 有无 CHR ROM：true 表示文件里有 CHR，false 表示没有。 */
   std::optional<bool> chrPresent;
+  /** 匹配到这一项时使用的硬件配置名（清单 profiles 里的一项）；为空时用清单顶层的 hardware。 */
+  std::string profile;
 
   /** 写出的条件数，mapper 号也算一项。 */
   [[nodiscard]] int conditionCount() const noexcept;
@@ -281,6 +285,13 @@ struct Manifest {
   std::optional<TapeDecl> tape;
   std::vector<CircuitDecl> circuits;
   std::vector<SettingDecl> settings;
+  /** 默认的硬件声明（学习机的制式、输入口设备与卡带地址范围内的设备）；不写等于没有。 */
+  contracts::hardware::CartridgeHardware hardware;
+  /** 命名的硬件配置，匹配项的 profile 引用它们；同一块板子上的多张卡硬件不同时共用一个插件。 */
+  std::map<std::string, contracts::hardware::CartridgeHardware> profiles;
+
+  /** 匹配到 rule 时要用的硬件声明：rule 带 profile 时是对应的配置，否则是顶层的 hardware。 */
+  [[nodiscard]] const contracts::hardware::CartridgeHardware& hardwareFor(const MatchRule& rule) const;
 
   /** 有读寄存器要回调脚本。 */
   [[nodiscard]] bool needsReadHandler() const noexcept;

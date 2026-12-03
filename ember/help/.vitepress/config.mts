@@ -76,6 +76,7 @@ const PLUGIN_SIDEBAR = [
       { text: '清单：基本字段与匹配', link: '/plugin/manifest' },
       { text: '清单：存储区、窗口与名称表', link: '/plugin/memory' },
       { text: '清单：寄存器与状态', link: '/plugin/registers' },
+      { text: '清单：硬件声明', link: '/plugin/hardware' },
       { text: '脚本接口', link: '/plugin/script' },
       { text: '常见写法', link: '/plugin/recipes' },
       { text: '测试与排错', link: '/plugin/debugging' }

@@ -217,6 +217,42 @@ TEST(PluginRegistryInstall, RejectsDeviceWiringFieldsAsUnknownFields) {
   EXPECT_TRUE(registry.list().plugins.empty());
 }
 
+TEST(PluginRegistryInstall, RejectsHardwareDevicesTheCatalogDoesNotHave) {
+  PluginRegistry registry(ember::test::fcRegistryOptions());
+  json unknownType = manifestFor("odd-device", 7);
+  unknownType["hardware"] = json::parse(R"({ "bus": [{ "id": "radio", "device": "radio" }] })");
+  expectError([&] { static_cast<void>(registry.installPackage(package(unknownType))); }, api::ERROR_INVALID_PACKAGE, "主机里没有的类型：radio");
+
+  json wrongRole = manifestFor("wrong-role", 7);
+  wrongRole["hardware"] = json::parse(R"({ "ports": [{ "id": "fdc", "device": "fdc-upd765" }] })");
+  expectError([&] { static_cast<void>(registry.installPackage(package(wrongRole))); }, api::ERROR_INVALID_PACKAGE, "主机里没有的类型：fdc-upd765");
+
+  json inProfile = manifestFor("odd-profile", 7);
+  inProfile["profiles"] = json::parse(R"({ "plain": { "bus": [{ "id": "fdc", "device": "fdc-upd765", "options": { "speed": 1 } }] } })");
+  expectError([&] { static_cast<void>(registry.installPackage(package(inProfile))); }, api::ERROR_INVALID_PACKAGE, "profiles.plain");
+  EXPECT_TRUE(registry.list().plugins.empty());
+}
+
+TEST(PluginRegistryMatch, TheMatchCarriesTheHardwareOfTheMatchedProfile) {
+  PluginRegistry registry(ember::test::fcRegistryOptions());
+  json manifest = manifestFor("learning-card", 7);
+  manifest["hardware"] = json::parse(R"({ "timing": { "region": "dendy" } })");
+  manifest["profiles"] = json::parse(R"({ "keys": { "timing": { "region": "dendy", "frameLines": 313 }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] } })");
+  manifest["match"] = json::parse(R"([{ "mapper": 7 }, { "mapper": 7, "crc32Prg": "1234ABCD", "profile": "keys" }])");
+  static_cast<void>(registry.installPackage(package(manifest)));
+
+  api::CartridgeDescription known = described(7);
+  known.crc32Prg = 0x1234ABCD;
+  const auto withKeys = registry.match(known).hardware;
+  EXPECT_EQ(withKeys.frameLines, 313U);
+  ASSERT_EQ(withKeys.ports.size(), 1U);
+  EXPECT_EQ(withKeys.ports[0].type, "keyboard-subor");
+
+  const auto topLevel = registry.match(described(7)).hardware;
+  EXPECT_EQ(topLevel.region, ember::contracts::hardware::Region::Dendy);
+  EXPECT_TRUE(topLevel.ports.empty());
+}
+
 TEST(PluginRegistryInstall, RejectsBadPackagesAndTriesTheScriptBeforeAccepting) {
   PluginRegistryOptions options = ember::test::fcRegistryOptions();
   options.limits.callTimeout = std::chrono::milliseconds(30);

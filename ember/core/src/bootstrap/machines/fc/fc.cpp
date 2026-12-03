@@ -31,7 +31,8 @@ constexpr std::size_t INTERNAL_RAM_SIZE = 2048;
 
 }  // namespace
 
-FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck)
+FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, std::shared_ptr<const hw::HardwareCatalog> devices, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive,
+                     hw::FloppyActivity* floppyActivity)
     : cartridgeIrq_(irq_),
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
@@ -43,7 +44,9 @@ FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck)
       padApuPort_(pad_, apu_),
       expansionPort_(padApuPort_, *tapeDeck_, keyboard_),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
-      debug_(cpuBus_, cpu_) {
+      debug_(cpuBus_, cpu_),
+      floppyBay_(floppyDrive != nullptr ? std::make_unique<StandardFloppyBay>(std::move(floppyDrive), floppyActivity) : nullptr),
+      deviceCatalog_(std::move(devices)) {
   debug_.setVideoPosition([this] { return ppu_.positionAt(scheduler_.now()); });
   cpuBus_.mount(0x0000, 0x1FFF, ramDevice_);
   cpuBus_.mount(0x2000, 0x3FFF, ppu_);
@@ -70,11 +73,13 @@ FcMachine::~FcMachine() {
 
 void FcMachine::powerOn() {
   // 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。
-  tapeDeck_->bind(scheduler_, MASTER_CLOCK_HZ);
+  tapeDeck_->bind(scheduler_, masterClockHz_);
   tapeDeck_->setAudioRate(logic::hardware::Apu2a03::SAMPLE_RATE);
   keyboard_.reset();
   // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
   scheduler_.reset();
+  for (auto& device : portDevices_) device->reset(true);
+  for (auto& device : busDevices_) device->reset(true);
   ram_.fill(0);
   nametableRam_.fill(0);
   apu_.reset(true);
@@ -97,6 +102,8 @@ void FcMachine::powerOff() {
 void FcMachine::softReset() {
   if (!poweredOn_) return;
   keyboard_.reset();
+  for (auto& device : portDevices_) device->reset(false);
+  for (auto& device : busDevices_) device->reset(false);
   apu_.reset(false);
   dma_.reset(false);
   ppu_.reset(false);
@@ -130,6 +137,7 @@ void FcMachine::takeAudio(std::vector<float>& samples) {
   if (poweredOn_) apu_.catchUp(scheduler_.now());
   apu_.takeAudio(samples);
   tapeDeck_->mixAudio(samples);
+  for (auto& device : busDevices_) device->mixAudio(samples);
 }
 
 void FcMachine::connectFamilyKeyboard(bool connected) {
@@ -138,6 +146,19 @@ void FcMachine::connectFamilyKeyboard(bool connected) {
 }
 
 void FcMachine::input(const hw::InputEvent& event) {
+  // 卡带声明的输入口设备先拿键盘与鼠标事件：有键盘时键盘事件只给键盘（键位表里没有的键丢弃），鼠标事件被设备接收时不再交给卡带的脚本。
+  if (!portDevices_.empty()) {
+    if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
+      if (portKeyboard_) {
+        for (auto& device : portDevices_) device->setKey(key->code, key->down);
+        return;
+      }
+    } else if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) {
+      bool taken = false;
+      for (auto& device : portDevices_) taken = device->mouse(*mouse) || taken;
+      if (taken) return;
+    }
+  }
   // 接上 Family BASIC 键盘后，键盘事件只给键盘（键位表里没有的键丢弃）；鼠标等其他事件仍交给卡带的脚本。
   if (expansionPort_.keyboardConnected()) {
     if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
@@ -151,6 +172,39 @@ void FcMachine::input(const hw::InputEvent& event) {
 void FcMachine::setButtons(unsigned port, std::uint8_t buttons) {
   if (port >= joypads_.size()) throw shared::CoreError(hw::ERROR_PORT_NOT_FOUND, "手柄口只有 2 个，编号为 0 与 1");
   joypads_[port].setButtons(buttons);
+}
+
+void FcMachine::applyCartridgeHardware(const hw::CartridgeHardware& hardware) {
+  if (hardware.region == hw::Region::Dendy) {
+    masterClockHz_ = DENDY_MASTER_CLOCK_HZ;
+    frameLines_ = hardware.frameLines != 0 ? hardware.frameLines : DENDY_SCANLINES_PER_FRAME;
+    oddFrameSkip_ = false;
+    ppu_.setTiming(frameLines_, frameLines_ - DENDY_VBLANK_LINES_BEFORE_END, false);
+    apu_.setCpuFrequency(masterClockHz_ / static_cast<double>(CPU_TICKS_PER_CYCLE));
+  }
+  if (hardware.ports.empty() && hardware.bus.empty()) return;
+  if (deviceCatalog_ == nullptr) throw shared::CoreError(hw::ERROR_DEVICE_UNKNOWN, "这台主机没有设备目录，不能创建卡带声明的设备");
+  const hw::DeviceEnvironment environment{&scheduler_, masterClockHz_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, floppyBay_.get()};
+  std::vector<hw::PortDevice*> ports;
+  for (const hw::HardwareDevice& spec : hardware.ports) {
+    std::unique_ptr<hw::PortDevice> device = deviceCatalog_->createPort(spec, environment);
+    portKeyboard_ = portKeyboard_ || spec.type.starts_with("keyboard");
+    portMouse_ = portMouse_ || spec.type.starts_with("mouse");
+    ports.push_back(device.get());
+    deviceIds_.emplace_back(spec.id, device.get());
+    portDevices_.push_back(std::move(device));
+  }
+  expansionPort_.setPortDevices(std::move(ports));
+  for (const hw::HardwareDevice& spec : hardware.bus) {
+    std::unique_ptr<hw::CartridgeDevice> device = deviceCatalog_->createBus(spec, environment);
+    deviceIds_.emplace_back(spec.id, device.get());
+    busDevices_.push_back(std::move(device));
+  }
+}
+
+hw::CartridgeDevice* FcMachine::cartridgeDevice(std::string_view id) {
+  const auto found = std::find_if(deviceIds_.begin(), deviceIds_.end(), [&](const auto& item) { return item.first == id; });
+  return found == deviceIds_.end() ? nullptr : found->second;
 }
 
 // ---------------------------------------------------------------- 调试接口

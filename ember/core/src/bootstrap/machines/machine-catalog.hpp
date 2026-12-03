@@ -18,6 +18,8 @@
 
 #include <memory>
 
+#include "bootstrap/machines/common/hardware-catalog.hpp"
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/printer-output.hpp"
 #include "contracts/runtime/machine-factory.hpp"
@@ -54,6 +56,8 @@ class MachineCatalog final : public contracts::runtime::MachineFactory {
   std::shared_ptr<contracts::hardware::FloppyActivity> floppyActivity_;
   std::shared_ptr<logic::hardware::TapeDeck> tapeDeck_ = std::make_shared<logic::hardware::TapeDeck>();
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive_ = std::make_shared<logic::hardware::StandardFloppyDrive>();
+  /** 设备目录：带卡槽的主机按卡带声明的硬件创建输入口设备与卡带地址范围内的设备。 */
+  std::shared_ptr<const contracts::hardware::HardwareCatalog> devices_ = std::make_shared<StandardHardwareCatalog>();
 };
 
 }  // namespace ember::bootstrap

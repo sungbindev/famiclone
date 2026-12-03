@@ -16,6 +16,7 @@
 #include <string>
 #include <variant>
 
+#include "bootstrap/machines/common/hardware-catalog.hpp"
 #include "bootstrap/machines/common/mapper-circuit-catalog.hpp"
 
 #include "contracts/mappers/mapper-factory.hpp"
@@ -50,6 +51,7 @@ void registerMappers(ModuleRegistry& registry) {
   };
   options.hosts.hosts = {"fc"};
   options.circuits = std::make_shared<StandardCircuitCatalog>();
+  options.devices = std::make_shared<StandardHardwareCatalog>();
   options.errors = registry.errors;
   options.events = registry.events;
   auto plugins = std::make_shared<infra::mappers::PluginRegistry>(std::move(options));

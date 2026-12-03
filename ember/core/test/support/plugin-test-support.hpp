@@ -28,6 +28,7 @@
 #include <miniz.h>
 #include <nlohmann/json.hpp>
 
+#include "bootstrap/machines/common/hardware-catalog.hpp"
 #include "bootstrap/machines/common/mapper-circuit-catalog.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "contracts/hardware/irq-output.hpp"
@@ -189,11 +190,12 @@ class RecordingEventSink final : public platform::EventSink {
   std::vector<std::pair<std::string, nlohmann::json>> events;
 };
 
-/** 只有 fc 的主机型号目录，不读也不写任何目录。 */
+/** 只有 fc 的主机型号目录，带电路目录与设备目录，不读也不写任何目录。 */
 inline infra::mappers::PluginRegistryOptions fcRegistryOptions() {
   infra::mappers::PluginRegistryOptions options;
   options.hosts.hosts = {"fc"};
   options.circuits = std::make_shared<bootstrap::StandardCircuitCatalog>();
+  options.devices = std::make_shared<bootstrap::StandardHardwareCatalog>();
   return options;
 }
 

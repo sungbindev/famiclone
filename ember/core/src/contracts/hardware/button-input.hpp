@@ -12,12 +12,14 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 #include "contracts/hardware/scheduler.hpp"
 
 namespace ember::contracts::hardware {
 
 class TapeLine;
+class CartridgeDevice;
 
 /** 标准手柄的按键掩码位。 */
 namespace pad_button {
@@ -66,6 +68,12 @@ class PadSink {
 
   /** CPU 的时钟域：卡带按 CPU 周期计时；没有调度器时不使用。 */
   [[nodiscard]] virtual ClockDomain cartridgeCpuClock() const { return ClockDomain{1}; }
+
+  /** 卡带清单声明的设备（输入口设备与卡带地址范围内的设备），按清单里的标识取；没有这个设备时为空，设备归主机所有。 */
+  [[nodiscard]] virtual CartridgeDevice* cartridgeDevice(std::string_view id) {
+    static_cast<void>(id);
+    return nullptr;
+  }
 };
 
 }  // namespace ember::contracts::hardware

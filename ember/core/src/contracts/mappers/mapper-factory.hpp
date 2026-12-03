@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "contracts/hardware/button-input.hpp"
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/irq-output.hpp"
 #include "contracts/mappers/cartridge-image.hpp"
 #include "contracts/mappers/mapper-cartridge.hpp"
@@ -34,6 +35,8 @@ struct MapperMatch {
   std::string host;
   /** 插件声明的外设（目前只有 mouse）。 */
   std::vector<std::string> devices;
+  /** 匹配到的这一项使用的硬件声明（制式、输入口设备、卡带地址范围内的设备）；没有声明时为空。 */
+  hardware::CartridgeHardware hardware;
 };
 
 /** 卡带工厂。 */

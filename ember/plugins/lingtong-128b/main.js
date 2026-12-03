@@ -1,0 +1,186 @@
+/*
+ * ------------------------------------------------------------------------
+ * 名称：main.js
+ * 说明：灵童 SMART-128B 的寄存器逻辑：程序 ROM 与程序 RAM 的分页、图案 RAM 的单元选择、位图显示开关与镜像。
+ * 作者：sungbin
+ * 邮箱：sungbin@3578.cn
+ * 日期：2026-12-04
+ * 备注：寄存器译码在 $5000-$57FF，写入的值同时记在 8K 的寄存器存储区 mram 里（下标为地址减 $4000），没有接任何输入的地址读出这份记录；
+ *       $5000 位 6 为 0 时 $8000-$FFFF 读程序 ROM 的 16K 页（页号位 6、5 取自 $5100 位 4、2，位 4 取自 $5000 位 5，位 3-0 取自 $5000 低 4 位，
+ *       $C000 总取同一个 512K 里的最后一页），$5080 位 0-1 非 0 时接游戏卡槽（空，读出开放总线）；
+ *       位 6 为 1 时是程序 RAM：布局由 $5000 低 4 位决定；
+ *       $5180 位 0 为 1 时背景按名称表分四带读图案 RAM（由电路 quarter 完成），CPU 的读写按 $5388 的低 2 位选 4K 单元；位 0 为 0 时 CPU 看到从 $5388 号单元起的连续 8K；
+ *       软驱、语音、打印机、键盘、鼠标、扫描线计数器与游戏图案模式尚未接入。
+ * ------------------------------------------------------------------------
+ */
+
+const DRAM_SIZE = 0x200000;
+const DRAM_SIZES = [0, 0x200000, 0x20000, 0x40000, 0x80000, 0x80000, 0x100000, 0x100000, 0, 0, 0, 0, 0x80000, 0x80000, 0x80000, 0x80000];
+const WINDOWS = ['w8', 'wa', 'wc', 'we'];
+const DRAM_KEYS = ['dram0', 'dram1', 'dram2', 'dram3'];
+const PRG_KEYS = ['prg0', 'prg1', 'prg2', 'prg3'];
+const MIRROR_BIT = 0x80;
+
+/** 把第 index 个 8K 窗口接到程序 RAM 的 offset 处。 */
+function mapDram(ctx, index, offset, writable) {
+  const window = ctx.window(WINDOWS[index]);
+  const wrapped = offset & (DRAM_SIZE - 1);
+  window.select('dram', 0);
+  window.setOffset(wrapped);
+  window.setAccess(writable ? 'rw' : 'r');
+  ctx.state[DRAM_KEYS[index]] = wrapped;
+}
+
+function updateProgram(ctx) {
+  const state = ctx.state;
+  let cartRegs = 0;
+  let dramWrite = 0;
+  if ((state.reg5000 & 0x40) !== 0) {
+    const mode = state.reg5000 & 0x0f;
+    if (mode === 0x00) {
+      for (let index = 0; index < 4; index += 1) {
+        const bank = ((((state.reg5400 * 4) | index) & ~state.reg5580) | (state[PRG_KEYS[index]] & state.reg5580)) >>> 0;
+        mapDram(ctx, index, bank * 0x2000, true);
+      }
+      dramWrite = 1;
+    } else if (mode === 0x08) {
+      for (let index = 0; index < 4; index += 1) mapDram(ctx, index, state.cartBank * 0x8000 + index * 0x2000, false);
+      cartRegs = 1;
+    } else if (mode === 0x0a || mode === 0x0b) {
+      const size = mode === 0x0a ? 0x20000 : 0x40000;
+      const low = (state.cartBank * 0x4000) & (size - 1);
+      mapDram(ctx, 0, low, false);
+      mapDram(ctx, 1, low + 0x2000, false);
+      mapDram(ctx, 2, size - 0x4000, false);
+      mapDram(ctx, 3, size - 0x2000, false);
+      cartRegs = 1;
+    } else {
+      const lastBank = DRAM_SIZES[mode] / 0x2000 - 1;
+      const defaults = [state.reg5400 * 2, state.reg5400 * 2 + 1, lastBank - 1, lastBank];
+      for (let index = 0; index < 4; index += 1) {
+        const bank = ((((defaults[index] & ~state.reg5580) | (state[PRG_KEYS[index]] & state.reg5580)) >>> 0) & lastBank) >>> 0;
+        mapDram(ctx, index, bank * 0x2000, true);
+      }
+      dramWrite = 1;
+    }
+  } else if ((state.reg5080 & 0x03) !== 0) {
+    for (const id of WINDOWS) ctx.window(id).unmap();
+  } else {
+    const quarter = ((state.reg5100 & 0x10) !== 0 ? 0x40 : 0) | ((state.reg5100 & 0x04) !== 0 ? 0x20 : 0);
+    const lowPage = quarter | ((state.reg5000 & 0x20) !== 0 ? 0x10 : 0) | (state.reg5000 & 0x0f);
+    const highPage = quarter | 0x1f;
+    WINDOWS.forEach((id, index) => {
+      const window = ctx.window(id);
+      window.select('prg', (index < 2 ? lowPage : highPage) * 2 + (index & 1));
+      window.setAccess('r');
+    });
+  }
+  state.cartRegs = cartRegs;
+  state.dramWrite = dramWrite;
+}
+
+function updateCharacter(ctx) {
+  const state = ctx.state;
+  const bitmap = (state.reg5180 & 0x01) !== 0;
+  if (bitmap) {
+    ctx.window('chr-0000').setBank(state.reg5388 & 0x03);
+    ctx.window('chr-1000').setBank(4 + (state.reg5388 & 0x03));
+  } else {
+    ctx.window('chr-0000').setBank(state.reg5388 & 0x07);
+    ctx.window('chr-1000').setBank((state.reg5388 + 1) & 0x07);
+  }
+  ctx.circuit('quarter').write(0, bitmap ? 1 : 0);
+}
+
+function reg(ctx, addr) {
+  return ctx.storage('mram').read(addr - 0x4000);
+}
+
+export default {
+  reset(ctx) {
+    const state = ctx.state;
+    state.reg5000 = 0;
+    state.reg5080 = 0;
+    state.reg5100 = 0x1f;
+    state.reg5180 = 0;
+    state.reg5388 = 0;
+    state.reg5400 = 0;
+    state.reg5580 = 0;
+    state.cartBank = 0;
+    for (const key of PRG_KEYS) state[key] = 0;
+    state.status5300 = 0;
+    ctx.window('ram-4100').setOffset(0x100);
+    ctx.window('ram-5800').setOffset(0x1800);
+    updateProgram(ctx);
+    updateCharacter(ctx);
+  },
+  read(ctx, bus, addr) {
+    if (addr === 0x5300) {
+      ctx.state.status5300 ^= 0x10;
+      return 0x80 | 0x08 | ctx.state.status5300;
+    }
+    if (addr === 0x50c0 || addr === 0x50c1) return 0;
+    if (addr === 0x5700) return 0x80;
+    if (addr >= 0x5600 && addr <= 0x56ff) return 0;
+    return reg(ctx, addr);
+  },
+  write(ctx, bus, addr, value) {
+    const state = ctx.state;
+    if (addr >= 0x8000) {
+      if (state.cartRegs !== 0) {
+        state.cartBank = value;
+        updateProgram(ctx);
+      } else if (state.dramWrite !== 0) {
+        const index = (addr - 0x8000) >> 13;
+        ctx.storage('dram').write(state[DRAM_KEYS[index]] + (addr & 0x1fff), value);
+      }
+      return;
+    }
+    ctx.storage('mram').write(addr - 0x4000, value);
+    switch (addr) {
+      case 0x5000:
+        state.reg5000 = value;
+        updateProgram(ctx);
+        break;
+      case 0x5080:
+        state.reg5080 = value;
+        updateProgram(ctx);
+        break;
+      case 0x5100:
+        state.reg5100 = value;
+        updateProgram(ctx);
+        break;
+      case 0x5180:
+        state.reg5180 = value;
+        updateCharacter(ctx);
+        break;
+      case 0x5300:
+        if (value === 0x02) ctx.nametable.set('single0');
+        else if (value === 0x03) ctx.nametable.set('single1');
+        else ctx.nametable.set((value & MIRROR_BIT) !== 0 ? 'vertical' : 'horizontal');
+        break;
+      case 0x5388:
+      case 0x538c:
+        state.reg5388 = value;
+        updateCharacter(ctx);
+        break;
+      case 0x5400:
+        state.reg5400 = value;
+        updateProgram(ctx);
+        break;
+      case 0x5580:
+        state.reg5580 = value;
+        updateProgram(ctx);
+        break;
+      case 0x55c0:
+      case 0x55c1:
+      case 0x55c2:
+      case 0x55c3:
+        state[PRG_KEYS[addr & 0x03]] = value;
+        updateProgram(ctx);
+        break;
+      default:
+        break;
+    }
+  }
+};

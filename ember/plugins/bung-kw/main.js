@@ -1,0 +1,292 @@
+/*
+ * ------------------------------------------------------------------------
+ * 名称：main.js
+ * 说明：邦谷 KW2000 / KW3000 的寄存器逻辑：装载模式下的程序 RAM 与内置 ROM 分页、图案 RAM 分页与镜像。
+ * 作者：sungbin
+ * 邮箱：sungbin@3578.cn
+ * 日期：2026-12-04
+ * 备注：寄存器 $4180-$41BF 存在 64 字节的存储区 regs 里（下标为地址低 6 位）；
+ *       装载模式（上电时）：$E000 与 $F000 是内置 ROM 的两个 4K 页，$8000-$DFFF 读 $4190 选的 32K 程序 RAM 页，写 $4191 选的页，
+ *       $6000-$7FFF 是该页的后 8K，或 $4180 位 7 为 1 时的 8K 存档 RAM；KW2000 写 $41A5 离开装载模式，KW3000 由 $41B5 位 5 决定；
+ *       KW3000 的窗口分三段：$8000-$BFFF 是 16K 程序 RAM，$C000-$DFFF 是 $41B4 选的 8K 内置 ROM，$E000-$FFFF 是内置 ROM 的前两个 4K 页；
+ *       离开装载模式后 $8000-$BFFF 是内置 ROM 的前 16K、$C000-$FFFF 是最后 16K，$4181 位 4-5 为 1 时整个窗口改读程序 RAM；
+ *       软驱控制器经 ctx.device('fdc') 访问（$4188 读写主状态与数据率、$4189 数据、$418B 数字输出）；键盘、语音、行中断与游戏模式尚未接入，键盘线读出空闲电平。
+ * ------------------------------------------------------------------------
+ */
+
+/** 程序 RAM 的容量，存档 RAM 紧跟在它后面。 */
+const PROGRAM_RAM = 0x80000;
+const SAVE_RAM = PROGRAM_RAM;
+const KW3000_CRC = 'cff8f964';
+const WINDOWS = ['w8', 'w9', 'wa', 'wb', 'wc', 'wd', 'we', 'wf'];
+const CHR_WINDOWS = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
+
+function reg(ctx, number) {
+  return ctx.storage('regs').read(number);
+}
+
+function isKw3000(ctx) {
+  const crc = ctx.header.crc32Prg;
+  return (typeof crc === 'number' ? crc.toString(16).padStart(8, '0') : String(crc).toLowerCase()) === KW3000_CRC;
+}
+
+function programMask(ctx) {
+  return (reg(ctx, 0x03) >> 4) & 0x0f;
+}
+
+function biosGroup(ctx) {
+  return reg(ctx, 0x2f) & 0x03;
+}
+
+function showRom(ctx, index, page) {
+  const window = ctx.window(WINDOWS[index]);
+  window.select('prg', page);
+  window.setAccess('r');
+}
+
+function showRam(ctx, index, offset) {
+  const window = ctx.window(WINDOWS[index]);
+  window.select('pram', 0);
+  window.setOffset(offset);
+  window.setAccess('r');
+}
+
+/** 把 $8000 起的 count 个 4K 窗口接到程序 RAM 里从 offset 开始的一段。 */
+function showRamRun(ctx, first, count, offset) {
+  for (let step = 0; step < count; step += 1) showRam(ctx, first + step, offset + step * 0x1000);
+}
+
+/** KW2000 离开装载模式后整窗改读程序 RAM 时，地址对应的程序 RAM 偏移。 */
+function systemOffset(ctx, addr) {
+  const wide = (reg(ctx, 0x35) & 0x40) !== 0;
+  const size = (reg(ctx, 0x01) >> 2) & 0x03;
+  const mask = programMask(ctx);
+  if (size === 0) {
+    const bankMask = wide ? (mask << 3) | 7 : (mask << 2) | 3;
+    return (reg(ctx, 0x10 + (((addr >> 13) & 0x03))) & bankMask) * 0x2000 + (addr & 0x1fff);
+  }
+  if (size === 1) {
+    const bankMask = wide ? (mask << 2) | 3 : (mask << 1) | 1;
+    return (reg(ctx, 0x10 + ((addr >> 13) & 0x02)) & bankMask) * 0x4000 + (addr & 0x3fff);
+  }
+  return (reg(ctx, 0x10) & mask) * 0x8000 + (addr & 0x7fff);
+}
+
+function updateProgram(ctx) {
+  const kw3000 = isKw3000(ctx);
+  const saveRam = ctx.window('w6');
+  if (ctx.state.loadMode !== 0) {
+    if (kw3000) {
+      showRom(ctx, 6, 0);
+      showRom(ctx, 7, 1);
+      const romBank = reg(ctx, 0x34) & 0x0f;
+      showRom(ctx, 4, romBank * 2);
+      showRom(ctx, 5, romBank * 2 + 1);
+      showRamRun(ctx, 0, 4, (reg(ctx, 0x10) & ((programMask(ctx) << 1) | 1)) * 0x4000);
+    } else {
+      showRom(ctx, 6, (biosGroup(ctx) << 3) | (reg(ctx, 0x00) & 0x07));
+      showRom(ctx, 7, (biosGroup(ctx) << 3) | 7);
+      const bankStart = (reg(ctx, 0x10) & 0x0f) * 0x8000;
+      showRamRun(ctx, 0, 6, bankStart);
+      saveRam.select('pram', 0);
+      saveRam.setOffset((reg(ctx, 0x00) & 0x80) !== 0 ? SAVE_RAM + biosGroup(ctx) * 0x2000 : bankStart + 0x6000);
+      return;
+    }
+  } else {
+    const lastPage = ctx.storage('prg').size / 0x1000 - 1;
+    for (let index = 0; index < 4; index += 1) {
+      showRom(ctx, index, index);
+      showRom(ctx, index + 4, lastPage - 3 + index);
+    }
+    if (((reg(ctx, 0x01) >> 4) & 0x03) === 1) {
+      const size = (reg(ctx, 0x01) >> 2) & 0x03;
+      if (size === 0) {
+        for (let start = 0x8000; start < 0x10000; start += 0x2000) showRamRun(ctx, (start - 0x8000) >> 12, 2, systemOffset(ctx, start));
+      } else if (size === 1) {
+        showRamRun(ctx, 0, 4, systemOffset(ctx, 0x8000));
+        showRamRun(ctx, 4, 4, systemOffset(ctx, 0xc000));
+      } else {
+        showRamRun(ctx, 0, 8, systemOffset(ctx, 0x8000));
+      }
+    }
+  }
+  saveRam.select('pram', 0);
+  if (kw3000) saveRam.setOffset(SAVE_RAM + ((reg(ctx, 0x34) & 0x80) !== 0 ? (reg(ctx, 0x37) & 0x03) * 0x2000 : 0));
+  else saveRam.setOffset(SAVE_RAM + biosGroup(ctx) * 0x2000);
+}
+
+function updateCharacter(ctx) {
+  if (ctx.state.loadMode !== 0) {
+    const bank = (reg(ctx, 0x18) & 0x3f) * 8;
+    CHR_WINDOWS.forEach((id, index) => ctx.window(id).setBank(bank + index));
+    return;
+  }
+  const mask = reg(ctx, 0x03) & 0x0f;
+  CHR_WINDOWS.forEach((id, index) => {
+    let page;
+    switch (reg(ctx, 0x01) & 0x03) {
+      case 0:
+        page = reg(ctx, 0x18 + index) & ((mask << 5) | 31);
+        break;
+      case 1:
+        page = (reg(ctx, 0x18 + (index & ~1)) & ((mask << 4) | 15)) * 2 + (index & 1);
+        break;
+      case 2:
+        page = (reg(ctx, 0x18 + (index & ~3)) & ((mask << 3) | 7)) * 4 + (index & 3);
+        break;
+      default:
+        page = (reg(ctx, 0x18) & ((mask << 2) | 3)) * 8 + index;
+        break;
+    }
+    ctx.window(id).setBank(page);
+  });
+}
+
+function updateMirroring(ctx) {
+  const value = reg(ctx, 0x02);
+  const arrangement = ctx.state.arrangement;
+  const single = (page) => (page & 1) !== 0 ? 'single1' : 'single0';
+  switch ((value >> 4) & 0x07) {
+    case 0:
+      ctx.nametable.set('single0');
+      break;
+    case 1:
+      ctx.nametable.set('single1');
+      break;
+    case 2:
+      ctx.nametable.set((value & 0x80) !== 0 && (value & 1) === 0 ? 'horizontal' : 'vertical');
+      break;
+    case 3:
+      ctx.nametable.set('horizontal');
+      break;
+    case 4:
+      ctx.nametable.set(single(arrangement));
+      break;
+    case 5:
+      ctx.nametable.set((arrangement & 1) !== 0 ? 'horizontal' : 'vertical');
+      break;
+    default:
+      ctx.nametable.set(['single0', 'single1', 'vertical', 'horizontal'][arrangement]);
+      break;
+  }
+}
+
+function update(ctx) {
+  updateProgram(ctx);
+  updateCharacter(ctx);
+}
+
+/** 程序在控制器还在复位状态时写命令字节，主板先放开复位。 */
+function releaseFloppyReset(ctx) {
+  const fdc = ctx.device('fdc');
+  const dor = fdc.peek('r2');
+  if ((dor & 0x04) === 0) fdc.write('r2', dor | 0x04);
+}
+
+function writeProgramRam(ctx, addr, value) {
+  const ram = ctx.storage('pram');
+  if (isKw3000(ctx)) {
+    if (addr < 0x8000) {
+      if ((reg(ctx, 0x34) & 0x80) !== 0) ram.write(SAVE_RAM + (reg(ctx, 0x37) & 0x03) * 0x2000 + (addr & 0x1fff), value);
+      return;
+    }
+    if (ctx.state.loadMode !== 0) {
+      if (addr <= 0xbfff) ram.write((reg(ctx, 0x10) & ((programMask(ctx) << 1) | 1)) * 0x4000 + (addr & 0x3fff), value);
+      return;
+    }
+  }
+  if (ctx.state.loadMode !== 0) {
+    if (addr >= 0xe000) return;
+    if (addr < 0x8000 && (reg(ctx, 0x00) & 0x80) !== 0) ram.write(SAVE_RAM + biosGroup(ctx) * 0x2000 + (addr & 0x1fff), value);
+    else ram.write((reg(ctx, 0x11) & 0x0f) * 0x8000 + (addr < 0x8000 ? addr : addr - 0x8000), value);
+  } else if (addr < 0x8000) {
+    ram.write(SAVE_RAM + biosGroup(ctx) * 0x2000 + (addr & 0x1fff), value);
+  } else if (((reg(ctx, 0x01) >> 4) & 0x03) === 1) {
+    const offset = systemOffset(ctx, addr);
+    if (offset < ram.size) ram.write(offset, value);
+  }
+}
+
+export default {
+  reset(ctx) {
+    for (let number = 0; number < 0x40; number += 1) ctx.storage('regs').write(number, 0);
+    ctx.state.loadMode = 1;
+    ctx.state.kw3000 = isKw3000(ctx) ? 1 : 0;
+    ctx.state.arrangement = 0;
+    update(ctx);
+  },
+  read(ctx, bus, addr) {
+    switch (addr) {
+      case 0x4188:
+        return ctx.device('fdc').read('r4');
+      case 0x4189:
+        return ctx.device('fdc').read('r5');
+      case 0x418b:
+        return ctx.device('fdc').read('r2');
+      case 0x418e:
+        return (reg(ctx, 0x0e) & 0x3c) | 0x80 | 0x40 | 0x03;
+      case 0x41ac:
+        return 0x40;
+      default:
+        return reg(ctx, addr & 0x3f);
+    }
+  },
+  write(ctx, bus, addr, value) {
+    if (addr >= 0x6000) {
+      writeProgramRam(ctx, addr, value);
+      return;
+    }
+    if (addr >= 0x42fc) {
+      ctx.state.arrangement = value & 0x03;
+      updateMirroring(ctx);
+      return;
+    }
+    ctx.storage('regs').write(addr & 0x3f, value);
+    switch (addr) {
+      case 0x4180:
+      case 0x4181:
+      case 0x4183:
+      case 0x4190:
+      case 0x4191:
+      case 0x4192:
+      case 0x4193:
+      case 0x41af:
+      case 0x41b4:
+      case 0x41b7:
+        update(ctx);
+        break;
+      case 0x4182:
+        updateMirroring(ctx);
+        break;
+      case 0x4188:
+        ctx.device('fdc').write('r7', value);
+        break;
+      case 0x4189:
+        releaseFloppyReset(ctx);
+        ctx.device('fdc').write('r5', value);
+        break;
+      case 0x418b:
+        ctx.device('fdc').write('r2', value);
+        break;
+      case 0x41a4:
+        ctx.state.arrangement = value & 0x03;
+        updateMirroring(ctx);
+        break;
+      case 0x41a5:
+        if (!isKw3000(ctx)) {
+          ctx.state.loadMode = 0;
+          update(ctx);
+        }
+        break;
+      case 0x41b5:
+        if (isKw3000(ctx)) {
+          ctx.state.loadMode = (value & 0x20) !== 0 ? 1 : 0;
+          update(ctx);
+        }
+        break;
+      default:
+        if (addr >= 0x4198 && addr <= 0x419f) updateCharacter(ctx);
+        break;
+    }
+  }
+};

@@ -15,8 +15,10 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "contracts/hardware/bus-device.hpp"
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/tape-deck.hpp"
 #include "logic/hardware/keyboard-fc/keyboard-fc.hpp"
 
@@ -40,6 +42,9 @@ class FcExpansionPort final : public contracts::hardware::BusDevice {
 
   [[nodiscard]] bool keyboardConnected() const { return keyboardConnected_; }
 
+  /** 接上卡带清单声明的输入口设备（键盘、鼠标）；设备归主机所有，必须活到本设备销毁；读数时设备驱动的位盖过手柄口。 */
+  void setPortDevices(std::vector<contracts::hardware::PortDevice*> devices) { portDevices_ = std::move(devices); }
+
   contracts::hardware::BusRead read(std::uint16_t address) override {
     contracts::hardware::BusRead result = padApu_.read(address);
     if (address == TAPE_ADDRESS) {
@@ -48,6 +53,12 @@ class FcExpansionPort final : public contracts::hardware::BusDevice {
     } else if (address == KEYBOARD_ADDRESS && keyboardConnected_) {
       result.value = static_cast<std::uint8_t>(result.value | keyboard_.read());
       result.drivenMask = static_cast<std::uint8_t>(result.drivenMask | logic::hardware::KeyboardFc::DATA_MASK);
+    }
+    for (contracts::hardware::PortDevice* device : portDevices_) {
+      const contracts::hardware::BusRead driven = device->read(address);
+      if (driven.drivenMask == 0) continue;
+      result.value = static_cast<std::uint8_t>((result.value & ~driven.drivenMask) | (driven.value & driven.drivenMask));
+      result.drivenMask = static_cast<std::uint8_t>(result.drivenMask | driven.drivenMask);
     }
     return result;
   }
@@ -59,6 +70,7 @@ class FcExpansionPort final : public contracts::hardware::BusDevice {
       tapeReadable_ = (value & TAPE_ENABLE_BIT) != 0;
       if (keyboardConnected_) keyboard_.write(value);
     }
+    for (contracts::hardware::PortDevice* device : portDevices_) device->write(address, value);
   }
 
  private:
@@ -72,6 +84,8 @@ class FcExpansionPort final : public contracts::hardware::BusDevice {
   contracts::hardware::TapeLine& tape_;
   logic::hardware::KeyboardFc& keyboard_;
   bool keyboardConnected_{false};
+  /** 卡带清单声明的输入口设备（主机持有）。 */
+  std::vector<contracts::hardware::PortDevice*> portDevices_;
   /** 读回使能：最近一次写 $4016 的位 2。 */
   bool tapeReadable_{false};
 };

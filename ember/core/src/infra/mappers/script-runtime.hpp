@@ -6,7 +6,7 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
  * 备注：规则见 docs/03-mapper插件规范.md 第 6 节。脚本里没有文件、网络、进程、定时器、系统时间与 Math.random，也没有 import；
- *       ctx 目前实现 header、window、nametable、irq、storage、state、log、keys、pad、device（磁带机）；timer、random、settings 属于后续阶段，脚本里是 undefined。
+ *       ctx 目前实现 header、window、nametable、irq、storage、state、log、keys、pad、device（磁带机与清单声明的设备）、circuit、timer、cycle、random、settings；
  *       宿主对象的实现由 ScriptBindings 提供，本类不认识卡带；quickjs.h 只在 script-runtime.cpp 里出现。
  * ------------------------------------------------------------------------
  */
@@ -70,6 +70,8 @@ struct ScriptLayout {
   std::size_t padPorts{0};
   /** 主机上有磁带机时 ctx.device('tape') 可用。 */
   bool hasTape{false};
+  /** 清单 hardware 声明的设备标识，下标即 ScriptBindings 里的设备号，ctx.device(id) 用它们。 */
+  std::vector<std::string> devices;
 };
 
 /** 宿主对象的实现：脚本经 ctx 调用时转到这里。参数不合法时抛出 ScriptArgumentError。 */
@@ -125,6 +127,14 @@ class ScriptBindings {
   [[nodiscard]] virtual bool tapeLevel() = 0;
   /** ctx.device('tape').setComparator(low, high, invert)：设置数据线的比较器。 */
   virtual void tapeSetComparator(std::int16_t low, std::int16_t high, bool invert) = 0;
+  /** ctx.device(id).read(register)（sideEffects 为真）与 peek(register)（为假）：按寄存器名读清单声明的设备；寄存器不存在时抛出 ScriptArgumentError。 */
+  virtual std::uint8_t deviceRead(std::size_t device, std::string_view registerName, bool sideEffects) = 0;
+  /** ctx.device(id).write(register, value)。 */
+  virtual void deviceWrite(std::size_t device, std::string_view registerName, std::uint8_t value) = 0;
+  /** ctx.device(id).get(name)：设备公开的状态。 */
+  [[nodiscard]] virtual std::uint32_t deviceGet(std::size_t device, std::string_view name) = 0;
+  /** ctx.device(id).reset()：软复位设备。 */
+  virtual void deviceReset(std::size_t device) = 0;
   /** ctx.cycle()：自上电起的 CPU 周期数；主机没有调度器时抛出 ScriptArgumentError。 */
   [[nodiscard]] virtual std::uint64_t cycle() = 0;
   /** ctx.timer.after(name, cycles)：cycles 个 CPU 周期之后调用 onTimer(ctx, name)；同名的计时已在等待时先取消；没有调度器时抛出 ScriptArgumentError。 */
@@ -173,6 +183,8 @@ class ScriptRuntime {
   [[nodiscard]] bool hasTimer() const noexcept;
   /** 脚本是否导出了 onCircuit。 */
   [[nodiscard]] bool hasCircuit() const noexcept;
+  /** 脚本是否导出了 onDevice。 */
+  [[nodiscard]] bool hasDevice() const noexcept;
   /** 脚本是否导出了 onA12。 */
   [[nodiscard]] bool hasA12() const noexcept;
   /** 脚本是否在 tables 对象上导出了这个标识的函数。 */
@@ -205,6 +217,9 @@ class ScriptRuntime {
 
   /** 调用 onCircuit(ctx, id)：清单声明的写寄存器把写入交给电路之后，脚本按电路的新状态重新设置窗口；脚本没有 onCircuit 时什么也不做。错误同 read。 */
   void circuit(std::string_view id);
+
+  /** 调用 onDevice(ctx, id, event)：清单声明的设备发生了事件（如软驱控制器请求中断），事件名由设备类型规定；脚本没有 onDevice 时什么也不做。错误同 read。 */
+  void device(std::string_view id, std::string_view event);
 
   /** 调用 onA12(ctx)：PPU 地址线 A12 出现一次上升沿（先低过若干次显存访问，滤掉取图块时的短暂低电平）；脚本没有 onA12 时什么也不做。错误同 read。 */
   void a12();

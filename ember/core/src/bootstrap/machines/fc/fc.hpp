@@ -19,11 +19,14 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/machines/common/floppy-bay.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/fc/fc-expansion-port.hpp"
+#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/machine.hpp"
 #include "logic/hardware/apu-2a03/apu-2a03.hpp"
 #include "logic/hardware/cartridge-slot/standard-cartridge-slot.hpp"
@@ -53,11 +56,18 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   static constexpr contracts::hardware::MasterTime PPU_TICKS_PER_DOT = 4;
   /** 上电后 PPU 第 0 点相对时间 0 的延迟（主时钟周期数），决定 CPU 与 PPU 的相位，按 blargg 的 PPU 时序测试调定。 */
   static constexpr contracts::hardware::MasterTime PPU_PHASE_TICKS = 1;
+  /** Dendy 制式的主时钟（赫兹）：CPU 约 1.7734 MHz，按本机 CPU 12 分频、PPU 4 分频折算，与学习机的 15 分频、主时钟 26.601712 MHz 是同一个 CPU 频率。 */
+  static constexpr double DENDY_MASTER_CLOCK_HZ = 26'601'712.0 * 12.0 / 15.0;
+  /** Dendy 制式默认每帧的行数；vblank 起始行是每帧行数减 21。 */
+  static constexpr int DENDY_SCANLINES_PER_FRAME = 312;
+  static constexpr int DENDY_VBLANK_LINES_BEFORE_END = 21;
 
   /**
    * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它；为空时主机自己带一台（测试用）。
+   * @param devices 设备目录：应用卡带声明的硬件时按它创建输入口设备与卡带地址范围内的设备；为空时不支持这些声明。
    */
-  explicit FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck = nullptr);
+  explicit FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck = nullptr, std::shared_ptr<const contracts::hardware::HardwareCatalog> devices = nullptr,
+                     std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr);
   ~FcMachine() override;
 
   FcMachine(const FcMachine&) = delete;
@@ -70,8 +80,8 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   void run(contracts::hardware::MasterTime ticks) override;
   void runFrame() override;
   [[nodiscard]] contracts::hardware::FrameBuffer frame() const override { return ppu_.frame(); }
-  /** NTSC：每帧 262 行，开启背景的奇数帧少一个点，平均每帧 89341.5 个点。 */
-  [[nodiscard]] double framesPerSecond() const override { return MASTER_CLOCK_HZ / (static_cast<double>(PPU_TICKS_PER_DOT) * (341.0 * 262.0 - 0.5)); }
+  /** NTSC：每帧 262 行，开启背景的奇数帧少一个点，平均每帧 89341.5 个点；Dendy：每帧 312 行（可加到 313 行），没有跳点。 */
+  [[nodiscard]] double framesPerSecond() const override { return masterClockHz_ / (static_cast<double>(PPU_TICKS_PER_DOT) * (341.0 * frameLines_ - (oddFrameSkip_ ? 0.5 : 0.0))); }
   [[nodiscard]] unsigned audioSampleRate() const override { return logic::hardware::Apu2a03::SAMPLE_RATE; }
   void takeAudio(std::vector<float>& samples) override;
   void setButtons(unsigned port, std::uint8_t buttons) override;
@@ -87,8 +97,12 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   contracts::hardware::Scheduler* cartridgeScheduler() override { return &scheduler_; }
   [[nodiscard]] contracts::hardware::ClockDomain cartridgeCpuClock() const override { return contracts::hardware::ClockDomain{CPU_TICKS_PER_CYCLE}; }
   void connectFamilyKeyboard(bool connected) override;
-  /** 接上 Family BASIC 键盘时，键盘属于机器；否则经典 FC 没有键盘。 */
-  [[nodiscard]] bool keyboardIsMachineInput() const override { return expansionPort_.keyboardConnected(); }
+  /** 接上 Family BASIC 键盘或卡带声明了输入口键盘时，键盘属于机器；否则经典 FC 没有键盘。 */
+  [[nodiscard]] bool keyboardIsMachineInput() const override { return expansionPort_.keyboardConnected() || portKeyboard_; }
+  /** 卡带声明了输入口鼠标时主机带鼠标。 */
+  [[nodiscard]] bool hasMouse() const override { return portMouse_; }
+  void applyCartridgeHardware(const contracts::hardware::CartridgeHardware& hardware) override;
+  [[nodiscard]] contracts::hardware::CartridgeDevice* cartridgeDevice(std::string_view id) override;
 
   // 测试与调试用
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
@@ -168,6 +182,20 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   CpuDebugKit debug_;
 
   bool poweredOn_{false};
+
+  /** 当前制式的主时钟、每帧行数与奇数帧是否少一个点；默认是 NTSC，卡带声明 Dendy 时在 applyCartridgeHardware 里改。 */
+  double masterClockHz_{MASTER_CLOCK_HZ};
+  int frameLines_{262};
+  bool oddFrameSkip_{true};
+
+  /** 卡带声明的设备：软驱接入口、设备目录、输入口设备、卡带地址范围内的设备、按标识查找的表；声明了键盘或鼠标时对应的标志为真。设备按调度器登记事件，声明在所有部件之后，所以最先销毁。 */
+  std::unique_ptr<StandardFloppyBay> floppyBay_;
+  std::shared_ptr<const contracts::hardware::HardwareCatalog> deviceCatalog_;
+  bool portKeyboard_{false};
+  bool portMouse_{false};
+  std::vector<std::unique_ptr<contracts::hardware::PortDevice>> portDevices_;
+  std::vector<std::unique_ptr<contracts::hardware::CartridgeDevice>> busDevices_;
+  std::vector<std::pair<std::string, contracts::hardware::CartridgeDevice*>> deviceIds_;
 };
 
 }  // namespace ember::bootstrap

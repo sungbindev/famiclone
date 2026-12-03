@@ -42,6 +42,16 @@ constexpr std::size_t MAX_REGISTERS = 64;
 constexpr std::size_t MAX_STATE = 64;
 constexpr std::size_t MAX_TABLES = 16;
 constexpr std::size_t MAX_CIRCUITS = 4;
+/** 硬件声明的上限：输入口设备、卡带地址范围内的设备、寄存器路由、键位、设备选项、命名配置的项数，以及帧行数的范围。 */
+constexpr std::size_t MAX_PORT_DEVICES = 4;
+constexpr std::size_t MAX_BUS_DEVICES = 8;
+constexpr std::size_t MAX_DEVICE_ROUTES = 64;
+constexpr std::size_t MAX_KEYMAP_ENTRIES = 128;
+constexpr std::size_t MAX_DEVICE_OPTIONS = 16;
+constexpr std::size_t MAX_OPTION_TEXT = 64;
+constexpr std::size_t MAX_PROFILES = 32;
+constexpr std::int64_t MIN_FRAME_LINES = 312;
+constexpr std::int64_t MAX_FRAME_LINES = 313;
 /** 电路接线里程序页槽与图案页槽的个数上限。 */
 constexpr std::size_t MAX_WIRE_PRG = 8;
 constexpr std::size_t MAX_WIRE_CHR = 8;
@@ -197,7 +207,7 @@ std::uint32_t parseCrc(const std::string& text, const std::string& path) {
 
 MatchRule readMatchRule(const json& item, const std::string& path) {
   json_fields::requireObject(item, path);
-  json_fields::rejectUnknown(item, path, {"mapper", "variant", "prgSize", "chrSize", "chr", "crc32Prg", "crc32All"});
+  json_fields::rejectUnknown(item, path, {"mapper", "variant", "prgSize", "chrSize", "chr", "crc32Prg", "crc32All", "profile"});
   MatchRule rule;
   rule.mapper = static_cast<std::uint32_t>(readInt(item, "mapper", path, 0, 4095));
   if (const auto value = readOptionalInt(item, "variant", path, 0, 255)) rule.variant = static_cast<std::uint32_t>(*value);
@@ -209,6 +219,10 @@ MatchRule readMatchRule(const json& item, const std::string& path) {
   }
   if (const auto value = readOptionalText(item, "crc32Prg", path, 8, 8)) rule.crc32Prg = parseCrc(*value, path + ".crc32Prg");
   if (const auto value = readOptionalText(item, "crc32All", path, 8, 8)) rule.crc32All = parseCrc(*value, path + ".crc32All");
+  if (const auto value = readOptionalText(item, "profile", path, 1, 32)) {
+    if (!isLowerIdentifier(*value, 1, 32)) fail(path + ".profile 只能用小写字母、数字与 -，且不能以 - 开头");
+    rule.profile = *value;
+  }
   return rule;
 }
 
@@ -533,6 +547,100 @@ CircuitDecl readCircuit(const json& item, const std::string& path) {
   return decl;
 }
 
+namespace hw = contracts::hardware;
+
+/** 设备选项的值：布尔值、整数或字符串。 */
+hw::OptionValue readOptionValue(const json& value, const std::string& path) {
+  if (value.is_boolean()) return value.get<bool>();
+  if (value.is_number_integer()) return json_fields::readInteger(value, path, -2147483648LL, 2147483647LL);
+  if (value.is_string()) return json_fields::readString(value, path, 0, MAX_OPTION_TEXT, {});
+  fail(path + " 应为布尔值、整数或字符串");
+}
+
+/** 地址或掩码：$XXXX，不超过 $FFFF。 */
+std::uint16_t readHexWord(const json& object, const char* key, const std::string& path) {
+  const std::uint32_t value = parseHexAddress(json_fields::readString(requireField(object, key, path), path + "." + key, 2, 5, {}), path + "." + key);
+  if (value > 0xFFFF) fail(path + "." + key + " 超出 $FFFF");
+  return static_cast<std::uint16_t>(value);
+}
+
+hw::RegisterRoute readRegisterRoute(const json& item, const std::string& path) {
+  json_fields::requireObject(item, path);
+  json_fields::rejectUnknown(item, path, {"address", "mask", "read", "write"});
+  hw::RegisterRoute route;
+  route.address = readHexWord(item, "address", path);
+  route.mask = json_fields::find(item, "mask") != nullptr ? readHexWord(item, "mask", path) : static_cast<std::uint16_t>(0xFFFF);
+  if ((route.address & ~route.mask & 0xFFFFU) != 0) fail(path + ".address 在掩码之外还有位，永远匹配不上");
+  route.read = readOptionalText(item, "read", path, 1, 32).value_or("");
+  route.write = readOptionalText(item, "write", path, 1, 32).value_or("");
+  if (route.read.empty() && route.write.empty()) fail(path + " 的 read 与 write 至少要写一个");
+  return route;
+}
+
+/** 一个硬件设备声明：输入口设备（id、device、options、keymap）或卡带内的设备（id、device、options，再加 range 与 map；两者都不写时设备只经脚本访问）。 */
+hw::HardwareDevice readHardwareDevice(const json& item, const std::string& path, bool bus) {
+  json_fields::requireObject(item, path);
+  if (bus) json_fields::rejectUnknown(item, path, {"id", "device", "options", "range", "map"});
+  else json_fields::rejectUnknown(item, path, {"id", "device", "options", "keymap"});
+  hw::HardwareDevice decl;
+  decl.id = readIdentifier(item, "id", path, 32);
+  if (decl.id == "tape") fail(path + ".id 不能是 tape，这是磁带机的名字");
+  decl.type = readIdentifier(item, "device", path, 32);
+  if (const json* options = json_fields::find(item, "options")) {
+    const std::string optionsPath = path + ".options";
+    json_fields::requireObject(*options, optionsPath);
+    if (options->size() > MAX_DEVICE_OPTIONS) fail(optionsPath + " 最多 " + std::to_string(MAX_DEVICE_OPTIONS) + " 项");
+    for (const auto& [key, value] : options->items()) {
+      if (!isCamelName(key)) fail(optionsPath + "." + key + " 的名字应为字母开头的 camelCase，只含字母与数字");
+      decl.options.emplace(key, readOptionValue(value, optionsPath + "." + key));
+    }
+  }
+  if (!bus) {
+    if (const json* keymap = json_fields::find(item, "keymap")) {
+      const std::string keymapPath = path + ".keymap";
+      json_fields::requireObject(*keymap, keymapPath);
+      if (keymap->size() > MAX_KEYMAP_ENTRIES) fail(keymapPath + " 最多 " + std::to_string(MAX_KEYMAP_ENTRIES) + " 项");
+      for (const auto& [key, value] : keymap->items()) decl.keymap.emplace(key, json_fields::readString(value, keymapPath + "." + key, 1, 32, {}));
+    }
+    return decl;
+  }
+  const json* rangeField = json_fields::find(item, "range");
+  const json* mapField = json_fields::find(item, "map");
+  if ((rangeField == nullptr) != (mapField == nullptr)) fail(path + " 的 range 与 map 要么都写（设备占卡带地址），要么都不写（设备只经脚本访问）");
+  if (rangeField == nullptr) return decl;
+  const AddressRange range = readRange(item, "range", path, false);
+  decl.first = static_cast<std::uint16_t>(range.first);
+  decl.last = static_cast<std::uint16_t>(range.last);
+  const json& routes = readList(item, "map", path, 1, MAX_DEVICE_ROUTES);
+  for (std::size_t index = 0; index < routes.size(); ++index) decl.routes.push_back(readRegisterRoute(routes[index], path + ".map[" + std::to_string(index) + "]"));
+  return decl;
+}
+
+/** 硬件声明：制式、输入口设备、卡带地址范围内的设备。 */
+hw::CartridgeHardware readHardware(const json& item, const std::string& path) {
+  json_fields::requireObject(item, path);
+  json_fields::rejectUnknown(item, path, {"timing", "ports", "bus"});
+  hw::CartridgeHardware hardware;
+  if (const json* timing = json_fields::find(item, "timing")) {
+    const std::string timingPath = path + ".timing";
+    json_fields::requireObject(*timing, timingPath);
+    json_fields::rejectUnknown(*timing, timingPath, {"region", "frameLines"});
+    const std::string region = json_fields::readString(requireField(*timing, "region", timingPath), timingPath + ".region", 1, 8, {"ntsc", "dendy"});
+    hardware.region = region == "dendy" ? hw::Region::Dendy : hw::Region::Ntsc;
+    if (const auto lines = readOptionalInt(*timing, "frameLines", timingPath, MIN_FRAME_LINES, MAX_FRAME_LINES)) {
+      if (hardware.region != hw::Region::Dendy) fail(timingPath + ".frameLines 只用于 dendy");
+      hardware.frameLines = static_cast<std::uint16_t>(*lines);
+    }
+  }
+  if (const json* list = findList(item, "ports", path, MAX_PORT_DEVICES)) {
+    for (std::size_t index = 0; index < list->size(); ++index) hardware.ports.push_back(readHardwareDevice((*list)[index], path + ".ports[" + std::to_string(index) + "]", false));
+  }
+  if (const json* list = findList(item, "bus", path, MAX_BUS_DEVICES)) {
+    for (std::size_t index = 0; index < list->size(); ++index) hardware.bus.push_back(readHardwareDevice((*list)[index], path + ".bus[" + std::to_string(index) + "]", true));
+  }
+  return hardware;
+}
+
 NametableMode readNametable(const json& root, const std::string& path) {
   const json* field = json_fields::find(root, "nametable");
   if (field == nullptr) return NametableMode::Header;
@@ -560,6 +668,29 @@ void resolveTables(Manifest& manifest) {
     }
     if (total > MAX_INDEX_BITS) fail("查表 " + table.id + " 的索引共 " + std::to_string(total) + " 位，最多 " + std::to_string(MAX_INDEX_BITS) + " 位");
     table.indexBits = total;
+  }
+}
+
+/** 检查一份硬件声明：设备标识不重复，卡带地址范围内的设备互不重叠，也不与 CPU 侧的窗口、寄存器重叠。 */
+void checkHardware(const Manifest& manifest, const hw::CartridgeHardware& hardware, const std::string& path) {
+  std::set<std::string> ids;
+  for (const hw::HardwareDevice& device : hardware.ports) {
+    if (!ids.insert(device.id).second) fail(path + " 里的设备标识重复：" + device.id);
+  }
+  for (std::size_t index = 0; index < hardware.bus.size(); ++index) {
+    const hw::HardwareDevice& device = hardware.bus[index];
+    if (!ids.insert(device.id).second) fail(path + " 里的设备标识重复：" + device.id);
+    if (device.routes.empty()) continue;
+    const AddressRange range{device.first, device.last};
+    for (std::size_t other = index + 1; other < hardware.bus.size(); ++other) {
+      if (!hardware.bus[other].routes.empty() && range.overlaps(AddressRange{hardware.bus[other].first, hardware.bus[other].last})) fail(path + ".bus 的设备 " + device.id + " 与 " + hardware.bus[other].id + " 的地址范围重叠");
+    }
+    for (const WindowDecl& window : manifest.windows) {
+      if (!window.ppu && range.overlaps(window.range)) fail(path + ".bus 的设备 " + device.id + " 与窗口 " + window.id + " 的地址范围重叠");
+    }
+    for (const RegisterDecl& decl : manifest.registers) {
+      if (!decl.ppu && range.overlaps(decl.range)) fail(path + ".bus 的设备 " + device.id + " 与 registers 的地址范围重叠");
+    }
   }
 }
 
@@ -653,13 +784,20 @@ void checkConsistency(const Manifest& manifest) {
   for (const auto& host : manifest.host) {
     if (!hosts.insert(host).second) fail("host 里的型号重复：" + host);
   }
+  checkHardware(manifest, manifest.hardware, "hardware");
+  for (const auto& [name, profile] : manifest.profiles) checkHardware(manifest, profile, "profiles." + name);
+  for (std::size_t index = 0; index < manifest.match.size(); ++index) {
+    const std::string& profile = manifest.match[index].profile;
+    if (!profile.empty() && !manifest.profiles.contains(profile)) fail("match[" + std::to_string(index) + "].profile 引用了不存在的配置：" + profile);
+  }
 }
 
 Manifest build(const json& root) {
   const std::string path = "manifest";
   json_fields::requireObject(root, path);
   json_fields::rejectUnknown(root, path,
-                             {"id", "name", "version", "apiVersion", "publisher", "description", "host", "devices", "busConflict", "match", "storage", "windows", "nametable", "registers", "state", "tables", "tape", "circuits", "settings"});
+                             {"id", "name", "version", "apiVersion", "publisher", "description", "host", "devices", "busConflict", "match", "storage", "windows", "nametable", "registers", "state", "tables", "tape", "circuits", "settings",
+                              "hardware", "profiles"});
   Manifest manifest;
   manifest.id = readText(root, "id", path, 3, 40);
   if (!isLowerIdentifier(manifest.id, 3, 40)) fail(path + ".id 只能用小写字母、数字与 -，3 到 40 个字符，且不能以 - 开头");
@@ -713,6 +851,15 @@ Manifest build(const json& root) {
   if (const json* list = findList(root, "settings", path, MAX_SETTINGS)) {
     for (std::size_t index = 0; index < list->size(); ++index) manifest.settings.push_back(readSetting((*list)[index], path + ".settings[" + std::to_string(index) + "]"));
   }
+  if (const json* hardware = json_fields::find(root, "hardware")) manifest.hardware = readHardware(*hardware, path + ".hardware");
+  if (const json* profiles = json_fields::find(root, "profiles")) {
+    json_fields::requireObject(*profiles, path + ".profiles");
+    if (profiles->size() > MAX_PROFILES) fail(path + ".profiles 最多 " + std::to_string(MAX_PROFILES) + " 项");
+    for (const auto& [name, value] : profiles->items()) {
+      if (!isLowerIdentifier(name, 1, 32)) fail(path + ".profiles 的名字 " + name + " 只能用小写字母、数字与 -，且不能以 - 开头");
+      manifest.profiles.emplace(name, readHardware(value, path + ".profiles." + name));
+    }
+  }
   resolveTables(manifest);
   checkConsistency(manifest);
   return manifest;
@@ -742,6 +889,8 @@ bool Manifest::needsReadHandler() const noexcept {
 bool Manifest::needsWriteHandler() const noexcept {
   return std::any_of(registers.begin(), registers.end(), [](const RegisterDecl& item) { return item.writeAction.script; });
 }
+
+const contracts::hardware::CartridgeHardware& Manifest::hardwareFor(const MatchRule& rule) const { return rule.profile.empty() ? hardware : profiles.at(rule.profile); }
 
 Manifest parseManifest(std::string_view text) {
   const json root = json::parse(text.begin(), text.end(), nullptr, false);

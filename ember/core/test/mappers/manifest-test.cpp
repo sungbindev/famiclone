@@ -531,6 +531,89 @@ TEST(ManifestErrors, RejectsDeviceWiringFieldsAsUnknownFields) {
   expectInvalid(manifest, "manifest.irq 是不认识的字段");
 }
 
+TEST(Manifest, ParsesHardwareWithTimingPortsAndDevicesOnTheCartridgeBus) {
+  json manifest = base();
+  manifest["hardware"] = json::parse(R"({
+    "timing": { "region": "dendy", "frameLines": 313 },
+    "ports": [{ "id": "keyboard", "device": "keyboard-subor", "keymap": { "Home": "KeyA" } }],
+    "bus": [
+      { "id": "fdc", "device": "fdc-upd765", "range": "$4200-$43FF", "map": [{ "address": "$4201", "write": "r2" }, { "address": "$4300", "mask": "$FFF8", "read": "r4", "write": "r5" }] },
+      { "id": "bare", "device": "fdc-upd765" }
+    ]
+  })");
+  const Manifest parsed = parseManifest(manifest.dump());
+  EXPECT_EQ(parsed.hardware.region, ember::contracts::hardware::Region::Dendy);
+  EXPECT_EQ(parsed.hardware.frameLines, 313U);
+  ASSERT_EQ(parsed.hardware.ports.size(), 1U);
+  EXPECT_EQ(parsed.hardware.ports[0].id, "keyboard");
+  EXPECT_EQ(parsed.hardware.ports[0].type, "keyboard-subor");
+  EXPECT_EQ(parsed.hardware.ports[0].keymap.at("Home"), "KeyA");
+  ASSERT_EQ(parsed.hardware.bus.size(), 2U);
+  const auto& fdc = parsed.hardware.bus[0];
+  EXPECT_EQ(fdc.first, 0x4200U);
+  EXPECT_EQ(fdc.last, 0x43FFU);
+  ASSERT_EQ(fdc.routes.size(), 2U);
+  EXPECT_EQ(fdc.routes[0].address, 0x4201U);
+  EXPECT_EQ(fdc.routes[0].mask, 0xFFFFU) << "没写掩码时按完整地址匹配";
+  EXPECT_EQ(fdc.routes[0].write, "r2");
+  EXPECT_EQ(fdc.routes[0].read, "");
+  EXPECT_EQ(fdc.routes[1].mask, 0xFFF8U);
+  EXPECT_EQ(fdc.routes[1].read, "r4");
+  EXPECT_TRUE(parsed.hardware.bus[1].routes.empty()) << "range 与 map 都不写的设备只经脚本访问";
+  EXPECT_TRUE(parseManifest(base().dump()).hardware.empty()) << "没有 hardware 的清单没有声明任何硬件";
+}
+
+TEST(Manifest, AMatchRuleSelectsItsProfileAndOtherRulesUseTheTopLevelHardware) {
+  json manifest = base();
+  manifest["hardware"] = json::parse(R"({ "timing": { "region": "dendy" } })");
+  manifest["profiles"] = json::parse(R"({ "plain": {}, "with-keys": { "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] } })");
+  manifest["match"] = json::parse(R"([{ "mapper": 7 }, { "mapper": 8, "profile": "with-keys" }, { "mapper": 9, "profile": "plain" }])");
+  const Manifest parsed = parseManifest(manifest.dump());
+  EXPECT_EQ(parsed.hardwareFor(parsed.match[0]).region, ember::contracts::hardware::Region::Dendy);
+  EXPECT_EQ(parsed.hardwareFor(parsed.match[1]).ports.size(), 1U);
+  EXPECT_EQ(parsed.hardwareFor(parsed.match[1]).region, ember::contracts::hardware::Region::Ntsc);
+  EXPECT_TRUE(parsed.hardwareFor(parsed.match[2]).empty());
+}
+
+TEST(ManifestErrors, RejectsBadHardware) {
+  const auto withHardware = [](const std::string& text) {
+    json manifest = full();
+    manifest["hardware"] = json::parse(text);
+    return manifest;
+  };
+  expectInvalid(withHardware(R"({ "cpu": "6502" })"), "manifest.hardware.cpu");
+  expectInvalid(withHardware(R"({ "timing": { "region": "pal" } })"), "region");
+  expectInvalid(withHardware(R"({ "timing": { "region": "ntsc", "frameLines": 312 } })"), "frameLines 只用于 dendy");
+  expectInvalid(withHardware(R"({ "timing": { "region": "dendy", "frameLines": 311 } })"), "frameLines");
+  expectInvalid(withHardware(R"({ "timing": { "region": "dendy", "frameLines": 314 } })"), "frameLines");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200-$42FF" }] })"), "要么都写");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "map": [{ "address": "$4200", "read": "r0" }] }] })"), "要么都写");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200", "map": [{ "address": "$4200" }] }] })"), "read 与 write 至少要写一个");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200", "map": [{ "address": "$4201", "mask": "$FFF0", "read": "r0" }] }] })"), "永远匹配不上");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200", "keymap": {}, "map": [{ "address": "$4200", "read": "r0" }] }] })"), "keymap");
+  expectInvalid(withHardware(R"({ "ports": [{ "id": "tape", "device": "keyboard-subor" }] })"), "不能是 tape");
+  expectInvalid(withHardware(R"({ "ports": [{ "id": "k", "device": "keyboard-subor", "range": "$4200" }] })"), "range");
+  expectInvalid(withHardware(R"({ "ports": [{ "id": "k", "device": "a" }, { "id": "k", "device": "b" }] })"), "设备标识重复：k");
+  expectInvalid(withHardware(R"({ "ports": [{ "id": "k", "device": "a" }], "bus": [{ "id": "k", "device": "b" }] })"), "设备标识重复：k");
+  expectInvalid(withHardware(R"({ "ports": [{ "id": "a", "device": "d" }, { "id": "b", "device": "d" }, { "id": "c", "device": "d" }, { "id": "d", "device": "d" }, { "id": "e", "device": "d" }] })"), "manifest.hardware.ports 最多 4 项");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200-$43FF", "map": [{ "address": "$4200", "read": "r0" }] }, { "id": "b", "device": "d", "range": "$4300", "map": [{ "address": "$4300", "read": "r0" }] }] })"), "的地址范围重叠");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4100-$41FF", "map": [{ "address": "$4100", "read": "r0" }] }] })"), "与 registers 的地址范围重叠");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$8000-$80FF", "map": [{ "address": "$8000", "read": "r0" }] }] })"), "与窗口");
+
+  json manifest = base();
+  manifest["match"] = json::parse(R"([{ "mapper": 7, "profile": "nope" }])");
+  expectInvalid(manifest, "引用了不存在的配置：nope");
+  manifest = base();
+  manifest["profiles"] = json::parse(R"({ "Bad": {} })");
+  expectInvalid(manifest, "profiles 的名字 Bad");
+}
+
+TEST(Manifest, AScriptOnlyDeviceDoesNotTakeCartridgeAddresses) {
+  json manifest = full();
+  manifest["hardware"] = json::parse(R"({ "bus": [{ "id": "fdc", "device": "fdc-upd765" }] })");
+  EXPECT_NO_THROW(static_cast<void>(parseManifest(manifest.dump()))) << "没有地址范围的设备不占卡带地址，不参与重叠检查";
+}
+
 TEST(ManifestErrors, RejectsABadNametableAndTooManyItems) {
   json manifest = base();
   manifest["nametable"] = "diagonal";

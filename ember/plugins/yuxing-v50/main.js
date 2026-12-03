@@ -1,0 +1,67 @@
+/*
+ * ------------------------------------------------------------------------
+ * 名称：main.js
+ * 说明：裕兴 V5.0 学习机的寄存器逻辑：程序页、工作 RAM 页、图案 RAM 页、镜像与位图文字开关。
+ * 作者：sungbin
+ * 邮箱：sungbin@3578.cn
+ * 日期：2026-12-04
+ * 备注：$5500 的译码只看地址位 8-15 与位 0，所以 $5500、$5502 等偶数地址都是它；$5501 单独译码；
+ *       $4800 位 7 为 1 且 $5500 位 7 为 0 时打开位图文字（分带显示用的 $5500 位 7 为 1 时不处理）；
+ *       没有认领的 $4020-$5FFF 读出地址的高字节，$5002 读出 2。键盘、语音、打印机、软驱与光盘尚未接入。
+ * ------------------------------------------------------------------------
+ */
+
+const ROM_MODE_16K = 0x04;
+const MIRROR_HORIZONTAL = 0x08;
+const SPLIT_BANDS = 0x80;
+const TEXT_ENABLE = 0x80;
+/** 16K 页模式下固定在 $C000 的页。 */
+const FIXED_PAGE = 0x27;
+/** 16K 页模式下 $8000 的页号基数，再加上 $8000 写入值的低 3 位。 */
+const LOW_PAGE_BASE = 0x20;
+
+function update(ctx) {
+  const state = ctx.state;
+  const low = ctx.window('prg-8000');
+  const high = ctx.window('prg-c000');
+  if ((state.reg5500 & ROM_MODE_16K) !== 0) {
+    low.setBank(LOW_PAGE_BASE | state.reg8000);
+    high.setBank(FIXED_PAGE);
+  } else {
+    const bank = state.reg4800 & 0x1f;
+    low.setBank(bank * 2);
+    high.setBank(bank * 2 + 1);
+  }
+  ctx.nametable.set((state.reg5500 & MIRROR_HORIZONTAL) !== 0 ? 'horizontal' : 'vertical');
+  ctx.window('pram-6000').setBank(state.reg5500 & 0x03);
+  ctx.window('chr-0000').setBank(state.reg5501 & 0x03);
+  const text = (state.reg4800 & TEXT_ENABLE) !== 0 && (state.reg5500 & SPLIT_BANDS) === 0;
+  ctx.circuit('text').write(0, text ? 1 : 0);
+}
+
+export default {
+  reset(ctx) {
+    ctx.state.reg4800 = 0;
+    ctx.state.reg5500 = 0;
+    ctx.state.reg5501 = 0;
+    ctx.state.reg8000 = 0;
+    update(ctx);
+  },
+  read(ctx, bus, addr) {
+    return addr === 0x5002 ? 2 : addr >> 8;
+  },
+  write(ctx, bus, addr, value) {
+    if (addr >= 0x8000) {
+      if ((ctx.state.reg5500 & ROM_MODE_16K) !== 0) ctx.state.reg8000 = value & 0x07;
+    } else if (addr === 0x4800) {
+      ctx.state.reg4800 = value;
+    } else if ((addr & 0xff01) === 0x5500) {
+      ctx.state.reg5500 = value;
+    } else if (addr === 0x5501) {
+      ctx.state.reg5501 = value;
+    } else {
+      return;
+    }
+    update(ctx);
+  }
+};

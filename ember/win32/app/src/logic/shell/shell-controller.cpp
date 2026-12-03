@@ -116,7 +116,14 @@ void ShellController::toggleFullScreen() { window_.toggleFullScreen(); }
 
 void ShellController::toggleAlwaysOnTop() { window_.toggleAlwaysOnTop(); }
 
-void ShellController::setScreenSize(int multiple) { window_.setScreenSize(multiple); }
+void ShellController::setScreenSize(int multiple) {
+  window_.setScreenSize(multiple);
+  if (state_.get().layout.screenSize == multiple) return;
+  shared::ShellLayout layout = state_.get().layout;
+  layout.screenSize = multiple;
+  state_.updateLayout(layout);
+  changed();
+}
 
 void ShellController::setScreenColor(shared::ScreenColor color) { window_.setScreenColor(color); }
 

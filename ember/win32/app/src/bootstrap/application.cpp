@@ -574,7 +574,10 @@ int runApplication(const shared::LaunchArguments& launch) {
     const double scale = window.root().scale();
     // 画面框左右各避开窗口边框，窗口宽度要多出两条边框，画面框才正好是 524 宽、与高度吻合，上下不留黑边
     const double startWidth = kWindowWidth + 2 * ui::ScreenWidget::edgeInset(view->visibleBorderWidth(), scale);
-    platform::placeWindow(mainWindow, static_cast<int>(std::lround(startWidth * scale)), static_cast<int>(std::lround(kWindowHeight * scale)));
+    // 选过“设置→画面尺寸”的倍数时，按它的大小启动
+    rujian::ui::Size startSize{startWidth, kWindowHeight};
+    if (const auto savedSize = shellState.get().layout.screenSize) startSize = windowSizeForScreen(*savedSize);
+    platform::placeWindow(mainWindow, static_cast<int>(std::lround(startSize.width * scale)), static_cast<int>(std::lround(startSize.height * scale)));
 
     // 窗口模式（全屏、置顶、拖放）与运行画面宿主
     windowControl.onQuit = [window = mainWindow] { PostMessageW(window, WM_CLOSE, 0, 0); };

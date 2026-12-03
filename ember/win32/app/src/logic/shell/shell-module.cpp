@@ -45,16 +45,18 @@ contracts::ShellModule createShellModule(const contracts::ShellStateService& sta
   alwaysOnTop.checked = [](const ShellViewState& view) { return view.alwaysOnTop; };
   module.commands.push_back(std::move(alwaysOnTop));
 
-  // “画面尺寸”子菜单：按下的那一刻把窗口调成相应大小，尺寸不记忆，所以没有对勾；窗口相关的三项排在一组，前面有分隔线
+  // “画面尺寸”子菜单：按下的那一刻把窗口调成相应大小并记住选择，选中的打对勾，取值保存在界面状态里；窗口相关的三项排在一组，前面有分隔线
   ShellMenuItemDefinition screenSizeItem;
   screenSizeItem.menu = "settings";
   screenSizeItem.separatorBefore = true;
-  screenSizeItem.submenu = contracts::ShellSubmenuDefinition{kShellScreenSizeSubmenu, "画面尺寸", [] {
+  screenSizeItem.submenu = contracts::ShellSubmenuDefinition{kShellScreenSizeSubmenu, "画面尺寸", [&state] {
+    const std::optional<int> current = state.get().layout.screenSize;
     std::vector<contracts::ShellSubmenuEntry> entries;
-    for (const int multiple : {1, 2, 3, 4, 5}) {
+    for (int multiple = shared::kMinScreenSize; multiple <= shared::kMaxScreenSize; ++multiple) {
       contracts::ShellSubmenuEntry entry;
       entry.id = std::to_string(multiple) + "x";
       entry.label = entry.id;
+      entry.checked = current == multiple;
       entry.run = [multiple](ShellApi& shell) { shell.setScreenSize(multiple); };
       entries.push_back(std::move(entry));
     }

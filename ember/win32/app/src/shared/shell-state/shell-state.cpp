@@ -102,6 +102,10 @@ ShellState parseShellState(const nlohmann::json& raw) {
       if (color == "green") state.layout.screenColor = ScreenColor::Green;
       else if (color == "color") state.layout.screenColor = ScreenColor::Color;
     }
+    if (layout.contains("screenSize") && layout["screenSize"].is_number_integer()) {
+      const long long multiple = layout["screenSize"].get<long long>();
+      if (multiple >= kMinScreenSize && multiple <= kMaxScreenSize) state.layout.screenSize = static_cast<int>(multiple);
+    }
     if (layout.contains("fileManagerOpen") && layout["fileManagerOpen"].is_boolean()) state.layout.fileManagerOpen = layout["fileManagerOpen"].get<bool>();
     if (layout.contains("keybindings")) state.layout.keybindings = parseKeybindings(layout["keybindings"]);
   }
@@ -117,6 +121,7 @@ nlohmann::json toJson(const ShellState& state) {
                         {"autoCollapseOffPanels", state.layout.autoCollapseOffPanels},
                         {"alwaysOnTop", state.layout.alwaysOnTop},
                         {"screenColor", state.layout.screenColor == ScreenColor::Green ? "green" : "color"},
+                        {"screenSize", state.layout.screenSize ? nlohmann::json(*state.layout.screenSize) : nlohmann::json(nullptr)},
                         {"fileManagerOpen", state.layout.fileManagerOpen},
                         {"keybindings", state.layout.keybindings}};
   return {{"layout", layout},

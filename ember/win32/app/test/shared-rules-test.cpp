@@ -101,6 +101,17 @@ TEST(ShellState, ScreenColorIsSavedAsAWordAndAnythingElseMeansColor) {
   EXPECT_EQ(parseShellState(toJson(state)).layout.screenColor, ScreenColor::Green);
 }
 
+TEST(ShellState, ScreenSizeIsAMultipleFromOneToFiveAndAnythingElseMeansNone) {
+  EXPECT_FALSE(parseShellState(json::object()).layout.screenSize);
+  EXPECT_EQ(parseShellState({{"layout", {{"screenSize", 4}}}}).layout.screenSize, 4);
+  for (const json& broken : {json(0), json(6), json(-1), json(2.5), json("3"), json(nullptr)}) EXPECT_FALSE(parseShellState({{"layout", {{"screenSize", broken}}}}).layout.screenSize);
+  ShellState state;
+  EXPECT_TRUE(toJson(state)["layout"]["screenSize"].is_null());
+  state.layout.screenSize = 2;
+  EXPECT_EQ(toJson(state)["layout"]["screenSize"], 2);
+  EXPECT_EQ(parseShellState(toJson(state)).layout.screenSize, 2);
+}
+
 TEST(ShellState, SerialisesToTheSameFormat) {
   ShellState state;
   state.layout.selectedMachine = "fc";

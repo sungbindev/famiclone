@@ -13,14 +13,21 @@
 
 #include <windows.h>
 
+#include <algorithm>
+
 namespace ember::win32::platform {
 
 void placeWindow(void* window, int width, int height) {
   HWND hwnd = static_cast<HWND>(window);
   RECT area{};
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
-  const int x = area.left + ((area.right - area.left) - width) / 2;
-  const int y = area.top + ((area.bottom - area.top) - height) / 2;
+  const int areaWidth = area.right - area.left;
+  const int areaHeight = area.bottom - area.top;
+  // 放不下时缩到工作区大小，不超出显示器
+  width = std::min(width, areaWidth);
+  height = std::min(height, areaHeight);
+  const int x = area.left + (areaWidth - width) / 2;
+  const int y = area.top + (areaHeight - height) / 2;
   SetWindowPos(hwnd, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 

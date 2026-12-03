@@ -256,7 +256,9 @@ TEST(ShellController, MenusShowNamesShortcutsStatesAndHideEmptyMenus) {
   EXPECT_EQ(menus[2].items[0].items[0].label, "1x");
   EXPECT_EQ(menus[2].items[0].items[3].label, "4x");
   EXPECT_EQ(menus[2].items[0].items[4].label, "5x");
-  EXPECT_FALSE(menus[2].items[0].items[0].checked.has_value());
+  // 没选过画面尺寸时五项都是单选项且没有对勾
+  ASSERT_TRUE(menus[2].items[0].items[0].checked.has_value());
+  EXPECT_FALSE(*menus[2].items[0].items[0].checked);
   EXPECT_EQ(menus[2].items[1].label, "画面色彩");
   EXPECT_FALSE(menus[2].items[1].separatorBefore);
   ASSERT_EQ(menus[2].items[1].items.size(), 2U);
@@ -341,6 +343,24 @@ TEST(ShellController, FullScreenAndTopmostGoThroughTheWindowAndFollowItsState) {
   EXPECT_TRUE(*f.controller->menus()[2].items[2].checked);
   f.controller->setWindowState(true, true);
   EXPECT_EQ(changes, 1);
+}
+
+TEST(ShellController, ScreenSizeIsHandedToTheWindowSavedAndTicked) {
+  Fixture f;
+  const auto sizeMenu = [&f] { return f.controller->menus()[2].items[0]; };
+  f.controller->selectMenuItem("shell.screenSize.3x");
+  ASSERT_EQ(f.window.screenSizes.size(), 1U);
+  EXPECT_EQ(f.window.screenSizes[0], 3);
+  EXPECT_EQ(f.state.get().layout.screenSize, 3);
+  EXPECT_TRUE(*sizeMenu().items[2].checked);
+  EXPECT_FALSE(*sizeMenu().items[0].checked);
+  // 再选别的项，对勾跟着换；重复选同一项不重复保存但仍调整窗口
+  f.controller->selectMenuItem("shell.screenSize.5x");
+  EXPECT_EQ(f.state.get().layout.screenSize, 5);
+  EXPECT_TRUE(*sizeMenu().items[4].checked);
+  EXPECT_FALSE(*sizeMenu().items[2].checked);
+  f.controller->selectMenuItem("shell.screenSize.5x");
+  EXPECT_EQ(f.window.screenSizes.size(), 3U);
 }
 
 TEST(ShellController, ScreenColorMenuFollowsTheSavedStateAndHandsTheChoiceToTheWindow) {

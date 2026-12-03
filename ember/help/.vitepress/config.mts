@@ -29,7 +29,7 @@ const THEME_CLASS_SCRIPT =
 /** 用户可见的文字。 */
 const TEXT = {
   title: 'Ember 帮助文档',
-  description: '面向 NES 与学习机应用开发者的 Ember 模拟器：调试接口、FC Dev 开发工具、插件开发与完整使用手册',
+  description: '面向学习机与 NES 应用开发者的 Ember 模拟器：调试接口、FC Dev 开发工具、插件开发与完整使用手册',
   manual: '使用手册',
   plugin: '插件开发手册',
   debug: '调试接口手册',

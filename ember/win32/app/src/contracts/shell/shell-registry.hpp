@@ -86,7 +86,7 @@ class ShellApi {
   virtual void toggleFullScreen() = 0;
   /** 窗口置顶或取消置顶。 */
   virtual void toggleAlwaysOnTop() = 0;
-  /** 把窗口调成画面为 1 倍、2 倍、3 倍尺寸的大小（电视画面的像素按整数倍显示）；全屏时不处理。 */
+  /** 把窗口调成画面为 1 倍到 5 倍尺寸的大小（电视画面的像素按整数倍显示）；全屏时不处理。 */
   virtual void setScreenSize(int multiple) = 0;
   /** 设置画面色彩（彩色或绿屏）并保存。 */
   virtual void setScreenColor(shared::ScreenColor color) = 0;

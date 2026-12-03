@@ -51,6 +51,7 @@ struct Scene {
 
   explicit Scene(bool withLogo = true) {
     model.current.appName = "Ember";
+    model.current.appDescription = "学习机与 FC 模拟器";
     model.current.buildTime = "2026-11-21 10:00:00";
     model.current.author = "sungbin";
     model.current.email = "sungbin@3578.cn";
@@ -89,6 +90,11 @@ TEST(AboutContent, VersionsShowLoadingFailedAndReadStates) {
 TEST(AboutContent, BuildTimeSitsUnderTheVersionsAtTheTopRight) {
   Scene s;
   EXPECT_EQ(s.content->buildTimeText(), "编译时间 2026-11-21 10:00:00");
+}
+
+TEST(AboutContent, ShowsTheAppDescriptionUnderTheLogo) {
+  Scene s;
+  EXPECT_EQ(s.content->descriptionText(), "学习机与 FC 模拟器");
 }
 
 TEST(AboutContent, ProjectLinkOpensTheProjectThroughTheModel) {

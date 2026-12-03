@@ -4,7 +4,7 @@
     <meta charSet="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <link rel="preload" as="image" href="site/assets/ember-logo.png"/>
-    <meta name="description" content="Ember 模拟器与 FC Dev 开发工具：NES 与学习机的运行、调试，以及 VS Code 扩展与帮助文档。"/><title>Ember 与 FC Dev</title>
+    <meta name="description" content="Ember 模拟器与 FC Dev 开发工具：学习机与 NES 的运行、调试，以及 VS Code 扩展与帮助文档。"/><title>Ember 与 FC Dev</title>
     <link rel="icon" href="site/assets/fcdev-icon.png"/>
     <link rel="stylesheet" href="site/assets/site.css"/>
     <script>(function(){var q=matchMedia('(prefers-color-scheme: dark)'),r=document.documentElement;function a(){r.classList.remove('theme-dark','theme-light');r.classList.add(q.matches?'theme-dark':'theme-light');r.classList.toggle('dark',q.matches)}a();q.addEventListener('change',a)})()</script>
@@ -226,11 +226,11 @@
           <div class="home">
             <section class="hero">
               <div class="hero__text">
-                <p class="kicker">FC · 学习机 · 6502
+                <p class="kicker">学习机 · FC · 6502
                 </p>
                 <h1 class="hero__title">Ember 模拟器与 FC Dev 开发工具
                 </h1>
-                <p class="hero__lead">Ember 运行 NES 卡带与学习机整机，带有调试服务、断点、单步与截图。FC Dev 是配套的 VS Code 扩展，用 cc65 把 C 或汇编构建成程序，并在 Ember 里运行与调试。
+                <p class="hero__lead">Ember 运行学习机整机与 NES 卡带，带有调试服务、断点、单步与截图。FC Dev 是配套的 VS Code 扩展，用 cc65 把 C 或汇编构建成程序，并在 Ember 里运行与调试。
                 </p>
                 <div class="hero__actions"><a class="ui-button ui-button--primary" href="updates/ember/windows/Ember-0.5.2.zip" download="Ember-0.5.2.zip"><span>下载 Ember 0.5.2</span></a><a class="ui-button ui-button--secondary" href="site/manual/start.html"><span>快速开始</span></a><a class="ui-button ui-button--secondary" href="site/fcdev/install.html"><span>FC Dev 手册</span></a>
                 </div>
@@ -266,26 +266,12 @@
                 </p>
                 <h2 class="ui-title">Ember 模拟器
                 </h2>
-                <p class="section-lead">Ember 是 FC 与学习机的模拟器。NES 卡带靠 mapper 插件描述映射，学习机按整机机型运行，两者共用同一套调试服务。
+                <p class="section-lead">Ember 是学习机与 FC 的模拟器。学习机按整机机型运行，NES 卡带靠 mapper 插件描述映射，两者共用同一套调试服务。
                 </p>
               </header>
               <div class="download"><a class="ui-button ui-button--primary" href="updates/ember/windows/Ember-0.5.2.zip" download="Ember-0.5.2.zip"><span>下载 Ember 0.5.2</span></a><span class="download__note">Windows 7 SP1 至 Windows 11（64 位），解压即用，不需要安装。</span>
               </div>
               <div class="feature-grid">
-                <div class="ui-panel feature">
-                  <div class="ui-panel__head">
-                    <div class="ui-panel__heading">
-                      <h3 class="ui-title">运行 NES 卡带
-                      </h3>
-                    </div>
-                  </div>
-                  <div class="ui-scroll-area ui-scrollable-element ui-panel__scroll">
-                    <div class="ui-scroll-area__viewport ui-panel__body">
-                      <p>打开 .nes 文件或直接拖进窗口，按清单匹配 mapper 插件；键位与手柄绑定在“设置→手柄设置”里修改。
-                      </p>
-                    </div>
-                  </div>
-                </div>
                 <div class="ui-panel feature">
                   <div class="ui-panel__head">
                     <div class="ui-panel__heading">
@@ -296,6 +282,20 @@
                   <div class="ui-scroll-area ui-scrollable-element ui-panel__scroll">
                     <div class="ui-scroll-area__viewport ui-panel__body">
                       <p>“机型与 ROM”里列出小霸王、步步高、金字塔、裕兴等学习机，添加 ROM 文件后选择机型即可开机；支持软盘镜像、磁带与打印机。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div class="ui-panel feature">
+                  <div class="ui-panel__head">
+                    <div class="ui-panel__heading">
+                      <h3 class="ui-title">运行 NES 卡带
+                      </h3>
+                    </div>
+                  </div>
+                  <div class="ui-scroll-area ui-scrollable-element ui-panel__scroll">
+                    <div class="ui-scroll-area__viewport ui-panel__body">
+                      <p>打开 .nes 文件或直接拖进窗口，按清单匹配 mapper 插件；键位与手柄绑定在“设置→手柄设置”里修改。
                       </p>
                     </div>
                   </div>

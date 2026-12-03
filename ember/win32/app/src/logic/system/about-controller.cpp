@@ -17,6 +17,7 @@ namespace {
 
 /** 对话框里的固定文字。 */
 constexpr const char* kAppName = "Ember";
+constexpr const char* kAppDescription = "学习机与 FC 模拟器";
 constexpr const char* kAuthor = "sungbin";
 constexpr const char* kEmail = "sungbin@3578.cn";
 constexpr const char* kQq = "46427991";
@@ -60,6 +61,7 @@ std::function<void()> AboutController::attach(contracts::ShellApi& shell) {
 contracts::AboutView AboutController::view() const {
   contracts::AboutView result;
   result.appName = kAppName;
+  result.appDescription = kAppDescription;
   result.versionLoad = load_;
   result.appVersion = appVersion_;
   result.coreVersion = coreVersion_;

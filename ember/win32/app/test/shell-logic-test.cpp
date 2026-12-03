@@ -246,15 +246,16 @@ TEST(ShellController, MenusShowNamesShortcutsStatesAndHideEmptyMenus) {
   EXPECT_TRUE(menus[0].items[1].items.empty());
   EXPECT_EQ(menus[0].items[2].id, "shell.quit");
   EXPECT_TRUE(menus[0].items[2].separatorBefore);
-  // 设置菜单的第一项是“画面尺寸”子菜单（列出 1x、2x、3x，菜单里第一项不画分隔线），
+  // 设置菜单的第一项是“画面尺寸”子菜单（列出 1x 到 5x，菜单里第一项不画分隔线），
   // 后面是“画面色彩”子菜单（彩色、绿屏，选中的打对勾）、“全屏”
   // （快捷键 Ctrl+F11）与“窗口始终置顶”两个勾选项，紧跟前一项
   ASSERT_EQ(menus[2].items.size(), 4U);
   EXPECT_EQ(menus[2].items[0].label, "画面尺寸");
   EXPECT_FALSE(menus[2].items[0].separatorBefore);
-  ASSERT_EQ(menus[2].items[0].items.size(), 3U);
+  ASSERT_EQ(menus[2].items[0].items.size(), 5U);
   EXPECT_EQ(menus[2].items[0].items[0].label, "1x");
-  EXPECT_EQ(menus[2].items[0].items[2].label, "3x");
+  EXPECT_EQ(menus[2].items[0].items[3].label, "4x");
+  EXPECT_EQ(menus[2].items[0].items[4].label, "5x");
   EXPECT_FALSE(menus[2].items[0].items[0].checked.has_value());
   EXPECT_EQ(menus[2].items[1].label, "画面色彩");
   EXPECT_FALSE(menus[2].items[1].separatorBefore);

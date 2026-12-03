@@ -124,6 +124,9 @@ AboutContent::AboutContent(contracts::AboutModel& model, std::unique_ptr<Widget>
   Widget* infoRaw = title->addChild(std::move(info));
   title->setGrow(infoRaw, 1);
   header_ = top->addChild(std::move(title));
+  auto description = std::make_unique<DescriptionRow>();
+  description->setText(view.appDescription);
+  description_ = static_cast<DescriptionRow*>(top->addChild(std::move(description)));
 
   auto facts = std::make_unique<Facts>();
   facts->addFact(kAuthor, view.author);

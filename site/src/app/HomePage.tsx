@@ -14,8 +14,8 @@ import type { LandingView, PageView, ShotView } from './types';
 
 /** 模拟器的功能卡片：标题与说明。 */
 const EMBER_FEATURES = [
-  { title: '运行 NES 卡带', text: '打开 .nes 文件或直接拖进窗口，按清单匹配 mapper 插件；键位与手柄绑定在“设置→手柄设置”里修改。' },
   { title: '学习机整机', text: '“机型与 ROM”里列出小霸王、步步高、金字塔、裕兴等学习机，添加 ROM 文件后选择机型即可开机；支持软盘镜像、磁带与打印机。' },
+  { title: '运行 NES 卡带', text: '打开 .nes 文件或直接拖进窗口，按清单匹配 mapper 插件；键位与手柄绑定在“设置→手柄设置”里修改。' },
   { title: '调试服务', text: '开启后用 WebSocket JSON-RPC 读写内存与寄存器、设置断点与单步、记录指令跟踪、截图。FC Dev 与 Copilot 工具都经它调试。' },
   { title: 'mapper 插件', text: '用清单与脚本描述卡带的存储区与寄存器，插件包安装即用，手册里有测试与排错的方法。' },
   { title: '画面与声音', text: '画面用 Direct3D 11 显示，没有显卡时回退到软件渲染；声音直接输出到系统，支持全屏与窗口置顶。' },
@@ -58,10 +58,10 @@ export function HomePage({ view, landing }: { view: PageView; landing: LandingVi
     <div className="home">
       <section className="hero">
         <div className="hero__text">
-          <p className="kicker">FC · 学习机 · 6502</p>
+          <p className="kicker">学习机 · FC · 6502</p>
           <h1 className="hero__title">Ember 模拟器与 FC Dev 开发工具</h1>
           <p className="hero__lead">
-            Ember 运行 NES 卡带与学习机整机，带有调试服务、断点、单步与截图。FC Dev 是配套的 VS Code 扩展，用 cc65 把 C 或汇编构建成程序，并在 Ember 里运行与调试。
+            Ember 运行学习机整机与 NES 卡带，带有调试服务、断点、单步与截图。FC Dev 是配套的 VS Code 扩展，用 cc65 把 C 或汇编构建成程序，并在 Ember 里运行与调试。
           </p>
           <div className="hero__actions">
             <a className="ui-button ui-button--primary" href={download.href} download={download.file}>
@@ -97,7 +97,7 @@ export function HomePage({ view, landing }: { view: PageView; landing: LandingVi
           <p className="kicker">模拟器</p>
           <Title as="h2">Ember 模拟器</Title>
           <p className="section-lead">
-            Ember 是 FC 与学习机的模拟器。NES 卡带靠 mapper 插件描述映射，学习机按整机机型运行，两者共用同一套调试服务。
+            Ember 是学习机与 FC 的模拟器。学习机按整机机型运行，NES 卡带靠 mapper 插件描述映射，两者共用同一套调试服务。
           </p>
         </header>
         <div className="download">

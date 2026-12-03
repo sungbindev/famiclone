@@ -184,7 +184,7 @@ function readEmberRelease() {
  * @returns {object} 视图
  */
 function homeView(content) {
-  const common = commonView('index.html', content, 'Ember 与 FC Dev', 'Ember 模拟器与 FC Dev 开发工具：NES 与学习机的运行、调试，以及 VS Code 扩展与帮助文档。');
+  const common = commonView('index.html', content, 'Ember 与 FC Dev', 'Ember 模拟器与 FC Dev 开发工具：学习机与 NES 的运行、调试，以及 VS Code 扩展与帮助文档。');
   const shot = (item) => ({ src: hrefFrom('index.html', `${ASSETS_DIR}/shots/${item.file}`), alt: item.alt, caption: item.caption });
   const sectionCount = (id) => content.sections.find((section) => section.id === id).groups.reduce((sum, group) => sum + group.pages.length, 0);
   const release = readEmberRelease();

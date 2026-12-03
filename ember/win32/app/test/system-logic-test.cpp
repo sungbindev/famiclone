@@ -191,6 +191,7 @@ TEST(AboutController, ShowsTheFixedTextsTheBuildTimeAndTheNotices) {
   AboutFixture f;
   const auto view = f.controller.view();
   EXPECT_EQ(view.appName, "Ember");
+  EXPECT_EQ(view.appDescription, "学习机与 FC 模拟器");
   EXPECT_EQ(view.author, "sungbin");
   EXPECT_EQ(view.email, "sungbin@3578.cn");
   EXPECT_EQ(view.qq, "46427991");

@@ -51,7 +51,7 @@ contracts::ShellModule createShellModule(const contracts::ShellStateService& sta
   screenSizeItem.separatorBefore = true;
   screenSizeItem.submenu = contracts::ShellSubmenuDefinition{kShellScreenSizeSubmenu, "画面尺寸", [] {
     std::vector<contracts::ShellSubmenuEntry> entries;
-    for (const int multiple : {1, 2, 3}) {
+    for (const int multiple : {1, 2, 3, 4, 5}) {
       contracts::ShellSubmenuEntry entry;
       entry.id = std::to_string(multiple) + "x";
       entry.label = entry.id;

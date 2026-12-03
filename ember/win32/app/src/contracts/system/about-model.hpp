@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：about-model.hpp
- * 说明：“关于 Ember”对话框的模型：应用名称、版本与核心版本（读取状态）、编译时间、作者、邮箱、QQ、主页地址、项目地址、许可证与第三方依赖清单，以及用户的操作（打开主页地址、打开项目地址）。
+ * 说明：“关于 Ember”对话框的模型：应用名称、应用描述、版本与核心版本（读取状态）、编译时间、作者、邮箱、QQ、主页地址、项目地址、许可证与第三方依赖清单，以及用户的操作（打开主页地址、打开项目地址）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
@@ -36,6 +36,8 @@ enum class AboutVersionLoad { Loading, Ready, Failed };
 /** 关于对话框此刻要显示的内容。 */
 struct AboutView {
   std::string appName;
+  /** 应用描述，显示在标志下面。 */
+  std::string appDescription;
   AboutVersionLoad versionLoad{AboutVersionLoad::Loading};
   std::string appVersion;
   std::string coreVersion;

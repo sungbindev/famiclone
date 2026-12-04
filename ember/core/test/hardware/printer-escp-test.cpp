@@ -190,6 +190,22 @@ TEST(PrinterEscp, NineNeedleBitmapDrawsColumnsAtTheirPhysicalSpacingAndIsOutputO
   EXPECT_FALSE(bench.printer.pageHasContent());
 }
 
+TEST(PrinterEscp, AnEightPinBitmapOnATwentyFourPinPrinterFiresThreePinsPerDotSoStrokesAreSolid) {
+  Bench nine;
+  nine.reset();
+  nine.send({0x1B, '*', 0, 1, 0, 0xC0});  /* 上面两个点，9 针机针距 10 像素 */
+  const hw::PrintedPage& ninePage = nine.firstPage();
+  EXPECT_TRUE(ink(ninePage, LEFT, TOP));
+  EXPECT_TRUE(ink(ninePage, LEFT, TOP + 10));
+  Bench twentyFour;
+  twentyFour.output.chosen = hw::PrinterModel::TwentyFourPin;
+  twentyFour.reset();
+  twentyFour.send({0x1B, '*', 0, 1, 0, 0xC0});  /* 同样的两个点，24 针机的 8 针位图针距 12 像素 */
+  const hw::PrintedPage& page = twentyFour.firstPage();
+  for (int y = 0; y <= 12 + 8; ++y) EXPECT_TRUE(ink(page, LEFT, TOP + y)) << "每个点用 3 根针（隔 4 像素）打，纵向连成实心：" << y;
+  EXPECT_FALSE(ink(page, LEFT, TOP + 12 + 8 + 6)) << "第三个点没有打";
+}
+
 TEST(PrinterEscp, ANinePinDotIsLargerThanATwentyFourPinDot) {
   Bench nine;
   nine.reset();
@@ -198,7 +214,7 @@ TEST(PrinterEscp, ANinePinDotIsLargerThanATwentyFourPinDot) {
   Bench twentyFour;
   twentyFour.output.chosen = hw::PrinterModel::TwentyFourPin;
   twentyFour.reset();
-  twentyFour.dot();
+  twentyFour.send({0x1B, '*', 32, 1, 0, 0x80, 0, 0});  /* 24 针位图里只打最上面一根针 */
   const hw::PrintedPage& page = twentyFour.firstPage();
   EXPECT_EQ(nineCount, 57) << "半径约 4.2 像素的圆点";
   EXPECT_EQ(inkCount(page), 21) << "半径约 2.7 像素的圆点";

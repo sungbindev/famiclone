@@ -611,8 +611,12 @@ void PrinterEscp::drawBits(std::uint8_t data) {
   /* 超出可打印宽度的列丢弃。 */
   if (pageOpen_ && pen_.x < printableWidth()) {
     const int firstPin = pen_.byteInColumn * 8;
+    /* 24 针机的 8 针位图：每个点用相邻的 3 根针一起打，8 位正好占满针头，纵向连成实心。 */
+    const int pinsPerDot = twentyFourPin() && pen_.pins == 8 ? 3 : 1;
+    const int stepInDot = pen_.pinStep / pinsPerDot;
     for (int bit = 0; bit < 8; ++bit) {
-      if ((data & (0x80 >> bit)) != 0) dot(LEFT_MARGIN + pen_.x, TOP_MARGIN + pen_.y + (firstPin + bit) * pen_.pinStep);
+      if ((data & (0x80 >> bit)) == 0) continue;
+      for (int part = 0; part < pinsPerDot; ++part) dot(LEFT_MARGIN + pen_.x, TOP_MARGIN + pen_.y + (firstPin + bit) * pen_.pinStep + part * stepInDot);
     }
   }
   if (++pen_.byteInColumn >= pen_.pins / 8) {

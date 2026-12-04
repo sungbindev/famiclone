@@ -21,7 +21,7 @@
 
 #include "contracts/hardware/machine-debugger.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 调用跟踪。 */
 class CallTracker {
@@ -92,4 +92,4 @@ class CallTracker {
   std::optional<contracts::hardware::ProfileReport> stopped_;
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

@@ -8,11 +8,11 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/event-log.hpp"
+#include "logic/machine-debug/event-log.hpp"
 
 #include <algorithm>
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -47,4 +47,4 @@ hw::EventLogOutput EventLog::output(std::optional<std::uint64_t> fromFrame, std:
   return output;
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

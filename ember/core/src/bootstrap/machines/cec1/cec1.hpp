@@ -30,7 +30,7 @@
 #include "bootstrap/machines/cec1/cec1-board.hpp"
 #include "bootstrap/machines/common/z80-card.hpp"
 #include "bootstrap/machines/common/hanzi-card.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/machine.hpp"
 #include "logic/hardware/apu-2a03/apu-2a03.hpp"

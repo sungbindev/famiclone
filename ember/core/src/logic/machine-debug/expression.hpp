@@ -21,7 +21,7 @@
 #include "contracts/hardware/cpu.hpp"
 #include "contracts/hardware/ppu.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 表达式求值时能读到的主机状态。 */
 class ExpressionContext {
@@ -93,4 +93,4 @@ class Expression {
   int root_{-1};
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

@@ -22,9 +22,9 @@
 #include "contracts/hardware/access-probe.hpp"
 #include "contracts/hardware/cpu.hpp"
 #include "contracts/hardware/machine-debugger.hpp"
-#include "logic/hardware/debug/cpu-disassembler.hpp"
+#include "logic/machine-debug/cpu-disassembler.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 记录表。 */
 class RecorderTable {
@@ -102,4 +102,4 @@ class RecorderTable {
   std::uint64_t lastCycles_{0};
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

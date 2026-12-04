@@ -71,14 +71,28 @@ TEST(KeyboardSubor, FourMoveToTheNextPositionAndSixFlipsTheHalf) {
   EXPECT_EQ(downKeys(keyboard.read()), 0b0010U) << "位置 2 的前半边";
 }
 
-TEST(KeyboardSubor, ThePositionWrapsToZeroAfterThirteen) {
+TEST(KeyboardSubor, ThePositionWrapsToPositionOneAfterThirteen) {
   KeyboardSubor keyboard;
   keyboard.setKey("Backquote", true); /* 位置 13 前半边第 1 个键 */
-  keyboard.write(0x05);
-  for (int step = 0; step < 13; ++step) keyboard.write(0x04);
-  EXPECT_EQ(downKeys(keyboard.read()), 0b0001U) << "位置 13：13 次 $04 之后在前半边";
+  keyboard.setKey("Digit4", true);    /* 位置 1 前半边第 1 个键 */
+  EXPECT_EQ(downKeys(readAt(keyboard, 13, true)), 0b0001U);
+  keyboard.write(0x06);
   keyboard.write(0x04);
-  EXPECT_EQ(keyboard.read(), RELEASED) << "回到位置 0";
+  EXPECT_EQ(downKeys(keyboard.read()), 0b0001U) << "位置 13 的后半边之后，$04 回到位置 1 的前半边";
+}
+
+TEST(KeyboardSubor, WritingSixBeforeFourStillStepsOnTheFallingEdgeOfBitOne) {
+  KeyboardSubor keyboard;
+  keyboard.setKey("Space", true); /* 位置 9 前半边第 4 个键 */
+  keyboard.write(0x05);
+  for (int step = 0; step < 8; ++step) {
+    keyboard.write(0x06);
+    keyboard.write(0x04);
+  }
+  EXPECT_EQ(downKeys(keyboard.read()), 0b1000U) << "先 $06 再 $04，每一对让位置加 1，回到前半边";
+  keyboard.write(0x06);
+  keyboard.write(0x04);
+  EXPECT_EQ(downKeys(keyboard.read()), 0b0000U) << "再一对到位置 10 的前半边";
 }
 
 TEST(KeyboardSubor, APressedKeyClearsItsBitInThePositionAndHalfItSitsIn) {

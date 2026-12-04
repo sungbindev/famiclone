@@ -8,7 +8,7 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/expression.hpp"
+#include "logic/machine-debug/expression.hpp"
 
 #include <string>
 #include <utility>
@@ -16,7 +16,7 @@
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -377,4 +377,4 @@ std::optional<std::int64_t> Expression::evaluateNode(int index, const Expression
   return std::nullopt;
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

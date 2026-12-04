@@ -39,7 +39,7 @@
 #include "bootstrap/hardware/input-port.hpp"
 #include "bootstrap/hardware/mouse-motion.hpp"
 #include "bootstrap/hardware/ports/tape-port.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/hardware/speech-unit.hpp"
 #include "bootstrap/machines/yuxing/yuxing-board.hpp"

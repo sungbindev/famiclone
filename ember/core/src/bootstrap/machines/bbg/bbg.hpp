@@ -38,7 +38,7 @@
 #include "bootstrap/hardware/speech-unit.hpp"
 #include "bootstrap/machines/bbg/bbg-board.hpp"
 #include "bootstrap/machines/bbg/bbg-input-lines.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/interrupt-sink.hpp"

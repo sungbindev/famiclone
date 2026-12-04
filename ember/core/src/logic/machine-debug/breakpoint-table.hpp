@@ -20,9 +20,9 @@
 
 #include "contracts/hardware/access-probe.hpp"
 #include "contracts/hardware/machine-debugger.hpp"
-#include "logic/hardware/debug/expression.hpp"
+#include "logic/machine-debug/expression.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 断点表。 */
 class BreakpointTable final : public contracts::hardware::AccessProbe {
@@ -107,4 +107,4 @@ class BreakpointTable final : public contracts::hardware::AccessProbe {
   std::optional<contracts::hardware::BreakpointHit> pending_;
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

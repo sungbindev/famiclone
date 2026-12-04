@@ -8,14 +8,14 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/code-data-log.hpp"
+#include "logic/machine-debug/code-data-log.hpp"
 
 #include <utility>
 
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -39,4 +39,4 @@ void CodeDataLog::onInstruction(const hw::CpuRegisters& registers, const PeekFun
   else if (code.flow == Flow::Jump || (code.flow == Flow::Branch && code.taken)) mark(code.target, hw::CDL_JUMP_TARGET);
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

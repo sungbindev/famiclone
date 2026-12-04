@@ -31,7 +31,7 @@
 #include "bootstrap/hardware/fdc-unit.hpp"
 #include "bootstrap/hardware/mouse-motion.hpp"
 #include "bootstrap/machines/bung/bung-board.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/hardware/speech-unit.hpp"
 #include "contracts/hardware/floppy-activity.hpp"

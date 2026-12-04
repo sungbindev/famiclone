@@ -34,7 +34,7 @@
 
 #include "bootstrap/hardware/input-port.hpp"
 #include "bootstrap/hardware/ports/keyboard-lines.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/pyramid/pyramid-board.hpp"
 #include "contracts/hardware/floppy-activity.hpp"

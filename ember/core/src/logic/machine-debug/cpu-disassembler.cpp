@@ -8,12 +8,12 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/cpu-disassembler.hpp"
+#include "logic/machine-debug/cpu-disassembler.hpp"
 
 #include <cstdio>
 #include <string_view>
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -190,4 +190,4 @@ Disassembly disassemble(std::uint16_t pc, const hw::CpuRegisters& registers, con
   return result;
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

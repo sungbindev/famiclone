@@ -15,6 +15,9 @@
  *       位置 10 的前半边没有键，后半边的第 1 个键恒为按下（“扩展键盘”标志，见 Layout）；
  *       固件每个位置先写 $04 读前半边，再写 $06 读后半边，
  *       位置 9 之后多发一对 $04、$06 跳过位置 10；
+ *       完整接线（Full、FullAltAtPause）按两条线的边沿扫描：位 0 由 1 变 0 回到位置 1 的前半边，
+ *       位 1 由 1 变 0 位置加 1（过了位置 13 回到位置 1），位 1 为 1 时读后半边，
+ *       所以固件先写 $06 再写 $04 也能扫描（每一对让位置加 1，读到的是前半边）；
  *       小霸王键位表：空格键接在位置 9 与位置 13 两处，按下时两处同时为按下，Ctrl、Alt 只接左边的；
  *       步步高键位表：左右两个 Shift、Ctrl、Alt 各对应同一个键，Enter 与小键盘的 Enter 是同一个键；
  *       本模块只管矩阵与键位，不挂总线，由主机装配或卡带设备接到 $4016、$4017。
@@ -90,6 +93,8 @@ class KeyboardSubor final {
  private:
   /** 重新由按下的键位算出矩阵。 */
   void rebuildMatrix();
+  /** 完整接线的扩描：位 0 下降沿回到位置 1 的前半边，位 1 下降沿位置加 1。 */
+  void writeByEdges(std::uint8_t value);
   /** 当前接线下最后一个有键的扫描位置。 */
   [[nodiscard]] unsigned lastPosition() const;
 
@@ -110,6 +115,12 @@ class KeyboardSubor final {
   unsigned position_{0};
   /** 当前是否在前半边。 */
   bool firstHalf_{false};
+  /** 完整接线：上一次写入的位 0（位置计数回到起点要看它的下降沿）。 */
+  bool strobe_{false};
+  /** 完整接线：上一次写入的位 1，为 1 时读后半边。 */
+  bool halfLineHigh_{false};
+  /** 完整接线：当前行，从 0 计，对应位置为行号加 1。 */
+  unsigned row_{0};
 };
 
 }  /* namespace ember::logic::hardware */

@@ -12,11 +12,11 @@
 #pragma once
 
 #include "contracts/hardware/access-probe.hpp"
-#include "logic/hardware/debug/breakpoint-table.hpp"
-#include "logic/hardware/debug/event-log.hpp"
-#include "logic/hardware/debug/recorder-table.hpp"
+#include "logic/machine-debug/breakpoint-table.hpp"
+#include "logic/machine-debug/event-log.hpp"
+#include "logic/machine-debug/recorder-table.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 探针分发。 */
 class ProbeHub final : public contracts::hardware::AccessProbe {
@@ -66,4 +66,4 @@ class ProbeHub final : public contracts::hardware::AccessProbe {
   bool recordingSuspended_{false};
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

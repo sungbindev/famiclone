@@ -18,8 +18,8 @@ namespace ember::logic::hardware {
 namespace {
 
 /* 写 $4016 的值：位 2 为 1 才是扫描控制。 */
-constexpr std::uint8_t BIT_SCAN = 0x04;
-constexpr std::uint8_t SCAN_RESET = 0x05;
+constexpr std::uint8_t BIT_SCAN = 0x04;constexpr std::uint8_t BIT_STROBE = 0x01;
+constexpr std::uint8_t BIT_HALF = 0x02;constexpr std::uint8_t SCAN_RESET = 0x05;
 constexpr std::uint8_t SCAN_NEXT_POSITION = 0x04;
 constexpr std::uint8_t SCAN_TOGGLE_HALF = 0x06;
 
@@ -131,11 +131,37 @@ void KeyboardSubor::setLayout(Layout layout, bool altAtEnd) {
 void KeyboardSubor::reset() {
   position_ = 0;
   firstHalf_ = false;
+  strobe_ = false;
+  halfLineHigh_ = false;
+  row_ = 0;
+}
+
+/**
+ * 完整接线按两条线的边沿扩描：位 0 从 1 变 0 回到位置 1 的前半边，位 1 从 1 变 0 位置加 1
+ * （过了位置 13 回到位置 1），位 1 为 1 时读后半边。固件先写 $04 再写 $06 与先写 $06 再写 $04
+ * 都能扩描，后一种不会先让位置加 1。
+ */
+void KeyboardSubor::writeByEdges(std::uint8_t value) {
+  const bool strobe = (value & BIT_STROBE) != 0;
+  if (strobe_ && !strobe) {
+    row_ = 0;
+    halfLineHigh_ = false;
+  }
+  strobe_ = strobe;
+  const bool wasHigh = halfLineHigh_;
+  halfLineHigh_ = (value & BIT_HALF) != 0;
+  if (wasHigh && !halfLineHigh_) row_ = (row_ + 1) % POSITIONS;
+  position_ = row_ + 1;
+  firstHalf_ = !halfLineHigh_;
 }
 
 /** 写 $4016：$05 回到起点，$04 位置加 1 并翻转半边（过了最后一个位置回到 0），$06 只翻转半边。 */
 void KeyboardSubor::write(std::uint8_t value) {
   if ((value & BIT_SCAN) == 0) return;
+  if (layout_ == Layout::Full || layout_ == Layout::FullAltAtPause) {
+    writeByEdges(value);
+    return;
+  }
   if (value == SCAN_RESET) {
     firstHalf_ = false;
     position_ = 0;

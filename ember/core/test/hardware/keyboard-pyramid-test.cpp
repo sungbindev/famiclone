@@ -286,6 +286,25 @@ TEST(KeyboardPyramid, KingwonCannotReadPastRowNine) {
   EXPECT_EQ(readOnes(keyboard), 0b11111111U) << "第 10 行读不到键，位 1 恒为 1";
 }
 
+TEST(KeyboardPyramid, ZechengKeypadDigitsShareThePositionsOfTheCursorAndEditKeys) {
+  KeyboardPyramid keyboard(Protocol::Zecheng);
+  struct Case {
+    const char* code;
+    int row;
+    unsigned column;
+  };
+  const Case cases[] = {{"Numpad1", 6, 0}, {"Numpad4", 6, 1}, {"Numpad7", 6, 2}, {"Numpad3", 7, 0},       {"Numpad6", 7, 1},
+                        {"Numpad9", 7, 2}, {"Numpad2", 7, 4}, {"Numpad8", 7, 6}, {"Numpad0", 8, 4},       {"NumpadDecimal", 8, 0}};
+  for (const Case& item : cases) {
+    keyboard.releaseAll();
+    ASSERT_TRUE(keyboard.setKey(item.code, true)) << item.code;
+    keyboard.write(0x05);
+    for (int row = 0; row < item.row; ++row) keyboard.write(0x03);
+    keyboard.write(0x02);
+    EXPECT_EQ(readOnes(keyboard), 1U << item.column) << item.code;
+  }
+}
+
 TEST(KeyboardPyramid, ZechengModifiersShareOneKey) {
   KeyboardPyramid keyboard(Protocol::Zecheng);
   EXPECT_TRUE(keyboard.setKey("ShiftRight", true));

@@ -31,7 +31,7 @@
 #include <vector>
 
 #include "bootstrap/machines/apple2/apple2-board.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/z80-card.hpp"
 #include "bootstrap/machines/common/hanzi-card.hpp"
 #include "contracts/hardware/floppy-activity.hpp"

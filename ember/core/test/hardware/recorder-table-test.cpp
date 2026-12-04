@@ -25,8 +25,8 @@
 #include "contracts/hardware/hardware-error.hpp"
 #include "logic/hardware/bus/mapped-bus.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
-#include "logic/hardware/debug/code-data-log.hpp"
-#include "logic/hardware/debug/recorder-table.hpp"
+#include "logic/machine-debug/code-data-log.hpp"
+#include "logic/machine-debug/recorder-table.hpp"
 #include "logic/hardware/lines/wired-or-line.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
 #include "shared/errors/core-error.hpp"
@@ -38,7 +38,7 @@
 namespace {
 
 namespace hw = ember::contracts::hardware;
-using ember::logic::hardware::RecorderTable;
+using ember::logic::machine_debug::RecorderTable;
 
 constexpr std::size_t NES_HEADER_SIZE = 16;
 constexpr std::size_t PRG_SIZE = 16 * 1024;
@@ -275,8 +275,8 @@ TEST(Disassembler, ReportsFlowTargetsBranchOutcomeAndTheMemoryOperand) {
     for (const std::uint8_t byte : bytes) memory.bytes[address++] = byte;
   };
   const auto peek = [&memory](std::uint16_t address) { return memory.peek(address); };
-  using ember::logic::hardware::Flow;
-  using ember::logic::hardware::disassemble;
+  using ember::logic::machine_debug::Flow;
+  using ember::logic::machine_debug::disassemble;
 
   // 条件分支：BNE $0312，Z 清零时成立，置位时不成立
   put(0x300, {0xD0, 0x10});
@@ -337,7 +337,7 @@ TEST(CodeDataLog, MarksCodeDataJumpTargetsAndSubroutineEntriesInThePrgOnly) {
   // $8000: LDA $8100、JSR $8200、BNE $800A（Z 清零，成立）
   put(0x8000, {0xAD, 0x00, 0x81, 0x20, 0x00, 0x82, 0xD0, 0x02});
   const auto peek = [&memory](std::uint16_t address) { return memory.peek(address); };
-  ember::logic::hardware::CodeDataLog log;
+  ember::logic::machine_debug::CodeDataLog log;
   EXPECT_FALSE(log.exists());
   log.start(0x4000, [](std::uint16_t address) -> std::optional<std::size_t> {
     if (address < 0x8000 || address > 0xBFFF) return std::nullopt;

@@ -28,7 +28,7 @@
 #include "bootstrap/hardware/input-port.hpp"
 #include "bootstrap/hardware/ports/keyboard-lines.hpp"
 #include "bootstrap/hardware/ports/tape-port.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/floppy-bay.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "contracts/hardware/cartridge-device.hpp"

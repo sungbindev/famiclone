@@ -18,9 +18,9 @@
 
 #include "contracts/hardware/cpu.hpp"
 #include "contracts/hardware/machine-debugger.hpp"
-#include "logic/hardware/debug/cpu-disassembler.hpp"
+#include "logic/machine-debug/cpu-disassembler.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 代码与数据标记。 */
 class CodeDataLog {
@@ -55,4 +55,4 @@ class CodeDataLog {
   contracts::hardware::CdlResolver resolver_;
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

@@ -86,7 +86,11 @@ constexpr KeyPosition PYRAMID_KEYS[] = {
     {"ArrowDown", 11, 5}, {"ArrowRight", 11, 6}, {"ArrowUp", 11, 7},
     {"PrintScreen", 12, 3}, {"ScrollLock", 12, 4}, {"PageUp", 12, 5}, {"Home", 12, 6}, {"Pause", 12, 7}};
 
-/** 泽诚与金旺写法的键位表：11 行 8 列，第 9、10 行是功能键与小键盘的运算键。 */
+/**
+ * 泽诚与金旺写法的键位表：11 行 8 列，第 9、10 行是功能键与小键盘的运算键；
+ * 这种键盘的小键盘数字与光标键、编辑键是同一组键（程序把它们当作数字或光标），
+ * 所以小键盘数字与小数点接在光标键、编辑键的位置，和已有的 Numpad5 一样。
+ */
 constexpr KeyPosition ZECHENG_KEYS[] = {
     {"KeyZ", 0, 0}, {"KeyA", 0, 1}, {"KeyQ", 0, 2}, {"Digit1", 0, 3}, {"ShiftLeft", 0, 4}, {"ShiftRight", 0, 4},
     {"CapsLock", 0, 5}, {"Tab", 0, 6}, {"Backquote", 0, 7},
@@ -109,7 +113,9 @@ constexpr KeyPosition ZECHENG_KEYS[] = {
     {"F8", 9, 0}, {"F7", 9, 1}, {"F6", 9, 2}, {"F5", 9, 3}, {"F4", 9, 4}, {"F3", 9, 5}, {"F2", 9, 6},
     {"F1", 9, 7},
     {"NumpadAdd", 10, 0}, {"NumpadSubtract", 10, 1}, {"NumpadMultiply", 10, 2}, {"NumpadDivide", 10, 3},
-    {"F12", 10, 4}, {"F11", 10, 5}, {"F10", 10, 6}, {"F9", 10, 7}};
+    {"F12", 10, 4}, {"F11", 10, 5}, {"F10", 10, 6}, {"F9", 10, 7},
+    {"Numpad1", 6, 0}, {"Numpad4", 6, 1}, {"Numpad7", 6, 2}, {"Numpad3", 7, 0}, {"Numpad6", 7, 1},
+    {"Numpad9", 7, 2}, {"Numpad2", 7, 4}, {"Numpad8", 7, 6}, {"Numpad0", 8, 4}, {"NumpadDecimal", 8, 0}};
 
 /** 扫描写法用的键位表。 */
 std::span<const KeyPosition> keyTable(KeyboardPyramid::Protocol protocol) {

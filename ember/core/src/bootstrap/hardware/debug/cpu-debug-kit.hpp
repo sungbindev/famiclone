@@ -24,14 +24,14 @@
 #include "contracts/hardware/machine-debugger.hpp"
 #include "logic/hardware/bus/mapped-bus.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
-#include "logic/hardware/debug/breakpoint-table.hpp"
-#include "logic/hardware/debug/call-tracker.hpp"
-#include "logic/hardware/debug/code-data-log.hpp"
-#include "logic/hardware/debug/cpu-disassembler.hpp"
-#include "logic/hardware/debug/event-log.hpp"
-#include "logic/hardware/debug/expression.hpp"
-#include "logic/hardware/debug/probe-hub.hpp"
-#include "logic/hardware/debug/recorder-table.hpp"
+#include "logic/machine-debug/breakpoint-table.hpp"
+#include "logic/machine-debug/call-tracker.hpp"
+#include "logic/machine-debug/code-data-log.hpp"
+#include "logic/machine-debug/cpu-disassembler.hpp"
+#include "logic/machine-debug/event-log.hpp"
+#include "logic/machine-debug/expression.hpp"
+#include "logic/machine-debug/probe-hub.hpp"
+#include "logic/machine-debug/recorder-table.hpp"
 
 namespace ember::bootstrap {
 
@@ -116,7 +116,7 @@ class CpuDebugKit final : private contracts::hardware::InterruptObserver, privat
 
    private:
     CpuDebugKit& kit_;
-    logic::hardware::ProbeHub::Suspension before_;
+    logic::machine_debug::ProbeHub::Suspension before_;
   };
 
   // ------------------------------------------------ MachineDebugger 里与 CPU 总线相关的部分
@@ -155,7 +155,7 @@ class CpuDebugKit final : private contracts::hardware::InterruptObserver, privat
 
  private:
   /** 断点条件求值时读主机状态。 */
-  class Context final : public logic::hardware::ExpressionContext {
+  class Context final : public logic::machine_debug::ExpressionContext {
    public:
     explicit Context(const CpuDebugKit& kit) : kit_(kit) {}
     [[nodiscard]] contracts::hardware::CpuRegisters registers() const override { return kit_.cpu_.registers(); }
@@ -195,15 +195,15 @@ class CpuDebugKit final : private contracts::hardware::InterruptObserver, privat
   logic::hardware::CpuAddressBus& bus_;
   logic::hardware::Cpu6502& cpu_;
   Context context_;
-  logic::hardware::BreakpointTable breakpoints_;
+  logic::machine_debug::BreakpointTable breakpoints_;
   /** 无副作用地读 CPU 总线。 */
-  logic::hardware::PeekFunction peek_;
-  logic::hardware::RecorderTable recorders_;
-  logic::hardware::EventLog events_;
+  logic::machine_debug::PeekFunction peek_;
+  logic::machine_debug::RecorderTable recorders_;
+  logic::machine_debug::EventLog events_;
   EventProbe eventProbe_;
-  logic::hardware::ProbeHub probeHub_;
-  logic::hardware::CodeDataLog cdl_;
-  logic::hardware::CallTracker tracker_;
+  logic::machine_debug::ProbeHub probeHub_;
+  logic::machine_debug::CodeDataLog cdl_;
+  logic::machine_debug::CallTracker tracker_;
   VideoPositionFunction position_;
   /** 刚命中执行断点的地址：下一次运行先越过它，不再重复命中。 */
   std::optional<std::uint16_t> skipExecuteAt_;

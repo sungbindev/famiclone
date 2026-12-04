@@ -8,14 +8,14 @@
  * ------------------------------------------------------------------------
  */
 
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 
 #include <cstdio>
 #include <string>
 #include <utility>
 
 #include "contracts/hardware/hardware-error.hpp"
-#include "logic/hardware/debug/io-address.hpp"
+#include "logic/machine-debug/io-address.hpp"
 #include "shared/errors/core-error.hpp"
 
 namespace ember::bootstrap {
@@ -182,7 +182,7 @@ std::vector<hw::DisassembledInstruction> CpuDebugKit::disassemble(std::uint16_t 
   const hw::CpuRegisters registers = cpu_.registers();
   std::uint16_t pc = address;
   for (std::uint32_t index = 0; index < count; ++index) {
-    const logic::hardware::Disassembly code = logic::hardware::disassemble(pc, registers, peek_);
+    const logic::machine_debug::Disassembly code = logic::machine_debug::disassemble(pc, registers, peek_);
     std::string bytes;
     for (std::uint8_t offset = 0; offset < code.length; ++offset) {
       char text[4];
@@ -223,7 +223,7 @@ std::optional<hw::EventLogOutput> CpuDebugKit::eventLog(std::optional<std::uint6
 }
 
 void CpuDebugKit::recordAccessEvent(hw::AccessKind kind, std::uint16_t address, std::uint8_t value) {
-  if (!logic::hardware::isIoAddress(kind, address)) return;
+  if (!logic::machine_debug::isIoAddress(kind, address)) return;
   const hw::VideoPosition position = currentPosition();
   hw::DebugEvent event;
   event.frame = position.frame;

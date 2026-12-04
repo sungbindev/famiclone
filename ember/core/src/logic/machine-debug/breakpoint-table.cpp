@@ -8,7 +8,7 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/breakpoint-table.hpp"
+#include "logic/machine-debug/breakpoint-table.hpp"
 
 #include <algorithm>
 #include <string>
@@ -16,7 +16,7 @@
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -146,4 +146,4 @@ void BreakpointTable::onAccess(hw::AccessKind kind, std::uint16_t address, std::
   }
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

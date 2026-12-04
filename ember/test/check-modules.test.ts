@@ -163,7 +163,7 @@ describe('checkProject', () => {
       'core/src/bootstrap/machines/common/relay.hpp：机型 common 只能包含自己目录与 common 里的文件，不能包含 bootstrap/machines/fc/fc.hpp',
       'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含自己目录与 common 里的文件，不能包含 bootstrap/machines/sb2000/sb2000.hpp',
       'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含自己目录与 common 里的文件，不能包含 bootstrap/machines/machine-catalog.hpp',
-      'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含硬件契约、硬件模块、shared、bootstrap/hardware 与 platform 的抽象，不能包含 logic/runtime/runtime.hpp'
+      'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含硬件契约、硬件模块、机器内部的调试工具、shared、bootstrap/hardware 与 platform 的抽象，不能包含 logic/runtime/runtime.hpp'
     ]);
   });
 
@@ -178,8 +178,27 @@ describe('checkProject', () => {
       'core/src/bootstrap/modules/runtime.cpp': '\n'
     });
     expect(checkProject(root).errors).toEqual([
-      'core/src/bootstrap/hardware/catalog.hpp：bootstrap/hardware 只能包含硬件契约、硬件模块、shared、platform 的抽象与自己目录里的文件，不能包含 bootstrap/machines/fc/fc.hpp',
-      'core/src/bootstrap/hardware/catalog.hpp：bootstrap/hardware 只能包含硬件契约、硬件模块、shared、platform 的抽象与自己目录里的文件，不能包含 logic/runtime/runtime.hpp'
+      'core/src/bootstrap/hardware/catalog.hpp：bootstrap/hardware 只能包含硬件契约、硬件模块、机器内部的调试工具、shared、platform 的抽象与自己目录里的文件，不能包含 bootstrap/machines/fc/fc.hpp',
+      'core/src/bootstrap/hardware/catalog.hpp：bootstrap/hardware 只能包含硬件契约、硬件模块、机器内部的调试工具、shared、platform 的抽象与自己目录里的文件，不能包含 logic/runtime/runtime.hpp'
+    ]);
+  });
+
+  it('logic/machine-debug 不登记，机型与 bootstrap/hardware 可以包含它，它只能包含硬件契约、shared 与自己，业务模块不能包含它', () => {
+    const root = createProject({
+      'core/src/contracts/hardware/access-probe.hpp': '#pragma once\n',
+      'core/src/logic/hardware/cpu-6502/cpu.hpp': '#pragma once\n',
+      'core/src/logic/runtime/runtime.hpp': '#include "logic/machine-debug/breakpoints.hpp"\n',
+      'core/src/logic/machine-debug/expression.hpp': '#include "contracts/hardware/access-probe.hpp"\n',
+      'core/src/logic/machine-debug/breakpoints.hpp': '#include "logic/machine-debug/expression.hpp"\n#include "logic/hardware/cpu-6502/cpu.hpp"\n',
+      'core/src/bootstrap/hardware/debug/kit.hpp': '#include "logic/machine-debug/breakpoints.hpp"\n',
+      'core/src/bootstrap/machines/fc/fc.hpp': '#include "logic/machine-debug/breakpoints.hpp"\n#include "bootstrap/hardware/debug/kit.hpp"\n',
+      'core/src/bootstrap/module-list.cpp': '{"runtime", registerRuntime},\n',
+      'core/src/bootstrap/modules/runtime.cpp': '\n'
+    });
+    expect(checkProject(root).errors).toEqual([
+      'core/src/logic/machine-debug/breakpoints.hpp：logic/machine-debug 只能包含硬件契约、shared、platform 的抽象与自己目录里的文件，不能包含 logic/hardware/cpu-6502/cpu.hpp',
+      'core/src/logic/machine-debug/breakpoints.hpp：模块 machine-debug 只能引用模块 hardware/cpu-6502 的契约，不能包含 logic/hardware/cpu-6502/cpu.hpp',
+      'core/src/logic/runtime/runtime.hpp：模块 runtime 只能引用模块 machine-debug 的契约，不能包含 logic/machine-debug/breakpoints.hpp'
     ]);
   });
 

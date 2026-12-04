@@ -8,11 +8,11 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/call-tracker.hpp"
+#include "logic/machine-debug/call-tracker.hpp"
 
 #include <algorithm>
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -129,4 +129,4 @@ hw::ProfileReport CallTracker::buildReport(std::uint64_t cycles, bool active) co
   return report;
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

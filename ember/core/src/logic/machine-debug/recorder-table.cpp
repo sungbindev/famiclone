@@ -8,7 +8,7 @@
  * ------------------------------------------------------------------------
  */
 
-#include "logic/hardware/debug/recorder-table.hpp"
+#include "logic/machine-debug/recorder-table.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -17,10 +17,10 @@
 #include <utility>
 
 #include "contracts/hardware/hardware-error.hpp"
-#include "logic/hardware/debug/io-address.hpp"
+#include "logic/machine-debug/io-address.hpp"
 #include "shared/errors/core-error.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 namespace hw = contracts::hardware;
 
@@ -174,4 +174,4 @@ void RecorderTable::onIo(hw::AccessKind kind, std::uint16_t address, std::uint8_
   }
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

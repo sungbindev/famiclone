@@ -35,7 +35,7 @@
 #include "bootstrap/hardware/input-port.hpp"
 #include "bootstrap/hardware/ports/keyboard-lines.hpp"
 #include "bootstrap/hardware/speech-unit.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/sb97/sb97-board.hpp"
 #include "contracts/hardware/floppy-activity.hpp"

@@ -35,7 +35,7 @@
 
 #include "bootstrap/hardware/fdc-unit.hpp"
 #include "bootstrap/hardware/mouse-motion.hpp"
-#include "bootstrap/machines/common/cpu-debug-kit.hpp"
+#include "bootstrap/hardware/debug/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/sb2000/sb2000-board.hpp"
 #include "bootstrap/machines/sb2000/sb2000-fc-board.hpp"

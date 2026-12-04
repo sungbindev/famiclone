@@ -14,7 +14,7 @@
 
 #include "contracts/hardware/access-probe.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 芯片、手柄口与卡带扩展寄存器的读写（$2000-$5FFF），以及对 $8000 以上的写（mapper 寄存器）。 */
 inline bool isIoAddress(contracts::hardware::AccessKind kind, std::uint16_t address) {
@@ -22,4 +22,4 @@ inline bool isIoAddress(contracts::hardware::AccessKind kind, std::uint16_t addr
   return kind == contracts::hardware::AccessKind::Write && address >= 0x8000;
 }
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

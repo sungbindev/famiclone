@@ -19,7 +19,7 @@
 
 #include "contracts/hardware/cpu.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 无副作用地读 CPU 总线上的一个字节。 */
 using PeekFunction = std::function<std::uint8_t(std::uint16_t)>;
@@ -60,4 +60,4 @@ struct Disassembly {
  */
 Disassembly disassemble(std::uint16_t pc, const contracts::hardware::CpuRegisters& registers, const PeekFunction& peek, bool withText = true);
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

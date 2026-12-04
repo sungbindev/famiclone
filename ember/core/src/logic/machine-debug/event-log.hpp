@@ -18,7 +18,7 @@
 
 #include "contracts/hardware/machine-debugger.hpp"
 
-namespace ember::logic::hardware {
+namespace ember::logic::machine_debug {
 
 /** 事件记录。 */
 class EventLog {
@@ -56,4 +56,4 @@ class EventLog {
   std::deque<contracts::hardware::DebugEvent> events_;
 };
 
-}  // namespace ember::logic::hardware
+}  // namespace ember::logic::machine_debug

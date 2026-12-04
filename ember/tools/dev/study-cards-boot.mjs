@@ -7,7 +7,7 @@
 // 日期：2026-12-04
 // 备注：用法见 USAGE；--frames、--thumb、
 //       --columns 与 --slice 的两个数都要是正整数（--slice 的起点可以是 0），否则打印用法后退出；
-//       默认检查 reference/study_roms/其他学习机 下的 低级 与 高级 两个目录，
+//       默认检查 reference/study_roms/其他学习机 目录（含子目录）下的全部 NES 文件，
 //       输出到 build/ember/study-cards；
 //       插件来自开发目录（默认 ember/plugins，经首选项 mappers.developmentDirectory 指定，
 //       优先于预装的同标识插件），改了插件不用重新打包；

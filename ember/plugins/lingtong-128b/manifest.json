@@ -4,13 +4,15 @@
   "version": "1.0.0",
   "apiVersion": 1,
   "publisher": "Ember",
-  "description": "灵童 SMART-128B（头里写 mapper 174，2M 闪存含电子盘）：$5000 起的寄存器选程序 ROM 的 16K 页或 2M 程序 RAM 的页，$5180 位 0 打开按名称表分四带的位图显示，$5388 选 32K 图案 RAM 的 4K 单元。",
+  "description": "灵童 SMART-128B（头里写 mapper 174，2M 闪存含电子盘）：$5000 起的寄存器选程序 ROM 的 16K 页或 2M 程序 RAM 的页，$5180 位 0 打开按名称表分四带的位图显示，$5388 选 32K 图案 RAM 的 4K 单元；$4016/$4017 接 PEC-586 矩阵键盘，$5200/$5100 接并口打印机。",
   "host": ["fc"],
   "match": [
     { "mapper": 174, "crc32Prg": "C95226A1" }
   ],
   "hardware": {
-    "timing": { "region": "dendy" }
+    "timing": { "region": "dendy" },
+    "ports": [{ "id": "keyboard", "device": "keyboard-pyramid" }],
+    "bus": [{ "id": "printer", "device": "printer-parallel" }]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

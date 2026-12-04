@@ -79,6 +79,8 @@ TEST(HardwareCatalog, KnowsTheRegisteredTypesPerRole) {
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "keyboard-zecheng")) << "泽诚键盘是 keyboard-pyramid 的一种协议";
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "speech-lpc"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "fdc-upd765"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "keyboard-bung"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "mouse-bung"));
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Bus, "keyboard-subor")) << "键盘只能接在输入口上";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "fdc-upd765")) << "软驱控制器只能接在卡带地址范围内";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Bus, "nothing"));
@@ -91,6 +93,8 @@ TEST(HardwareCatalog, ReportsTheTraitsOfEachType) {
   EXPECT_FALSE(catalog.traits(hw::DeviceRole::Port, "mouse-ps2").keyboard);
   EXPECT_TRUE(catalog.traits(hw::DeviceRole::Port, "printer-status-line").printer);
   EXPECT_TRUE(catalog.traits(hw::DeviceRole::Bus, "printer-parallel").printer);
+  EXPECT_TRUE(catalog.traits(hw::DeviceRole::Bus, "keyboard-bung").keyboard);
+  EXPECT_TRUE(catalog.traits(hw::DeviceRole::Bus, "mouse-bung").mouse);
   const hw::DeviceTraits fdc = catalog.traits(hw::DeviceRole::Bus, "fdc-upd765");
   EXPECT_FALSE(fdc.keyboard || fdc.mouse || fdc.printer);
   const hw::DeviceTraits unknown = catalog.traits(hw::DeviceRole::Bus, "nothing");
@@ -168,6 +172,44 @@ TEST(HardwareCatalog, AMouseInThePadSocketIsConnectedFromItsFirstEventUntilItLea
     mouse->mouse(input);
     EXPECT_FALSE(mouse->padSocket()->connected) << type << "：放开鼠标后让出插座";
   }
+}
+
+TEST(HardwareCatalog, TheBungKeyboardReportsAKeyOnTheNextFrameAsAnIrqEvent) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  const std::unique_ptr<hw::CartridgeDevice> keyboard = catalog.createBus(deviceSpec("keyboard", "keyboard-bung"), environment);
+  std::vector<std::string> events;
+  keyboard->setEventListener([&](std::string_view event) { events.emplace_back(event); });
+  keyboard->reset(true);
+  EXPECT_TRUE(keyboard->setKey("KeyA", true));
+  EXPECT_FALSE(keyboard->setKey("NoSuchKey", true));
+  EXPECT_TRUE(events.empty()) << "按键在下一帧才报告";
+  scheduler.advance(static_cast<hw::MasterTime>(FLOPPY_CLOCK_HZ / FRAMES_PER_SECOND));
+  EXPECT_EQ(events, (std::vector<std::string>{"irq"}));
+  keyboard->readRegister("status", false);
+  EXPECT_EQ(keyboard->state("requesting"), 1U) << "peek 不清中断请求";
+  keyboard->readRegister("status", true);
+  EXPECT_EQ(events, (std::vector<std::string>{"irq", "irqRelease"}));
+}
+
+TEST(HardwareCatalog, TheBungMouseHandsOverItsMotionAsAThreeByteReport) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  const std::unique_ptr<hw::CartridgeDevice> mouse = catalog.createBus(deviceSpec("mouse", "mouse-bung"), environment);
+  mouse->reset(true);
+  hw::MouseInput input{};
+  input.kind = hw::MouseKind::Move;
+  input.dx = 3;
+  input.dy = -2;
+  input.buttons = 1;
+  EXPECT_TRUE(mouse->mouse(input));
+  EXPECT_EQ(mouse->readRegister("report0", true), 0xC0) << "没有取走之前是空报告";
+  mouse->writeRegister("take", 0);
+  EXPECT_EQ(mouse->readRegister("report0", true), 0xEC) << "左键与纵向位移的高两位";
+  EXPECT_EQ(mouse->readRegister("report1", true), 0x83);
+  EXPECT_EQ(mouse->readRegister("report2", true), 0xBE);
 }
 
 TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {

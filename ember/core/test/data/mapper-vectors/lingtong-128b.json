@@ -41,6 +41,12 @@
       "expectMap": [
         { "address": "$8000", "unmapped": true }
       ]
-    }
+    },
+    { "write": "$5200", "value": "$41" },
+    { "write": "$5100", "value": "$1F", "expectDeviceWrites": { "printer": [] } },
+    { "write": "$5100", "value": "$1E", "expectDeviceWrites": { "printer": [["data", "$41"]] } },
+    { "write": "$5100", "value": "$1E", "expectDeviceWrites": { "printer": [] } },
+    { "deviceValues": { "printer": { "status": 1 } }, "read": "$5300", "expect": "$98" },
+    { "deviceValues": { "printer": { "status": 0 } }, "read": "$5300", "expect": "$08" }
   ]
 }

@@ -4,14 +4,15 @@
   "version": "1.0.0",
   "apiVersion": 1,
   "publisher": "Ember",
-  "description": "512K 的泽诚型学习卡（卡内印有 BIT Corp. 1989，头里写 mapper 170）：$5000 位 3-0 选整个 ROM 里的 32K 页，位 4 与位 3 同时为 1 时水平镜像，位 7 打开单色位图文字；$5500 读出设置位，图案是 8K 的 RAM。",
+  "description": "512K 的泽诚型学习卡（卡内印有 BIT Corp. 1989，头里写 mapper 170）：$5000 位 3-0 选整个 ROM 里的 32K 页，位 4 与位 3 同时为 1 时水平镜像，位 7 打开单色位图文字；$5500 读出设置位，图案是 8K 的 RAM；$4016/$4017 接泽诚写法的矩阵键盘。",
   "host": ["fc"],
   "match": [
     { "mapper": 170, "crc32Prg": "836CDDEF" },
     { "mapper": 170, "crc32Prg": "428C1C1D" }
   ],
   "hardware": {
-    "timing": { "region": "dendy" }
+    "timing": { "region": "dendy" },
+    "ports": [{ "id": "keyboard", "device": "keyboard-pyramid", "options": { "protocol": "zecheng" } }]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

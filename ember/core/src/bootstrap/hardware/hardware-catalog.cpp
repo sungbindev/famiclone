@@ -15,10 +15,12 @@
 #include <iterator>
 
 #include "bootstrap/hardware/devices/fdc-upd765.hpp"
+#include "bootstrap/hardware/devices/keyboard-bung.hpp"
 #include "bootstrap/hardware/devices/keyboard-fc.hpp"
 #include "bootstrap/hardware/devices/keyboard-pyramid.hpp"
 #include "bootstrap/hardware/devices/keyboard-subor.hpp"
 #include "bootstrap/hardware/devices/keyboard-xt.hpp"
+#include "bootstrap/hardware/devices/mouse-bung.hpp"
 #include "bootstrap/hardware/devices/mouse-ps2.hpp"
 #include "bootstrap/hardware/devices/mouse-subor24.hpp"
 #include "bootstrap/hardware/devices/printer-parallel.hpp"
@@ -71,6 +73,8 @@ constexpr BusEntry BUS_ENTRIES[] = {
     {"speech-lpc", PLAIN, checkSpeechLpc, createSpeechLpc},
     {"fdc-upd765", PLAIN, checkFdcUpd765, createFdcUpd765},
     {"printer-parallel", PRINTER, checkPrinterParallel, createPrinterParallel},
+    {"keyboard-bung", KEYBOARD, checkKeyboardBung, createKeyboardBung},
+    {"mouse-bung", MOUSE, checkMouseBung, createMouseBung},
 };
 
 /** 在登记表里按类型名查找，没有返回 nullptr。 */

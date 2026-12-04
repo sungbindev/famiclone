@@ -24,6 +24,8 @@
 | `keyboard-fc` | `ports` | Family BASIC 键盘（行、列选择的矩阵） |
 | `speech-lpc` | `bus` | 语音芯片，选项 `variant` 为 `subor`、`bbg`、`yuxing`（默认）或 `bung`，声音混进机器的声音；寄存器 `status`、`ready`（读），`data`、`nibble`、`pe`、`reset`（写） |
 | `fdc-upd765` | `bus` | 软驱控制器，接软驱 A，盘片在设备面板里随时插拔；寄存器 `r0` 到 `r7` 读写，对应控制器的 0 状态 A、2 数字输出、3 磁带驱动、4 主状态、5 数据、7 数据率与盘片更换；控制器请求中断时产生事件 `irq` |
+| `keyboard-bung` | `bus` | 邦谷的 AT 键盘接口，每帧检测一次按键，不能写 `keymap`；寄存器 `control`（写）、`status`（读，读出时清中断请求）、`clear`（读出 0，清中断请求）；状态 `requesting`、`queued`；键盘请求中断时产生事件 `irq`，请求清除时产生 `irqRelease`，要中断的卡带在 `onDevice` 里用 `ctx.irq` 拉低与释放 |
+| `mouse-bung` | `bus` | 邦谷的鼠标：累积位移，写寄存器 `take` 取走累积的位移与现在的按键，编成 3 字节的报告，从 `report0`、`report1`、`report2` 读出；声明后主机会捕获鼠标 |
 
 ## 多张卡共用一个插件
 

@@ -10,7 +10,13 @@
  *       $6000-$7FFF 是该页的后 8K，或 $4180 位 7 为 1 时的 8K 存档 RAM；KW2000 写 $41A5 离开装载模式，KW3000 由 $41B5 位 5 决定；
  *       KW3000 的窗口分三段：$8000-$BFFF 是 16K 程序 RAM，$C000-$DFFF 是 $41B4 选的 8K 内置 ROM，$E000-$FFFF 是内置 ROM 的前两个 4K 页；
  *       离开装载模式后 $8000-$BFFF 是内置 ROM 的前 16K、$C000-$FFFF 是最后 16K，$4181 位 4-5 为 1 时整个窗口改读程序 RAM；
- *       软驱控制器经 ctx.device('fdc') 访问（$4188 读写主状态与数据率、$4189 数据、$418B 数字输出）；键盘、语音、行中断与游戏模式尚未接入，键盘线读出空闲电平。
+ *       软驱控制器经 ctx.device('fdc') 访问（$4188 读写主状态与数据率、
+ *       $4189 数据、$418B 数字输出）；
+ *       AT 键盘经 ctx.device('keyboard')（写 $418E 控制线，读 $418E 状态，
+ *       读 $418F 清中断请求），键盘请求中断时拉低卡带的中断；
+ *       语音 $41AC 送半字节命令（邦谷变体）；并口打印机：$4184 是数据，
+ *       $4186 位 0 的上升沿送出，读 $4185 位 7 为 1 表示忙；
+ *       鼠标每帧取一次报告，系统模式下放进系统程序读的 $FFAB-$FFAD；行中断与游戏模式尚未接入。
  * ------------------------------------------------------------------------
  */
 
@@ -21,6 +27,17 @@ const SAVE_RAM = PROGRAM_RAM;
 const KW3000_CRC = 0xcff8f964;
 const WINDOWS = ['w8', 'w9', 'wa', 'wb', 'wc', 'wd', 'we', 'wf'];
 const CHR_WINDOWS = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
+/** 一帧的 CPU 周期数（Dendy 制式：312 行，每行 341 点，3 点一个 CPU 周期）。 */
+const FRAME_CYCLES = 35464;
+/** 系统程序读鼠标报告的地址。 */
+const MOUSE_REPORT = 0xffab;
+/** 机器模式（$4181 位 4-5）为 1 时是系统模式：整个窗口读程序 RAM。 */
+const SYSTEM_MODE = 1;
+/** $4186 的选通位与 $4185 的忙位。 */
+const STROBE = 0x01;
+const BUSY = 0x80;
+/** 并口状态寄存器里“不忙”的位。 */
+const NOT_BUSY = 0x01;
 
 function reg(ctx, number) {
   return ctx.storage('regs').read(number);
@@ -33,6 +50,11 @@ function isKw3000(ctx) {
 
 function programMask(ctx) {
   return (reg(ctx, 0x03) >> 4) & 0x0f;
+}
+
+/** 离开装载模式、机器模式为系统模式。 */
+function systemMode(ctx) {
+  return ctx.state.loadMode === 0 && ((reg(ctx, 0x01) >> 4) & 0x03) === SYSTEM_MODE;
 }
 
 function biosGroup(ctx) {
@@ -202,10 +224,27 @@ function writeProgramRam(ctx, addr, value) {
     else ram.write((reg(ctx, 0x11) & 0x0f) * 0x8000 + (addr < 0x8000 ? addr : addr - 0x8000), value);
   } else if (addr < 0x8000) {
     ram.write(SAVE_RAM + biosGroup(ctx) * 0x2000 + (addr & 0x1fff), value);
-  } else if (((reg(ctx, 0x01) >> 4) & 0x03) === 1) {
+  } else if (((reg(ctx, 0x01) >> 4) & 0x03) === SYSTEM_MODE) {
     const offset = systemOffset(ctx, addr);
     if (offset < ram.size) ram.write(offset, value);
   }
+}
+
+/** 取走鼠标的报告；只在系统模式里放进 $FFAB-$FFAD，别的模式里那里是游戏自己的内容。 */
+function depositMouseReport(ctx) {
+  const mouse = ctx.device('mouse');
+  mouse.write('take', 0);
+  if (!systemMode(ctx)) return;
+  const ram = ctx.storage('pram');
+  ['report0', 'report1', 'report2'].forEach((name, index) => {
+    const offset = systemOffset(ctx, MOUSE_REPORT + index);
+    if (offset < ram.size) ram.write(offset, mouse.read(name));
+  });
+}
+
+/** $4186 位 0 的上升沿把 $4184 的字节送给打印机。 */
+function writePrinterControl(ctx, previous, value) {
+  if ((value & STROBE) !== 0 && (previous & STROBE) === 0) ctx.device('printer').write('data', reg(ctx, 0x04));
 }
 
 export default {
@@ -215,9 +254,22 @@ export default {
     ctx.state.kw3000 = ctx.header.crc32Prg === KW3000_CRC ? 1 : 0;
     ctx.state.arrangement = 0;
     update(ctx);
+    ctx.timer.after('frame', FRAME_CYCLES);
+  },
+  onTimer(ctx, name) {
+    if (name !== 'frame') return;
+    ctx.timer.after('frame', FRAME_CYCLES);
+    depositMouseReport(ctx);
+  },
+  onDevice(ctx, id, event) {
+    if (id !== 'keyboard') return;
+    if (event === 'irq') ctx.irq.assert();
+    else ctx.irq.release();
   },
   read(ctx, bus, addr) {
     switch (addr) {
+      case 0x4185:
+        return (ctx.device('printer').read('status') & NOT_BUSY) !== 0 ? 0 : BUSY;
       case 0x4188:
         return ctx.device('fdc').read('r4');
       case 0x4189:
@@ -225,9 +277,11 @@ export default {
       case 0x418b:
         return ctx.device('fdc').read('r2');
       case 0x418e:
-        return (reg(ctx, 0x0e) & 0x3c) | 0x80 | 0x40 | 0x03;
+        return ctx.device('keyboard').read('status');
+      case 0x418f:
+        return ctx.device('keyboard').read('clear');
       case 0x41ac:
-        return 0x40;
+        return ctx.device('speech').peek('status');
       default:
         return reg(ctx, addr & 0x3f);
     }
@@ -242,6 +296,7 @@ export default {
       updateMirroring(ctx);
       return;
     }
+    const previous = reg(ctx, addr & 0x3f);
     ctx.storage('regs').write(addr & 0x3f, value);
     switch (addr) {
       case 0x4180:
@@ -259,6 +314,9 @@ export default {
       case 0x4182:
         updateMirroring(ctx);
         break;
+      case 0x4186:
+        writePrinterControl(ctx, previous, value);
+        break;
       case 0x4188:
         ctx.device('fdc').write('r7', value);
         break;
@@ -269,6 +327,9 @@ export default {
       case 0x418b:
         ctx.device('fdc').write('r2', value);
         break;
+      case 0x418e:
+        ctx.device('keyboard').write('control', value);
+        break;
       case 0x41a4:
         ctx.state.arrangement = value & 0x03;
         updateMirroring(ctx);
@@ -278,6 +339,9 @@ export default {
           ctx.state.loadMode = 0;
           update(ctx);
         }
+        break;
+      case 0x41ac:
+        ctx.device('speech').write('pe', value);
         break;
       case 0x41b5:
         if (isKw3000(ctx)) {

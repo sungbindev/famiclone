@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "apiVersion": 1,
   "publisher": "Ember",
-  "description": "邦谷博士 PC Jr. 一族的 KW2000、KW3000（头里写 mapper 173，128K 内置 ROM）：$4180-$41BF 是寄存器，$8000-$DFFF 为 512K 程序 RAM 的 32K 页，$E000-$FFFF 为内置 ROM；图案是 512K 的 RAM。",
+  "description": "邦谷博士 PC Jr. 一族的 KW2000、KW3000（头里写 mapper 173，128K 内置 ROM）：$4180-$41BF 是寄存器（软驱、AT 键盘、语音、并口打印机），$8000-$DFFF 为 512K 程序 RAM 的 32K 页，$E000-$FFFF 为内置 ROM；图案是 512K 的 RAM；鼠标的报告每帧放进系统程序读的 $FFAB-$FFAD。",
   "host": ["fc"],
   "match": [
     { "mapper": 173, "crc32Prg": "9982BF45" },
@@ -13,7 +13,11 @@
   "hardware": {
     "timing": { "region": "dendy" },
     "bus": [
-      { "id": "fdc", "device": "fdc-upd765" }
+      { "id": "fdc", "device": "fdc-upd765" },
+      { "id": "keyboard", "device": "keyboard-bung" },
+      { "id": "mouse", "device": "mouse-bung" },
+      { "id": "speech", "device": "speech-lpc", "options": { "variant": "bung" } },
+      { "id": "printer", "device": "printer-parallel" }
     ]
   },
   "storage": [

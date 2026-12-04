@@ -1022,15 +1022,12 @@ void BungBoard::releaseFloppyReset() {
 
 void BungBoard::depositMouseReport() {
   const logic::hardware::MouseBung::Report report = mouse_.take();
-  // 只在系统模式里放：别的模式里 $FFAB-$FFAD 是游戏自己的内容。
+  /* 只在系统模式里放：别的模式里 $FFAB-$FFAD 是游戏自己的内容。 */
   if (loadMode_ || !systemMode()) return;
-  const auto dx = static_cast<std::uint8_t>(report.dx);
-  const auto dy = static_cast<std::uint8_t>(report.dy);
-  // 第 0 个字节放按键与两个位移的最高两位，后两个字节放位移的低 6 位。
-  const auto first = static_cast<std::uint8_t>(0xC0U | ((report.buttons & 1U) << 5) | ((report.buttons & 2U) << 3) | ((dy & 0xC0U) >> 4) | ((dx & 0xC0U) >> 6));
-  writeSystemBank(MOUSE_REPORT_ADDRESS, first);
-  writeSystemBank(MOUSE_REPORT_ADDRESS + 1, static_cast<std::uint8_t>(0x80U | (dx & 0x3FU)));
-  writeSystemBank(MOUSE_REPORT_ADDRESS + 2, static_cast<std::uint8_t>(0x80U | (dy & 0x3FU)));
+  const auto bytes = logic::hardware::MouseBung::encode(report);
+  for (std::size_t index = 0; index < bytes.size(); ++index) {
+    writeSystemBank(static_cast<std::uint16_t>(MOUSE_REPORT_ADDRESS + index), bytes[index]);
+  }
 }
 
 }  // namespace ember::bootstrap

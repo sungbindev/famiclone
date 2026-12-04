@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "shared/motion/motion-accumulator.hpp"
@@ -26,6 +28,8 @@ class MouseBung final {
   static constexpr std::uint8_t BUTTON_LEFT = 0x01;
   static constexpr std::uint8_t BUTTON_RIGHT = 0x02;
   static constexpr std::uint8_t BUTTON_MIDDLE = 0x04;
+  /** 系统程序读的报告的字节数。 */
+  static constexpr std::size_t REPORT_BYTES = 3;
 
   /** 取走的一份位移与按键。 */
   struct Report {
@@ -40,6 +44,14 @@ class MouseBung final {
   void move(int dx, int dy, std::uint8_t buttons);
   /** 取走累积的位移（限在 -128 到 127，余下的留着）与现在的按键。 */
   Report take();
+
+  /**
+   * 把一份位移与按键编成系统程序读的 3 个字节。
+   *
+   * @param report 取走的位移与按键。
+   * @return 依次放在 $FFAB、$FFAC、$FFAD 的字节。
+   */
+  [[nodiscard]] static std::array<std::uint8_t, REPORT_BYTES> encode(const Report& report);
 
  private:
   /** 还没取走的位移。 */

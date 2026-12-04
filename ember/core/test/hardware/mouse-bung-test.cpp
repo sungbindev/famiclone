@@ -62,4 +62,11 @@ TEST(MouseBung, ResetClearsMovementAndButtons) {
   EXPECT_EQ(report.buttons, 0);
 }
 
+TEST(MouseBung, AReportIsEncodedAsTheThreeBytesTheSystemReads) {
+  const auto bytes = MouseBung::encode(MouseBung::Report{-128, 127, MouseBung::BUTTON_RIGHT});
+  EXPECT_EQ(bytes[0], 0xC0 | 0x10 | 0x04 | 0x02) << "右键在位 4，纵向高两位在位 2-3，横向高两位在位 0-1";
+  EXPECT_EQ(bytes[1], 0x80) << "横向位移的低 6 位";
+  EXPECT_EQ(bytes[2], 0x80 | 0x3F) << "纵向位移的低 6 位";
+}
+
 }  // namespace

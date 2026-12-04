@@ -260,6 +260,8 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片，也能用�
 | `keyboard-fc` | `ports` | Family BASIC 键盘（行、列选择的矩阵）；寄存器 `scan`（写）、`data`（读），状态 `row` |
 | `speech-lpc` | `bus` | 语音芯片，选项 `variant`：`subor`、`bbg`、`yuxing`（默认）、`bung`，声音混进机器的声音；读寄存器 `status`（芯片状态）、`ready`（位 6 为 1 表示还能收数据），写寄存器 `data`（一个码流字节）、`nibble`（半个字节，低半在先）、`pe`（`$5x` 送一个半字节，凑满两个成一个字节送入，其他值复位芯片）、`reset`；状态 `ended`、`pending`、`playing` |
 | `fdc-upd765` | `bus` | 软驱控制器，接软驱 A（盘片经界面或调试服务随时插拔，设备创建时接入、销毁时解除）；寄存器 `r0` 到 `r7` 读写（控制器的寄存器号：0 状态 A、2 数字输出、3 磁带驱动、4 主状态、5 数据、7 数据率与盘片更换）；状态 `irq`、`dmaRequest`、`motor`、`inserted`、`cylinder`；事件 `irq`（控制器请求中断，不直接接 CPU，需要中断的卡带由 `onDevice` 经 `ctx.irq` 自己拉低） |
+| `keyboard-bung` | `bus` | 邦谷的 AT 键盘接口（半周期 64 个 CPU 周期，每帧检测一次按键，按住的键重复），没有选项，不收 `keymap`；写寄存器 `control`（两根线与软件标志），读寄存器 `status`（读出时清中断请求）、`clear`（读出 0，清中断请求）；状态 `requesting`、`queued`；事件 `irq`（键盘请求中断）、`irqRelease`（请求清除），中断由 `onDevice` 经 `ctx.irq` 接到 CPU |
+| `mouse-bung` | `bus` | 邦谷的鼠标：累积位移，由脚本取走编好的 3 字节报告，没有选项；写寄存器 `take`（取走累积的位移与现在的按键），读寄存器 `report0`、`report1`、`report2`（最近一次取走的报告，格式与邦谷整机放在 `$FFAB-$FFAD` 的相同）；没有状态与事件 |
 
 `profiles` 让同一块板子上硬件不同的多张卡（键盘类型、制式、有没有语音芯片）共用一个插件：它是对象，键是配置名（小写字母、数字与 `-`，最多 32 项），值的写法同 `hardware`；`match` 的每一项可以写 `profile` 选用其中一份，没写的项用顶层的 `hardware`。学习卡文件头里的 mapper 号不可靠，所以匹配用 `mapper` 加 `crc32Prg`，条件数比只按 mapper 号匹配的通用条目多，按第 4.2 节优先；没有收录的卡退回通用条目，只有换页，没有外设。
 
@@ -724,11 +726,11 @@ export default {
 | `sachen-133-card` | mapper 133 板子上的学习卡 | Dendy、`keyboard-subor` |
 | `fk23-c` | mapper 176，子映射器 4 的学习卡带语音芯片 | `speech`：Dendy、`keyboard-subor`、`$4800-$4FFF` 的 `speech-lpc` |
 | `bbk-928`、`bbk-yuyin2` | 步步高 928、968 与语音二号（mapper 171 的变体 3 与 2） | Dendy、`keyboard-subor`，`bbk-yuyin2` 还有 `$5007` 的 `speech-lpc`（`bbg` 变体） |
-| `bit-170`、`zecheng-170` | mapper 170 的无敌学习卡与八通电脑；电路 `bitmap-text` | Dendy；这两种卡的键盘协议设备目录里还没有，没有声明键盘 |
+| `bit-170`、`zecheng-170` | mapper 170 的无敌学习卡与八通电脑；电路 `bitmap-text` | Dendy、泽诚写法的 `keyboard-pyramid`（两种卡的扫描例程相同：写 `$05`、`$07`、`$06` 后读 8 个键，写 `$03`、`$07` 换行，共 9 行） |
 | `yuxing-v50` | 裕兴 V5.0（mapper 169）；电路 `bitmap-text` | Dendy、313 行帧，没有声明键盘 |
 | `bt686` | 八通 BT-686 学习机的三个 BIOS；电路 `nametable-band` | Dendy、313 行帧、`keyboard-subor`、`$4200-$43FF` 的 `fdc-upd765`（无系统卡的 BIOS 要从软盘启动） |
-| `bung-kw` | 邦谷 KW2000、KW3000 | Dendy、只经脚本访问的 `fdc-upd765`（`$4188`、`$4189`、`$418B`），没有声明键盘 |
-| `lingtong-128b` | 灵童 SMART-128B；电路 `nametable-quarter` | Dendy，没有声明键盘 |
+| `bung-kw` | 邦谷 KW2000、KW3000 | Dendy，全部只经脚本访问：`fdc-upd765`（`$4188`、`$4189`、`$418B`）、`keyboard-bung`（`$418E`、`$418F`，键盘的中断经 `onDevice` 接 CPU）、`mouse-bung`（每帧取一次报告，系统模式下放进 `$FFAB-$FFAD`）、`bung` 变体的 `speech-lpc`（`$41AC`）、`printer-parallel`（`$4184` 数据，`$4186` 位 0 的上升沿送出，`$4185` 位 7 为 1 表示忙） |
+| `lingtong-128b` | 灵童 SMART-128B；电路 `nametable-quarter` | Dendy、`keyboard-pyramid`（PEC-586 矩阵）、只经脚本访问的 `printer-parallel`（`$5200` 数据，`$5100` 位 0 的下降沿送出，`$5300` 位 7 为 1 表示就绪）；语音（`$5700`）与 Disk II 软驱（`$5600-$560F`）没有接 |
 
 这些插件只保证进入开机画面；没有声明键盘的几个需要新的键盘设备类型（拓展方法是在设备目录里登记新类型，见第 4.11 节），鼠标、打印机与各卡的其他设备没有逐卡核对。
 

@@ -73,6 +73,8 @@
                   </li>
                   <li><a class="site-nav__link" href="registers.html">清单：寄存器与状态</a>
                   </li>
+                  <li><a class="site-nav__link" href="hardware.html">清单：硬件声明</a>
+                  </li>
                   <li><a class="site-nav__link site-nav__link--active" href="script.html" aria-current="page">脚本接口</a>
                   </li>
                   <li><a class="site-nav__link" href="recipes.html">常见写法</a>
@@ -283,6 +285,7 @@
 <span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">  onKey</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">event</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {},</span></span>
 <span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">  onMouse</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">event</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {},</span></span>
 <span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">  onTapeEdge</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">level</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">samples</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {},</span></span>
+<span class="line"><span style="color:#6F42C1;--shiki-dark:#B392F0">  onDevice</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">id</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#E36209;--shiki-dark:#FFAB70">event</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {},</span></span>
 <span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">  tables: { </span><span style="color:#6F42C1;--shiki-dark:#B392F0">表标识</span><span style="color:#24292E;--shiki-dark:#E1E4E8">(</span><span style="color:#E36209;--shiki-dark:#FFAB70">ctx</span><span style="color:#24292E;--shiki-dark:#E1E4E8">, </span><span style="color:#D73A49;--shiki-dark:#F97583">...</span><span style="color:#E36209;--shiki-dark:#FFAB70">各来源的值</span><span style="color:#24292E;--shiki-dark:#E1E4E8">) {} }</span></span>
 <span class="line"><span style="color:#24292E;--shiki-dark:#E1E4E8">};</span></span>
 <span class="line"></span></code></pre>
@@ -412,6 +415,16 @@
                       </td>
 
                       <td>磁带数据线翻转，见下面的“磁带机”
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>onDevice(ctx, id, event)</code>
+                      </td>
+
+                      <td>清单 <code>hardware</code> 声明的设备发生事件（如软驱控制器与邦谷键盘请求中断的 <code>irq</code>），<code>id</code> 是设备标识；回调里可以用 <code>ctx.irq</code> 拉低卡带的中断，也可以读写设备，见<a href="hardware.html">清单：硬件声明</a>
                       </td>
 
                     </tr>
@@ -636,6 +649,16 @@
 
                     </tr>
 
+                    <tr>
+
+                      <td><code>ctx.device(标识)</code>
+                      </td>
+
+                      <td>清单 <code>hardware</code> 声明的设备：<code>read(寄存器)</code>（和程序读一样有副作用）、<code>peek(寄存器)</code>（无副作用）、<code>write(寄存器, 值)</code>（值为 0 到 255）、<code>get(状态名)</code>（只读状态）、<code>reset()</code>；寄存器、状态与事件的名字由设备类型规定，名字或参数不合格时抛出 <code>RangeError</code>，见<a href="hardware.html">清单：硬件声明</a>
+                      </td>
+
+                    </tr>
+
                   </tbody>
 
                 </table>
@@ -750,7 +773,7 @@
               <h2 id="键盘与鼠标">键盘与鼠标
               </h2>
 
-              <p>手柄按键不由脚本产生：游戏手柄的事件与键盘按键，由手柄设置里的绑定换算成手柄口的按键，所以脚本不需要写通用的键位。没有被手柄绑定截下的键盘事件（没有绑定的键，或键盘属于机器时）与鼠标事件才交给卡带的脚本，用来实现这张卡带自己的外设或热键。没有导出对应回调的卡带忽略这类事件。
+              <p>手柄按键不由脚本产生：游戏手柄的事件与键盘按键，由手柄设置里的绑定换算成手柄口的按键，所以脚本不需要写通用的键位。没有被手柄绑定截下的键盘事件（没有绑定的键，或键盘属于机器时）与鼠标事件先交给清单 <code>hardware</code> 声明的设备：声明了键盘类设备时按键只给设备，脚本的 <code>onKey</code> 收不到；鼠标事件被设备收下时脚本的 <code>onMouse</code> 收不到。剩下的才交给卡带的脚本，用来实现这张卡带自己的外设或热键。没有导出对应回调的卡带忽略这类事件。
               </p>
 
               <div class="table-wrap">
@@ -1000,7 +1023,7 @@
               </p>
 
             </article>
-            <nav class="doc-pager" aria-label="上一页与下一页"><a href="registers.html" class="doc-pager__prev"><span>上一页 · 插件开发手册</span>清单：寄存器与状态</a><a href="recipes.html" class="doc-pager__next"><span>下一页 · 插件开发手册</span>常见写法</a>
+            <nav class="doc-pager" aria-label="上一页与下一页"><a href="hardware.html" class="doc-pager__prev"><span>上一页 · 插件开发手册</span>清单：硬件声明</a><a href="recipes.html" class="doc-pager__next"><span>下一页 · 插件开发手册</span>常见写法</a>
             </nav>
           </div>
         </main>

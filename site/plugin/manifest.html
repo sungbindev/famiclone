@@ -73,6 +73,8 @@
                   </li>
                   <li><a class="site-nav__link" href="registers.html">清单：寄存器与状态</a>
                   </li>
+                  <li><a class="site-nav__link" href="hardware.html">清单：硬件声明</a>
+                  </li>
                   <li><a class="site-nav__link" href="script.html">脚本接口</a>
                   </li>
                   <li><a class="site-nav__link" href="recipes.html">常见写法</a>
@@ -430,6 +432,38 @@
 
                     <tr>
 
+                      <td><code>hardware</code>
+                      </td>
+
+                      <td>对象
+                      </td>
+
+                      <td>否
+                      </td>
+
+                      <td>学习机比普通 FC 多出来的硬件：制式、键盘、鼠标、语音芯片、软驱控制器、打印机等，见<a href="hardware.html">清单：硬件声明</a>
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>profiles</code>
+                      </td>
+
+                      <td>对象
+                      </td>
+
+                      <td>否
+                      </td>
+
+                      <td>多份硬件声明，让同一块板子上的多张卡共用一个插件，<code>match</code> 的 <code>profile</code> 选用其中一份，见<a href="hardware.html">清单：硬件声明</a>
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
                       <td><code>match</code>
                       </td>
 
@@ -454,13 +488,13 @@
 
               <ul>
 
-                <li><code>devices</code>：经典 FC 只有声明了 <code>mouse</code> 的卡带，点击画面才会捕获鼠标，没有声明的点不进去；鼠标事件用脚本的 <code>onMouse</code> 接收，见<a href="script.html">脚本接口</a>。
+                <li><code>devices</code>：经典 FC 只有声明了 <code>mouse</code> 的卡带，或 <code>hardware</code> 里声明了鼠标类设备的卡带，点击画面才会捕获鼠标，都没有的点不进去；声明 <code>mouse</code> 的卡带用脚本的 <code>onMouse</code> 接收鼠标事件，见<a href="script.html">脚本接口</a>。
                 </li>
 
                 <li><code>busConflict</code>：为 <code>true</code> 时，CPU 写入的数据先与该地址当前读到的 ROM 字节按位相与，再交给寄存器；该地址没有映射 ROM 时不相与。每次复位回到清单的值，脚本可以用 <code>ctx.busConflict.set(true 或 false)</code> 按变体改。
                 </li>
 
-                <li>其余部分的字段（<code>storage</code>、<code>windows</code>、<code>nametable</code>、<code>registers</code>、<code>state</code>、<code>settings</code>、<code>tables</code>、<code>tape</code>、<code>circuits</code>）见后面两页。
+                <li>其余部分的字段（<code>storage</code>、<code>windows</code>、<code>nametable</code>、<code>registers</code>、<code>state</code>、<code>settings</code>、<code>tables</code>、<code>tape</code>、<code>circuits</code>）见后面两页，<code>hardware</code> 与 <code>profiles</code> 见<a href="hardware.html">清单：硬件声明</a>。
                 </li>
 
               </ul>
@@ -658,6 +692,19 @@
 
                     </tr>
 
+                    <tr>
+
+                      <td><code>profile</code>
+                      </td>
+
+                      <td>字符串
+                      </td>
+
+                      <td>选用 <code>profiles</code> 里的哪一份硬件声明，不写就用顶层的 <code>hardware</code>
+                      </td>
+
+                    </tr>
+
                   </tbody>
 
                 </table>
@@ -707,7 +754,7 @@
               <p>想为已有插件的 mapper 做自己的版本，有两条路：停用官方插件，或者在 <code>match</code> 里多写一个条件（如 <code>prgSize</code>）让自己的插件优先。
               </p>
 
-              <p>mapper 171（学习机 ROM 文件）没有匹配的插件时同样提示找不到，Ember 不会把它识别成学习机，也不允许改 mapper 号强行运行。学习机的 ROM 要走“机型与 ROM”，见<a href="../manual/machines.html">机型与 ROM</a>。
+              <p>内置学习机的 BIOS 导出成的 NES 文件没有匹配的插件时同样提示找不到，Ember 不会把它识别成学习机，也不允许改 mapper 号强行运行。内置学习机的 ROM 要走“机型与 ROM”，见<a href="../manual/machines.html">机型与 ROM</a>。
               </p>
 
             </article>

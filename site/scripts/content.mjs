@@ -52,6 +52,7 @@ const PLUGIN_PAGES = [
   ['manifest', '清单：基本字段与匹配'],
   ['memory', '清单：存储区、窗口与名称表'],
   ['registers', '清单：寄存器与状态'],
+  ['hardware', '清单：硬件声明'],
   ['script', '脚本接口'],
   ['recipes', '常见写法'],
   ['debugging', '测试与排错']

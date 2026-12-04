@@ -73,6 +73,8 @@
                   </li>
                   <li><a class="site-nav__link" href="../plugin/registers.html">清单：寄存器与状态</a>
                   </li>
+                  <li><a class="site-nav__link" href="../plugin/hardware.html">清单：硬件声明</a>
+                  </li>
                   <li><a class="site-nav__link" href="../plugin/script.html">脚本接口</a>
                   </li>
                   <li><a class="site-nav__link" href="../plugin/recipes.html">常见写法</a>
@@ -285,6 +287,8 @@
                     <li class="toc-sub"><a href="#cartridgesummary">CartridgeSummary</a>
                     </li>
                     <li class="toc-sub"><a href="#runtimestate">RuntimeState</a>
+                    </li>
+                    <li class="toc-sub"><a href="#padoccupant">PadOccupant</a>
                     </li>
                   </ul>
                 </div>
@@ -659,6 +663,22 @@
                       </td>
 
                       <td>彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>padOccupants</code>
+                      </td>
+
+                      <td><a href="runtime.html#padoccupant">runtime.PadOccupant</a>[]
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>现在被设备占用的手柄口（这些口的手柄不起作用），变化时发 stateChanged（reason 为 inputChanged）；没有主机时为空
                       </td>
 
                     </tr>
@@ -2970,6 +2990,74 @@
                       </td>
 
                       <td>运行模式：paused 暂停，running 连续运行
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <h3 id="padoccupant">PadOccupant
+              </h3>
+
+              <p>一个被设备占用的手柄口：设备插在这个手柄插座上并且接通，读数取代了手柄。
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>字段
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>pad</code>
+                      </td>
+
+                      <td><code>integer（0..1）</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>手柄口编号：0 是手柄 1，1 是手柄 2
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>device</code>
+                      </td>
+
+                      <td><code>&quot;printer&quot; | &quot;mouse&quot;</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>占用它的设备：printer 打印机，mouse 鼠标
                       </td>
 
                     </tr>

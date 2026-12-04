@@ -73,6 +73,8 @@
                   </li>
                   <li><a class="site-nav__link" href="../plugin/registers.html">清单：寄存器与状态</a>
                   </li>
+                  <li><a class="site-nav__link" href="../plugin/hardware.html">清单：硬件声明</a>
+                  </li>
                   <li><a class="site-nav__link" href="../plugin/script.html">脚本接口</a>
                   </li>
                   <li><a class="site-nav__link" href="../plugin/recipes.html">常见写法</a>
@@ -1343,7 +1345,7 @@
                       <td><code>media.printerStatus</code>
                       </td>
 
-                      <td>打印机的状态：空闲、打印中、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名
+                      <td>打印机的状态：空闲、打印中、停在撕纸位置、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名，用户选的打印机与纸
                       </td>
 
                     </tr>
@@ -1353,7 +1355,27 @@
                       <td><code>media.printerFlush</code>
                       </td>
 
-                      <td>立即输出当前页，等同打印机收到换页
+                      <td>退纸：输出纸上的全部内容（含跨过撕纸孔、落在下一张纸上的部分），画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>media.printerSetModel</code>
+                      </td>
+
+                      <td>选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>media.printerSetPaper</code>
+                      </td>
+
+                      <td>选用户的纸：窄行或宽行连续纸，所有机型共用，从下一张纸起生效
                       </td>
 
                     </tr>

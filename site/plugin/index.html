@@ -73,6 +73,8 @@
                   </li>
                   <li><a class="site-nav__link" href="registers.html">清单：寄存器与状态</a>
                   </li>
+                  <li><a class="site-nav__link" href="hardware.html">清单：硬件声明</a>
+                  </li>
                   <li><a class="site-nav__link" href="script.html">脚本接口</a>
                   </li>
                   <li><a class="site-nav__link" href="recipes.html">常见写法</a>
@@ -352,7 +354,7 @@
                 <li>修改主机本身：主机型号、主板上的存储、芯片内部都不由插件决定。
                 </li>
 
-                <li>描述学习机整机。学习机的 ROM 不是卡带，不走插件，见<a href="../manual/machines.html">机型与 ROM</a>。
+                <li>描述内置的学习机整机。内置整机的 ROM 不是卡带，不走插件，见<a href="../manual/machines.html">机型与 ROM</a>；以 NES 文件发行的学习机可以用插件描述，它的键盘、鼠标、语音芯片、软驱与打印机用<a href="hardware.html">清单：硬件声明</a>从 Ember 已有的设备里选，脚本经 <code>ctx.device</code> 访问这些设备。
                 </li>
 
               </ul>
@@ -481,6 +483,16 @@
 
                     <tr>
 
+                      <td><a href="hardware.html">清单：硬件声明</a>
+                      </td>
+
+                      <td>学习机的制式、键盘、鼠标、语音芯片、软驱控制器、打印机，以及多张卡共用一个插件
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
                       <td><a href="script.html">脚本接口</a>
                       </td>
 
@@ -514,7 +526,7 @@
                 </table>
               </div>
 
-              <p>预装的官方插件是很好的参考：Ember 的应用目录（<code>app-版本号</code>）下的 <code>resources/plugins</code> 里每个 <code>.emap</code> 就是一个 zip 文件，复制一份把扩展名改成 <code>.zip</code> 就能解开看到清单和脚本。
+              <p>预装的官方插件是很好的参考：Ember 第一次启动时把它们解压到用户数据目录的 <code>bundled-plugins</code> 里，每个 <code>.emap</code> 就是一个 zip 文件，复制一份把扩展名改成 <code>.zip</code> 就能解开看到清单和脚本。
               </p>
 
             </article>

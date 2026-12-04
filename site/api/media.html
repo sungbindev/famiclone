@@ -73,6 +73,8 @@
                   </li>
                   <li><a class="site-nav__link" href="../plugin/registers.html">清单：寄存器与状态</a>
                   </li>
+                  <li><a class="site-nav__link" href="../plugin/hardware.html">清单：硬件声明</a>
+                  </li>
                   <li><a class="site-nav__link" href="../plugin/script.html">脚本接口</a>
                   </li>
                   <li><a class="site-nav__link" href="../plugin/recipes.html">常见写法</a>
@@ -260,6 +262,10 @@
                     </li>
                     <li class="toc-sub"><a href="#mediaprinterflush">media.printerFlush</a>
                     </li>
+                    <li class="toc-sub"><a href="#mediaprintersetmodel">media.printerSetModel</a>
+                    </li>
+                    <li class="toc-sub"><a href="#mediaprintersetpaper">media.printerSetPaper</a>
+                    </li>
                     <li class="toc-sub"><a href="#mediatapeload">media.tapeLoad</a>
                     </li>
                     <li class="toc-sub"><a href="#mediatapeeject">media.tapeEject</a>
@@ -397,7 +403,7 @@
                       <td><a href="#mediaprinterstatus"><code>media.printerStatus</code></a>
                       </td>
 
-                      <td>打印机的状态：空闲、打印中、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名
+                      <td>打印机的状态：空闲、打印中、停在撕纸位置、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名，用户选的打印机与纸
                       </td>
 
                     </tr>
@@ -407,7 +413,27 @@
                       <td><a href="#mediaprinterflush"><code>media.printerFlush</code></a>
                       </td>
 
-                      <td>立即输出当前页，等同打印机收到换页
+                      <td>退纸：输出纸上的全部内容（含跨过撕纸孔、落在下一张纸上的部分），画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><a href="#mediaprintersetmodel"><code>media.printerSetModel</code></a>
+                      </td>
+
+                      <td>选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><a href="#mediaprintersetpaper"><code>media.printerSetPaper</code></a>
+                      </td>
+
+                      <td>选用户的纸：窄行或宽行连续纸，所有机型共用，从下一张纸起生效
                       </td>
 
                     </tr>
@@ -1275,7 +1301,7 @@
               <h3 id="mediaprinterstatus">media.printerStatus
               </h3>
 
-              <p>打印机的状态：空闲、打印中、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名；还没有主机或主机没有打印机时为空闲。
+              <p>打印机的状态：空闲、打印中、停在撕纸位置、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名，用户选的打印机与纸；还没有主机或主机没有打印机时为空闲。
               </p>
 
               <p><strong>参数</strong>
@@ -1350,7 +1376,7 @@
               <h3 id="mediaprinterflush">media.printerFlush
               </h3>
 
-              <p>立即输出当前页，等同打印机收到换页；页上的内容画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed。
+              <p>退纸：输出纸上的全部内容（含跨过撕纸孔、落在下一张纸上的部分），画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed；之后的打印从新的一张纸开始。停在撕纸位置、内容都已输出的页只结束，不再保存。
               </p>
 
               <p><strong>参数</strong>
@@ -1419,6 +1445,242 @@
 
               <div class="code">
                 <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>media.printerFlush</span></span>
+<span class="line"><span></span></span></code></pre>
+              </div>
+
+              <h3 id="mediaprintersetmodel">media.printerSetModel
+              </h3>
+
+              <p>选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效；不接时主机的并口上没有打印机，插在手柄插座上的打印机状态线也不占用手柄口。选择由外壳保存，启动时再送来；核心默认不接。
+              </p>
+
+              <p><strong>参数</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>名称
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>model</code>
+                      </td>
+
+                      <td><code>&quot;none&quot; | &quot;pins9&quot; | &quot;pins24&quot;</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>none 不接，pins9 9 针，pins24 24 针
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>结果</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>字段
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>status</code>
+                      </td>
+
+                      <td><a href="media.html#printerstatus">media.PrinterStatus</a>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>错误码</strong>：无专有错误码（参数不合格返回 <code>core.invalidParams</code>）
+              </p>
+
+              <p><strong>示例</strong>
+              </p>
+
+              <p>在 VS Code 的命令“FCDEV：调用调试请求”里输入：
+              </p>
+
+              <div class="code">
+                <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>media.printerSetModel model=&#x3C;"none" | "pins9" | "pins24"></span></span>
+<span class="line"><span></span></span></code></pre>
+              </div>
+
+              <h3 id="mediaprintersetpaper">media.printerSetPaper
+              </h3>
+
+              <p>选用户的纸：窄行或宽行连续纸，所有机型共用，从下一张纸起生效；宽行纸只有 24 针打印机认。选择由外壳保存，启动时再送来；核心默认窄行纸。
+              </p>
+
+              <p><strong>参数</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>名称
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>paper</code>
+                      </td>
+
+                      <td><code>&quot;narrow&quot; | &quot;wide&quot;</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>narrow 窄行，wide 宽行
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>结果</strong>
+              </p>
+
+              <div class="table-wrap">
+                <table>
+
+                  <thead>
+
+                    <tr>
+
+                      <th>字段
+                      </th>
+
+                      <th>类型
+                      </th>
+
+                      <th>必填
+                      </th>
+
+                      <th>说明
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    <tr>
+
+                      <td><code>status</code>
+                      </td>
+
+                      <td><a href="media.html#printerstatus">media.PrinterStatus</a>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>
+                      </td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+              </div>
+
+              <p><strong>错误码</strong>：无专有错误码（参数不合格返回 <code>core.invalidParams</code>）
+              </p>
+
+              <p><strong>示例</strong>
+              </p>
+
+              <p>在 VS Code 的命令“FCDEV：调用调试请求”里输入：
+              </p>
+
+              <div class="code">
+                <pre class="shiki shiki-themes github-light github-dark" style="background-color:#fff;--shiki-dark-bg:#24292e;color:#24292e;--shiki-dark:#e1e4e8" tabindex="0"><code><span class="line"><span>media.printerSetPaper paper=&#x3C;"narrow" | "wide"></span></span>
 <span class="line"><span></span></span></code></pre>
               </div>
 
@@ -2294,7 +2556,7 @@
               <h3 id="mediaprinted">media.printed
               </h3>
 
-              <p>打印机输出了一页：已经保存成 PNG 文件。
+              <p>打印机输出了一页：已经保存成 PNG 文件；纸停在撕纸位置后又在同一页上接着打印时，再次输出替换这一页的文件。
               </p>
 
               <div class="table-wrap">
@@ -2350,6 +2612,22 @@
                       </td>
 
                       <td>本次运行以来的页序号
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>updated</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>是否是同一页的再次输出（替换了之前保存的这一页的文件，页序号不变）
                       </td>
 
                     </tr>
@@ -2814,13 +3092,13 @@
                       <td><code>state</code>
                       </td>
 
-                      <td><code>&quot;idle&quot; | &quot;printing&quot; | &quot;done&quot;</code>
+                      <td><code>&quot;idle&quot; | &quot;printing&quot; | &quot;waiting&quot; | &quot;done&quot;</code>
                       </td>
 
                       <td>是
                       </td>
 
-                      <td>状态：idle 空闲（机器没有运行，或还没有内容），printing 打印中（当前页上有内容），done 打印完成（输出过一页且下一页还没有内容）
+                      <td>状态：idle 空闲（机器没有运行，或还没有内容），printing 打印中（当前页上有还没输出的内容），waiting 停在撕纸位置（当前页的内容都已输出，再打印会接着写在这一页上，退纸后才结束），done 打印完成（退过纸且下一页还没有内容）
                       </td>
 
                     </tr>
@@ -2836,7 +3114,7 @@
                       <td>是
                       </td>
 
-                      <td>当前页上是否已经有内容
+                      <td>当前页上是否已经有内容（有内容时可以退纸）
                       </td>
 
                     </tr>
@@ -2885,6 +3163,38 @@
                       </td>
 
                       <td>图片保存的目录（首选项“打印机”里设置的位置，留空时是用户数据目录下的 printer-output）
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>model</code>
+                      </td>
+
+                      <td><code>&quot;none&quot; | &quot;pins9&quot; | &quot;pins24&quot;</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>用户选的打印机：none 不接打印机（默认），pins9 9 针打印机，pins24 24 针打印机；所有机型共用
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>paper</code>
+                      </td>
+
+                      <td><code>&quot;narrow&quot; | &quot;wide&quot;</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>用户选的纸：narrow 窄行连续纸（默认，可打印 8 英寸、80 列），wide 宽行连续纸（可打印 13.6 英寸、136 列，只有 24 针打印机认，9 针打印机仍用窄行纸）
                       </td>
 
                     </tr>

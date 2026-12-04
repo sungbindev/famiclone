@@ -7,17 +7,14 @@
   "description": "小霸王 V13.0 学习卡（mapper 518 的板子，头里写 mapper 168）：$5000 选程序页，$5200 位 2 为 1 时按 32K 分页，位 0 选镜像，位 1 为 1 时背景取自哪张图案表跟随名称表所在的页；$5300 是语音芯片。",
   "host": ["fc"],
   "match": [
-    { "mapper": 518 },
-    { "mapper": 168, "crc32Prg": "5F693117", "profile": "ext-ser24" }
+    { "mapper": 168, "crc32Prg": "5F693117" }
   ],
-  "profiles": {
-    "ext-ser24": {
-      "timing": { "region": "dendy" },
-      "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "extended" } }, { "id": "mouse", "device": "mouse-subor24" }],
-      "bus": [
-        { "id": "speech", "device": "speech-lpc", "range": "$5300-$53FF", "options": { "variant": "subor" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] }
-      ]
-    }
+  "hardware": {
+    "timing": { "region": "dendy" },
+    "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "extended" } }, { "id": "mouse", "device": "mouse-subor24" }],
+    "bus": [
+      { "id": "speech", "device": "speech-lpc", "range": "$5300-$53FF", "options": { "variant": "subor" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] }
+    ]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

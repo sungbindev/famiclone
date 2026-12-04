@@ -15,8 +15,8 @@
 #include <memory>
 #include <utility>
 
-#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
+#include "contracts/hardware/floppy-bay.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 
 namespace ember::bootstrap {

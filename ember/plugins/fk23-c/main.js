@@ -13,7 +13,10 @@ const PRG_WINDOWS = ['prg-8000', 'prg-a000', 'prg-c000', 'prg-e000'];
 const CHR_WINDOWS = ['chr-0000', 'chr-0400', 'chr-0800', 'chr-0c00', 'chr-1000', 'chr-1400', 'chr-1800', 'chr-1c00'];
 const MIRRORING = ['vertical', 'horizontal', 'single0', 'single1'];
 const INITIAL_REGISTERS = [0, 2, 4, 5, 6, 7, 0, 1, 0xfe, 0xff, 0xff, 0xff];
-const SPEECH_VARIANT = 4;
+/** 子映射器 4 是学习卡的板子：外层页的接线不同，收录的卡另带语音芯片。 */
+const LEARNING_VARIANT = 4;
+/** $A001 位 2 打开时读图案 RAM 的 1K 页数。 */
+const FIRST_RAM_PAGES = 8;
 
 /** 把 8K 的程序页 page 放进第 slot 个 8K 窗口。 */
 function prg8(ctx, slot, page) {
@@ -27,7 +30,17 @@ function prg16(ctx, slot, page) {
 }
 
 function chr1(ctx, slot, page) {
-  ctx.window(CHR_WINDOWS[slot]).setBank(page);
+  ctx.window(CHR_WINDOWS[slot]).select(usesChrRam(ctx, page) ? 'chr-ram' : 'chr', page);
+}
+
+/**
+ * 图案页 page 读不读图案 RAM：卡带既有图案 ROM 又有图案 RAM 时，$5000 位 5 让全部图案页读 RAM，
+ * $A001 位 5 与位 2 都为 1 时前 8 个 1K 页读 RAM；没有图案 ROM 的卡图案区本来就是 RAM。
+ */
+function usesChrRam(ctx, page) {
+  const state = ctx.state;
+  if (ctx.header.chrSize === 0 || ctx.storage('chr-ram').size === 0) return false;
+  return state.selectChrRam !== 0 || (state.wramConfig !== 0 && state.chrRamFirst !== 0 && page < FIRST_RAM_PAGES);
 }
 
 function updatePrg(ctx) {
@@ -123,8 +136,24 @@ function updateState(ctx) {
   }
 }
 
+/** 是不是子映射器 4 的学习卡板子。 */
+function isLearningBoard(ctx) {
+  return ctx.header.variant === LEARNING_VARIANT;
+}
+
+/** 清单给这张卡声明了语音芯片（只有收录了校验值的学习卡声明）；上电时查一次记进状态 speech。 */
 function hasSpeech(ctx) {
-  return ctx.header.variant === SPEECH_VARIANT;
+  return ctx.state.speech !== 0;
+}
+
+/** 清单有没有声明这个设备：没有声明的设备 ctx.device 会报错。 */
+function declares(ctx, id) {
+  try {
+    ctx.device(id);
+    return true;
+  } catch (error) {
+    return false;
+  }
 }
 
 /** $5000-$5FFF 的写入：地址位 11 为 1 且有语音芯片时给语音芯片，否则是外部寄存器。 */
@@ -143,13 +172,13 @@ function writeLow(ctx, addr, value) {
       state.outerChrSize = (value & 0x10) >> 4;
       state.selectChrRam = (value & 0x20) !== 0 ? 1 : 0;
       state.mmc3ChrMode = (value & 0x40) === 0 ? 1 : 0;
-      if (!hasSpeech(ctx)) state.prgBase = (state.prgBase & ~0x180) | ((value & 0x80) << 1) | ((value & 0x08) << 4);
+      if (!isLearningBoard(ctx)) state.prgBase = (state.prgBase & ~0x180) | ((value & 0x80) << 1) | ((value & 0x08) << 4);
       break;
     case 1:
       state.prgBase = (state.prgBase & ~0x7f) | (value & 0x7f);
       break;
     case 2:
-      if (hasSpeech(ctx)) state.prgBase = (state.prgBase & ~0x80) | (value & 0x80);
+      if (isLearningBoard(ctx)) state.prgBase = (state.prgBase & ~0x80) | (value & 0x80);
       else state.prgBase = (state.prgBase & ~0x200) | ((value & 0x40) << 3);
       state.chrBase = value;
       state.cnromChr = 0;
@@ -198,8 +227,10 @@ function writeHigh(ctx, addr, rawValue) {
     case 0xa001:
       if ((value & 0x20) === 0) value &= 0xc0;
       state.wramBank = value & 0x03;
+      state.chrRamFirst = (value & 0x04) !== 0 ? 1 : 0;
       state.allowSingle = (value & 0x08) !== 0 ? 1 : 0;
       state.wramConfig = (value & 0x20) !== 0 ? 1 : 0;
+      // 位 6 同时打开 $5000 的外部寄存器与工作 RAM 的写保护，两个开关接在同一位上。
       state.fk23Regs = (value & 0x40) !== 0 ? 1 : 0;
       state.wramProtect = (value & 0x40) !== 0 ? 1 : 0;
       state.wramEnabled = (value & 0x80) !== 0 ? 1 : 0;
@@ -213,6 +244,7 @@ function writeHigh(ctx, addr, rawValue) {
       state.irqReload = 1;
       break;
     case 0xe000:
+      // 只关 IRQ 并撤销请求；已经登记、还差不到 2 个周期的请求照样到来。
       state.irqEnabled = 0;
       ctx.irq.release();
       break;
@@ -224,12 +256,20 @@ function writeHigh(ctx, addr, rawValue) {
 
 export default {
   reset(ctx, kind) {
-    if (kind !== 'power') return;
     const state = ctx.state;
+    if (kind !== 'power') {
+      // 软复位只在带电池、工作 RAM 分页设置与图案 RAM 都打开时回到第一个外层页，其他寄存器保持（语音芯片由宿主复位）。
+      if (state.wramConfig !== 0 && state.selectChrRam !== 0 && ctx.header.battery) {
+        state.prgBase = 0;
+        updateState(ctx);
+      }
+      return;
+    }
     state.prgMode = 0;
     state.mmc3ChrMode = 1;
     state.prgBase = ctx.header.prgSize === 1024 * 1024 && ctx.header.prgSize === ctx.header.chrSize ? 0x20 : 0;
-    state.wramEnabled = hasSpeech(ctx) ? 1 : 0;
+    state.speech = declares(ctx, 'speech') ? 1 : 0;
+    state.wramEnabled = isLearningBoard(ctx) ? 1 : 0;
     for (let index = 0; index < INITIAL_REGISTERS.length; index++) state['r' + index] = INITIAL_REGISTERS[index];
     updateState(ctx);
   },

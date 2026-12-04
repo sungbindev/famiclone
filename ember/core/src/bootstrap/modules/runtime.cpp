@@ -5,7 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：取用 mappers 模块的卡带工厂与 output 模块的声音输出，须排在它们之后登记；卡带模块取用本模块的运行服务，须排在本模块之后。
+ * 备注：取用 mappers 模块的卡带工厂与设备目录、output 模块的声音输出，须排在它们之后登记；卡带模块取用本模块的运行服务，须排在本模块之后。
  *       定时器精度对象与运行服务同生命周期，停止时一起释放。
  * ------------------------------------------------------------------------
  */
@@ -26,6 +26,7 @@
 #include "platform/time/thread-priority.hpp"
 #include "platform/time/timer-resolution.hpp"
 #include "requests/runtime/runtime-requests.hpp"
+#include "contracts/hardware/hardware-catalog.hpp"
 
 namespace ember::bootstrap {
 
@@ -36,7 +37,7 @@ void registerRuntime(ModuleRegistry& registry) {
   auto floppyRelay = std::make_shared<FloppyActivityRelay>();
   registry.services.provide<FloppyActivityRelay>(floppyRelay);
   // 磁带机是独立于主机的设备：由主机型号目录创建并交给需要的主机，media 模块（排在本模块之后）取用同一台来载入与播放磁带。
-  auto catalog = std::make_shared<MachineCatalog>(printerRelay, floppyRelay);
+  auto catalog = std::make_shared<MachineCatalog>(registry.services.require<contracts::hardware::HardwareCatalog>(), printerRelay, floppyRelay);
   registry.services.provide<contracts::hardware::TapeControl>(catalog->tapeControl());
   registry.services.provide<contracts::hardware::FloppyDrive>(catalog->floppyDrive());
   logic::runtime::SimulationRuntimeOptions options;

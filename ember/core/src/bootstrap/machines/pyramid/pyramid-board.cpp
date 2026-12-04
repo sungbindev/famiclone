@@ -105,7 +105,7 @@ void PyramidBoard::setBootPage(std::size_t window) { windows_[window] = WindowPa
 
 void PyramidBoard::applyRegisters() {
   const std::uint8_t control = registers_[0];
-  text_.setTextMode((control & TEXT_MODE_BIT) != 0);
+  text_.setBitmapMode((control & TEXT_MODE_BIT) != 0);
   if (model_ == Model::Pec9588) applyWindows9588();
   else applyWindows586();
 }
@@ -234,9 +234,9 @@ std::size_t PyramidBoard::locateVideo(std::uint16_t address, bool& isPattern) co
 
 hw::BusRead PyramidBoard::VideoSide::read(std::uint16_t address) {
   const std::uint16_t masked = address & 0x3FFFU;
-  board_.text_.observe(masked);
+  board_.text_.onVideoAddress(masked);
   bool isPattern = false;
-  const std::size_t offset = board_.locateVideo(board_.text_.remap(masked), isPattern);
+  const std::size_t offset = board_.locateVideo(board_.text_.remapVideoRead(masked), isPattern);
   return hw::driveBus(isPattern ? board_.characterRam_[offset] : board_.nametable_[offset]);
 }
 

@@ -74,4 +74,27 @@ TEST(BitmapText, OnlyTheTwoReadsAfterTheAttributeAreBackground) {
   EXPECT_EQ(chip.remapVideoRead(0x0020), 0x0020U);
 }
 
+TEST(BitmapText, BothPlanesOfABackgroundTileReadTheSameByte) {
+  BitmapText chip;
+  chip.reset();
+  chip.writeRegister(0, 1);
+  fetchTile(chip, 0x2021);
+  chip.onVideoAddress(0x0123);
+  EXPECT_EQ(chip.remapVideoRead(0x0123), 0x012BU);
+  chip.onVideoAddress(0x012B);
+  EXPECT_EQ(chip.remapVideoRead(0x012B), 0x012BU) << "高位平面与低位平面读同一个字节";
+}
+
+TEST(BitmapText, TheMachineSwitchTurnsTheModeOnAndPowerOnTurnsItOff) {
+  BitmapText chip;
+  chip.reset();
+  chip.setBitmapMode(true);
+  EXPECT_TRUE(chip.bitmapMode());
+  fetchTile(chip, 0x2201);
+  chip.onVideoAddress(0x0150);
+  EXPECT_EQ(chip.remapVideoRead(0x0150), 0x1158U) << "整机主板的开关与写寄存器效果相同";
+  chip.reset();
+  EXPECT_FALSE(chip.bitmapMode());
+}
+
 }  // namespace

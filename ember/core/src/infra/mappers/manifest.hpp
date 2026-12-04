@@ -229,6 +229,8 @@ struct CircuitWire {
   bool mirroring{false};
   /** 非空时按电路的 PRG RAM 保护位（位 7 允许、位 6 写保护）设置这个 CPU 窗口：不允许时取消映射，写保护时只读。 */
   std::string ram;
+  /** 非空时是电路读显存用的图案 RAM：一个 kind 为 ram 的存储区的标识。 */
+  std::string patternRam;
 };
 
 /** 电路声明：引用主机里已有的 mapper 电路（如 mmc3），电路的内部不能改，插件只决定接线。 */

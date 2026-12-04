@@ -16,6 +16,7 @@
 
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
+#include "shared/video/background-fetch.hpp"
 
 namespace ember::bootstrap {
 
@@ -196,7 +197,7 @@ void YuxingBoard::syncMmc3Windows() {
   }
 }
 
-void YuxingBoard::updateTextMode() { text_.setTextMode(textMode()); }
+void YuxingBoard::updateTextMode() { text_.setBitmapMode(textMode()); }
 
 // ---------------------------------------------------------------- 存储译码
 
@@ -344,7 +345,7 @@ std::size_t YuxingBoard::characterOffset(std::uint16_t address, bool latched) co
     return (static_cast<std::size_t>(page) * CHARACTER_PAGE_SIZE + (address & 0x3FFU)) % CHARACTER_RAM_SIZE;
   }
   if (latched && fourWaySplit() && (address & 0x1000U) != 0) {
-    const unsigned region = (text_.tileAddress() >> 8) & 3U;
+    const unsigned region = shared::video::nametableBand(text_.tileAddress());
     const std::size_t fourKilobytePage = (static_cast<std::size_t>(region) << 3) | (static_cast<std::size_t>(reg5501_ & 3U) << 1) | 1U;
     return (fourKilobytePage * 0x1000U + (address & 0x0FFFU)) % CHARACTER_RAM_SIZE;
   }
@@ -366,8 +367,8 @@ std::size_t YuxingBoard::locateVideo(std::uint16_t address, bool& isPattern) con
 hw::BusRead YuxingBoard::VideoSide::read(std::uint16_t address) {
   const std::uint16_t masked = address & 0x3FFFU;
   if (board_.mmc3Mode_) board_.mmc3_.onVideoAddress(masked);
-  board_.text_.observe(masked);
-  if (masked < 0x2000U) return hw::driveBus(board_.characterRam_[board_.characterOffset(board_.text_.remap(masked), true)]);
+  board_.text_.onVideoAddress(masked);
+  if (masked < 0x2000U) return hw::driveBus(board_.characterRam_[board_.characterOffset(board_.text_.remapVideoRead(masked), true)]);
   return hw::driveBus(board_.nametable_[board_.nametableOffset(masked)]);
 }
 

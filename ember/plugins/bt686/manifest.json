@@ -7,37 +7,35 @@
   "description": "八通 BT-686（华通学习机，头里写 mapper 169，旧主板）：文件前 512K 是内置 ROM，其后是系统卡；$4100-$41FF 的访问设置锁存器，选 $8000-$FFFF 看内置 ROM、系统卡槽或 128K RAM 卡，并管镜像与分带；$4500 选 32K 页。",
   "host": ["fc"],
   "match": [
-    { "mapper": 169, "crc32Prg": "B4300B49", "profile": "bt686" },
-    { "mapper": 169, "crc32Prg": "09F6C5CD", "profile": "bt686" },
-    { "mapper": 169, "crc32Prg": "E451E5A7", "profile": "bt686" }
+    { "mapper": 169, "crc32Prg": "B4300B49" },
+    { "mapper": 169, "crc32Prg": "09F6C5CD" },
+    { "mapper": 169, "crc32Prg": "E451E5A7" }
   ],
-  "profiles": {
-    "bt686": {
-      "timing": { "region": "dendy", "frameLines": 313 },
-      "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "bt686" } }, { "id": "printer-ready", "device": "printer-status-line", "options": { "address": 4023, "bit": 0, "signal": "busyN" } }],
-      "bus": [
-        {
-          "id": "fdc",
-          "device": "fdc-upd765",
-          "range": "$4200-$43FF",
-          "map": [
-            { "address": "$4200", "write": "r7" },
-            { "address": "$4201", "write": "r2" },
-            { "address": "$4205", "write": "r5" },
-            { "address": "$4300", "read": "r0" },
-            { "address": "$4301", "read": "r1" },
-            { "address": "$4302", "read": "r2" },
-            { "address": "$4303", "read": "r3" },
-            { "address": "$4304", "read": "r4" },
-            { "address": "$4305", "read": "r5" },
-            { "address": "$4306", "read": "r6" },
-            { "address": "$4307", "read": "r7" }
-          ]
-        },
-        { "id": "speech", "device": "speech-lpc", "options": { "variant": "yuxing" } },
-        { "id": "printer", "device": "printer-parallel" }
-      ]
-    }
+  "hardware": {
+    "timing": { "region": "dendy", "frameLines": 313 },
+    "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "bt686" } }, { "id": "printer-ready", "device": "printer-status-line", "options": { "port": 2, "bit": 0, "signal": "busyN" } }],
+    "bus": [
+      {
+        "id": "fdc",
+        "device": "fdc-upd765",
+        "range": "$4200-$43FF",
+        "map": [
+          { "address": "$4200", "write": "r7" },
+          { "address": "$4201", "write": "r2" },
+          { "address": "$4205", "write": "r5" },
+          { "address": "$4300", "read": "r0" },
+          { "address": "$4301", "read": "r1" },
+          { "address": "$4302", "read": "r2" },
+          { "address": "$4303", "read": "r3" },
+          { "address": "$4304", "read": "r4" },
+          { "address": "$4305", "read": "r5" },
+          { "address": "$4306", "read": "r6" },
+          { "address": "$4307", "read": "r7" }
+        ]
+      },
+      { "id": "speech", "device": "speech-lpc", "options": { "variant": "yuxing" } },
+      { "id": "printer", "device": "printer-parallel" }
+    ]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

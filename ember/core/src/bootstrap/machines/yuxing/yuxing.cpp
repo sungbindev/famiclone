@@ -14,11 +14,11 @@
 #include "bootstrap/machines/yuxing/yuxing.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include <optional>
 #include <string>
 #include <variant>
 
-#include "bootstrap/machines/common/peripheral-timing.hpp"
+#include "bootstrap/hardware/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -37,10 +37,8 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 constexpr std::size_t PPU_SPACE_SIZE = 0x4000;
 constexpr std::size_t OAM_SIZE = 256;
 constexpr std::size_t PALETTE_SIZE = 32;
-/** $4016 的位：写入的位 0 是送给磁带的信号，读出的位 1 是磁带送回的信号。 */
-constexpr std::uint16_t TAPE_ADDRESS = 0x4016;
-constexpr std::uint8_t TAPE_OUTPUT_BIT = 0x01;
-constexpr std::uint8_t TAPE_INPUT_BIT = 0x02;
+/** 鼠标的数据位：读 $4016、$4017 的位 0。 */
+constexpr std::uint8_t MOUSE_DATA_BIT = 0x01;
 
 /** 调色板的存储下标：$3F10、$3F14、$3F18、$3F1C 镜像 $3F00、$3F04、$3F08、$3F0C。 */
 std::size_t paletteSlot(std::uint32_t address) {
@@ -51,28 +49,14 @@ std::size_t paletteSlot(std::uint32_t address) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- 手柄、鼠标与磁带口
+/* ---------------------------------------------------------------- 鼠标的信号线 */
 
-hw::BusRead YuxingMachine::InputPort::read(std::uint16_t address) {
-  hw::BusRead result = padApu_.read(address);
-  // 鼠标的数据位与手柄的数据位同在位 0。
-  result.value = static_cast<std::uint8_t>(result.value | mouse_.read());
-  if (address == TAPE_ADDRESS) {
-    if (tape_.level()) result.value = static_cast<std::uint8_t>(result.value | TAPE_INPUT_BIT);
-    // 打印机就绪也是位 1。
-    if (printer_.ready()) result.value = static_cast<std::uint8_t>(result.value | TAPE_INPUT_BIT);
-    result.drivenMask = static_cast<std::uint8_t>(result.drivenMask | TAPE_INPUT_BIT);
-  }
-  return result;
+void YuxingMachine::MouseLines::write(std::uint16_t address, std::uint8_t value) {
+  if (address == hardware::PORT_4016_ADDRESS) mouse_.write(value);
 }
 
-void YuxingMachine::InputPort::write(std::uint16_t address, std::uint8_t value) {
-  padApu_.write(address, value);
-  if (address == TAPE_ADDRESS) {
-    tape_.drive((value & TAPE_OUTPUT_BIT) != 0);
-    mouse_.write(value);
-    printer_.write(value);
-  }
+hw::BusRead YuxingMachine::MouseLines::read(std::uint16_t /*address*/) {
+  return hw::driveBus(mouse_.read(), MOUSE_DATA_BIT);
 }
 
 // ---------------------------------------------------------------- 装配
@@ -93,15 +77,17 @@ YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logi
            }()),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, hardware::printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       printerPort_(printer_.get()),
       padApuPort_(pad_, apu_),
-      inputPort_(padApuPort_, *tapeDeck_, mouse_, printerPort_),
+      mouseLines_(mouse_),
+      tapePort_(*tapeDeck_, false),
+      inputPort_(padApuPort_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
-      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
+      fdc_(scheduler_, ignoredInterrupts_, MASTER_CLOCK_HZ, *floppy_),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Yuxing),
       mmc3_(irq_),
-      board_(std::move(rom), fdc_, speech_, keyboard_, mmc3_),
+      board_(std::move(rom), fdc_.controller(), speech_.chip(), keyboard_, mmc3_),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
   debug_.setVideoPosition([this] { return ppu_.positionAt(scheduler_.now()); });
@@ -110,15 +96,15 @@ YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logi
   cpuBus_.mount(0x4000, 0x4013, apu_);
   cpuBus_.mount(0x4014, 0x4014, dma_);
   cpuBus_.mount(0x4015, 0x4015, apu_);
+  /* 鼠标与手柄同在位 0，磁带与打印机就绪同在 $4016 的位 1，都按线或合并。 */
+  inputPort_.setLayers({{&mouseLines_, hardware::InputMerge::Or}, {&tapePort_, hardware::InputMerge::Or}, {&printerPort_, hardware::InputMerge::Or}});
   cpuBus_.mount(0x4016, 0x4017, inputPort_);
   cpuBus_.mount(0x4020, 0xFFFF, board_.cpuSide());
 
   ppuBus_.mount(0x0000, 0x3EFF, board_.videoSide());
 
   for (unsigned index = 0; index < joypads_.size(); ++index) pad_.port(index).plug(&joypads_[index]);
-  fdc_.attachDrive(0, floppy_.get());
   floppy_->attach(this, floppyActivity == nullptr ? std::function<void(bool)>() : [floppyActivity](bool on) { floppyActivity->motorChanged(0, on); });
-  speech_.onLevel = [this](double level) { voiceMixer_.note(scheduler_.now(), level); };
 }
 
 YuxingMachine::~YuxingMachine() {
@@ -138,12 +124,10 @@ void YuxingMachine::powerOn() {
   // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
   scheduler_.reset();
   ram_.fill(0);
-  voiceMixer_.reset();
   keyboard_.reset();
   keyboard_.releaseAll();
   mouse_.reset();
-  mouseRemainderX_ = 0;
-  mouseRemainderY_ = 0;
+  mouseMotion_.reset();
   fdc_.reset(true);
   speech_.reset(true);
   apu_.reset(true);
@@ -208,7 +192,7 @@ void YuxingMachine::takeAudio(std::vector<float>& samples) {
   if (poweredOn_) apu_.catchUp(scheduler_.now());
   apu_.takeAudio(samples);
   tapeDeck_->mixAudio(samples);
-  voiceMixer_.mixInto(samples, scheduler_.now());
+  speech_.mixInto(samples);
 }
 
 void YuxingMachine::setButtons(unsigned port, std::uint8_t buttons) {
@@ -228,25 +212,13 @@ void YuxingMachine::input(const hw::InputEvent& event) {
 }
 
 void YuxingMachine::applyMouse(const hw::MouseInput& mouse) {
-  if (mouse.kind == hw::MouseKind::Wheel) return;
-  if (mouse.kind == hw::MouseKind::Leave) {
-    mouseRemainderX_ = 0;
-    mouseRemainderY_ = 0;
-    mouse_.move(0, 0, 0);
-    return;
-  }
-  // 位移的单位是标准帧的像素；凑不够 1 个单位的小数留到下一次。
-  mouseRemainderX_ += mouse.dx;
-  mouseRemainderY_ += mouse.dy;
-  const double wholeX = std::trunc(mouseRemainderX_);
-  const double wholeY = std::trunc(mouseRemainderY_);
-  mouseRemainderX_ -= wholeX;
-  mouseRemainderY_ -= wholeY;
-  // 界面的按键位：1 左键、2 右键、4 中键；裕兴鼠标只有左右键。
+  const std::optional<hardware::MouseStep> step = mouseMotion_.take(mouse);
+  if (!step) return;
+  /* 裕兴鼠标只有左右键。 */
   std::uint8_t buttons = 0;
-  if ((mouse.buttons & 1U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseYuxing::BUTTON_LEFT);
-  if ((mouse.buttons & 2U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseYuxing::BUTTON_RIGHT);
-  mouse_.move(static_cast<int>(wholeX), static_cast<int>(wholeY), buttons);
+  if (step->left) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseYuxing::BUTTON_LEFT);
+  if (step->right) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseYuxing::BUTTON_RIGHT);
+  mouse_.move(step->dx, step->dy, buttons);
 }
 
 // ---------------------------------------------------------------- 调试接口

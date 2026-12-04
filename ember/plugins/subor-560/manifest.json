@@ -7,13 +7,22 @@
   "description": "带字库的 C/E BASIC 学习卡（mapper 560）：64K 程序分两个 32K 半区，写 $8000-$FFFF 任意地址切换，上电在后半区；字库 ROM 128K，背景图块按名称表页 1 里的字节从字库取字模；变体 1 是小霸王 V1.0（另带 8K 图案 RAM）。",
   "host": ["fc"],
   "match": [
-    { "mapper": 560, "variant": 0, "profile": "family" },
-    { "mapper": 560, "variant": 1, "profile": "family" },
-    { "mapper": 560, "variant": 0, "crc32Prg": "41675816", "profile": "keda" }
+    { "mapper": 560, "variant": 0, "crc32Prg": "1AA874A8", "profile": "family" },
+    { "mapper": 560, "variant": 0, "crc32Prg": "826A359B", "profile": "family" },
+    { "mapper": 560, "variant": 0, "crc32Prg": "EBE7FF9E", "profile": "family" },
+    { "mapper": 560, "variant": 0, "crc32Prg": "41675816", "profile": "family" },
+    { "mapper": 560, "variant": 0, "crc32Prg": "A76D7CFE", "profile": "keda" },
+    { "mapper": 560, "variant": 1, "crc32Prg": "C07ADC88", "profile": "subor" },
+    { "mapper": 560, "variant": 0 },
+    { "mapper": 560, "variant": 1 }
   ],
+  "hardware": {
+    "timing": { "region": "dendy" }
+  },
   "profiles": {
     "family": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-fc" }] },
-    "keda": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-zecheng" }] }
+    "keda": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-pyramid", "options": { "protocol": "zecheng" } }] },
+    "subor": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

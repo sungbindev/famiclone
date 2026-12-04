@@ -16,12 +16,11 @@
 #include "bootstrap/machines/bung/bung.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <variant>
 
-#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -67,12 +66,12 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       padApuPort_(pad_, apu_),
       keyboard_(scheduler_, CPU_TICKS_PER_CYCLE),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
-      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
+      fdc_(scheduler_, ignoredInterrupts_, MASTER_CLOCK_HZ, *floppy_),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Bung),
       mmc1_(scheduler_, CPU_TICKS_PER_CYCLE),
       mmc2_(logic::hardware::mapper_chips::Mmc2::Model::Mmc2),
       mmc3_(irq_),
-      board_(std::move(bios), scheduler_, irq_, ppu_, fdc_, *floppy_, speech_, keyboard_, mouse_, BungBoard::GameChips{mmc1_, mmc2_, mmc3_},
+      board_(std::move(bios), scheduler_, irq_, ppu_, fdc_.controller(), *floppy_, speech_.chip(), keyboard_, mouse_, BungBoard::GameChips{mmc1_, mmc2_, mmc3_},
              [this](std::uint16_t address) { return ram_.read(address); }, static_cast<hw::MasterTime>(logic::hardware::Ppu2c02::DOTS_PER_SCANLINE) * PPU_TICKS_PER_DOT, CPU_TICKS_PER_CYCLE),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
@@ -89,9 +88,7 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
   ppuBus_.mount(0x0000, 0x3EFF, board_.videoSide());
 
   pad_.port(0).plug(&joypad_);
-  fdc_.attachDrive(0, floppy_.get());
   floppy_->attach(this, floppyActivity == nullptr ? std::function<void(bool)>() : [floppyActivity](bool on) { floppyActivity->motorChanged(0, on); });
-  speech_.onLevel = [this](double level) { voiceMixer_.note(scheduler_.now(), level); };
 }
 
 BungMachine::~BungMachine() {
@@ -104,11 +101,9 @@ void BungMachine::powerOn() {
   scheduler_.reset();
   setVideoMode(false);
   ram_.fill(0);
-  voiceMixer_.reset();
   keyboard_.reset(true);
   mouse_.reset();
-  mouseRemainderX_ = 0;
-  mouseRemainderY_ = 0;
+  mouseMotion_.reset();
   fdc_.reset(true);
   speech_.reset(true);
   apu_.reset(true);
@@ -172,7 +167,7 @@ void BungMachine::runFrame() {
 void BungMachine::takeAudio(std::vector<float>& samples) {
   if (poweredOn_) apu_.catchUp(scheduler_.now());
   apu_.takeAudio(samples);
-  voiceMixer_.mixInto(samples, scheduler_.now());
+  speech_.mixInto(samples);
 }
 
 void BungMachine::setButtons(unsigned port, std::uint8_t buttons) {
@@ -192,26 +187,13 @@ void BungMachine::input(const hw::InputEvent& event) {
 }
 
 void BungMachine::applyMouse(const hw::MouseInput& mouse) {
-  if (mouse.kind == hw::MouseKind::Wheel) return;
-  if (mouse.kind == hw::MouseKind::Leave) {
-    mouseRemainderX_ = 0;
-    mouseRemainderY_ = 0;
-    mouse_.move(0, 0, 0);
-    return;
-  }
-  // 位移的单位是标准帧的像素；凑不够 1 个单位的小数留到下一次。
-  mouseRemainderX_ += mouse.dx;
-  mouseRemainderY_ += mouse.dy;
-  const double wholeX = std::trunc(mouseRemainderX_);
-  const double wholeY = std::trunc(mouseRemainderY_);
-  mouseRemainderX_ -= wholeX;
-  mouseRemainderY_ -= wholeY;
-  // 界面的按键位：1 左键、2 右键、4 中键。
+  const std::optional<hardware::MouseStep> step = mouseMotion_.take(mouse);
+  if (!step) return;
   std::uint8_t buttons = 0;
-  if ((mouse.buttons & 1U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBung::BUTTON_LEFT);
-  if ((mouse.buttons & 2U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBung::BUTTON_RIGHT);
-  if ((mouse.buttons & 4U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBung::BUTTON_MIDDLE);
-  mouse_.move(static_cast<int>(wholeX), static_cast<int>(wholeY), buttons);
+  if (step->left) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBung::BUTTON_LEFT);
+  if (step->right) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBung::BUTTON_RIGHT);
+  if (step->middle) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBung::BUTTON_MIDDLE);
+  mouse_.move(step->dx, step->dy, buttons);
 }
 
 // ---------------------------------------------------------------- 调试接口

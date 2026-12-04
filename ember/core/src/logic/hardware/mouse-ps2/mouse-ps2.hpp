@@ -6,13 +6,15 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
  * 备注：接线：写 $4016 位 2 为 0 时主机用位 0 驱动数据线（0 把它拉低），读 $4017 位 0 得到时钟线；
- *       位 2 为 1 时主机放开数据线，读 $4017 位 0 得到数据线；读到的是线的反相（1 表示线为低）；主机从不驱动时钟线；
- *       主机到鼠标：主机把数据线拉低（起始位），鼠标给出 12 个时钟脉冲，在每个上升沿采样起始位、8 位数据（低位在先）、
- *       奇校验与停止位，第 12 个脉冲把数据线拉低作为应答；
- *       鼠标到主机：每帧 11 位（起始位、8 位数据低位在先、奇校验、停止位），数据在时钟为高时变化，主机在下降沿读；
- *       命令：$EB 读数据，回应答 $FA 加三个字节的包（状态字节、纵向位移向上为正、横向位移），$FF 复位，$F2 读设备号，其他只回应答；
+ *       位 2 为 1 时主机放开数据线，读 $4017 位 0 得到数据线；读到的是线的反相（1 表示线为低）；
+ *       主机从不驱动时钟线；帧的编排见 shared/ps2/ps2-protocol.hpp；
+ *       主机到鼠标：主机把数据线拉低（起始位），鼠标给出 12 个时钟脉冲，在前 11 个上升沿采样一帧，
+ *       第 12 个脉冲把数据线拉低作为应答；起始位、校验或停止位不对的帧丢弃；
+ *       鼠标到主机：数据在时钟为高时变化，主机在下降沿读；
+ *       命令：$EB 读数据，回应答 $FA 加三个字节的包（状态字节、纵向位移向上为正、横向位移）；
+ *       $FF 复位，清掉还没送出的位移，回 $FA、$AA、$00；$F2 读设备号，回 $FA、$00；其他命令只回应答；
  *       状态字节：位 3 恒为 1，位 0 右键，位 1 左键，位 2 中键，位 4 与位 5 是两个位移的符号；
- *       X 先的变体：包里先放横向位移（向左为正），再放纵向位移（向下为正）；
+ *       横向位移在前的变体：包里先放横向位移（向左为正），再放纵向位移（向下为正）；
  *       每个命令都会被程序连发两次，主机新发的请求会取消还没送完的回应，取消时回应里的位移退回累积；
  *       界面的位移不是一次给完：在一帧左右的时间里按到达的时间比例放出，使程序连读两次都能看到位移；
  *       时间都以 CPU 周期计，由调用方传入。
@@ -24,6 +26,8 @@
 #include <array>
 #include <cstdint>
 #include <initializer_list>
+
+#include "shared/motion/motion-accumulator.hpp"
 
 namespace ember::logic::hardware {
 
@@ -64,6 +68,8 @@ class MousePs2 final {
 
   void releaseMovement(std::uint64_t now);
   void addMovement(int dx, int dy, std::uint64_t now);
+  void clearMovement();
+  /** 主机是否正用位 0 把数据线拉低（写 $4016 的位 2 与位 0 都为 0）。 */
   [[nodiscard]] bool hostHoldsDataLow() const { return (out_ & 0x05U) == 0; }
   [[nodiscard]] std::uint64_t receiveFall(unsigned index) const;
   [[nodiscard]] std::uint64_t receiveRise(unsigned index) const;
@@ -75,25 +81,29 @@ class MousePs2 final {
   [[nodiscard]] bool isClockLow(std::uint64_t now) const;
   [[nodiscard]] bool isMouseHoldingDataLow(std::uint64_t now) const;
 
+  /** 包里是否先放横向位移。 */
   bool xFirst_;
+  /** 总线状态：空闲、收命令、发回应。 */
   State state_{State::Idle};
-  /** 最近一次写 $4016 的值。 */
+  /** 最近一次写 $4016 的值；上电时主机放开数据线、电平为高（位 2 与位 0 为 1）。 */
   std::uint8_t out_{0x05};
   /** 主机拉低数据线之后，鼠标开始给时钟脉冲的时刻。 */
   std::uint64_t requestAt_{0};
+  /** 主机发了请求、还没到开始收的时刻。 */
   bool requestPending_{false};
 
+  /** 收命令：第 1 个脉冲的下降沿时刻、下一个要采样的脉冲、已收到的位。 */
   std::uint64_t receiveStart_{0};
   unsigned receiveNext_{1};
   std::uint16_t receiveBits_{0};
 
+  /** 发回应：开始的时刻、字节数与字节。 */
   std::uint64_t transmitStart_{0};
   unsigned transmitLength_{0};
   std::array<std::uint8_t, 4> transmitData_{};
 
   /** 已经放出、等程序来取的位移。 */
-  int accumulatedX_{0};
-  int accumulatedY_{0};
+  shared::MotionAccumulator accumulated_;
   /** 最近到达的位移与它已经放出的部分、到达的时刻。 */
   int windowX_{0};
   int windowY_{0};
@@ -104,6 +114,7 @@ class MousePs2 final {
   int replyX_{0};
   int replyY_{0};
 
+  /** 现在按住的按键位。 */
   std::uint8_t buttons_{0};
 };
 

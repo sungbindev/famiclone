@@ -10,9 +10,13 @@
 
 #include "logic/hardware/mouse-bbg/mouse-bbg.hpp"
 
+#include "shared/ps2/ps2-protocol.hpp"
+
 namespace ember::logic::hardware {
 
 namespace {
+
+namespace ps2 = shared::ps2;
 
 /** 读 $4016 连续这么多次之后鼠标接通。 */
 constexpr unsigned CONNECT_READS = 9;
@@ -24,17 +28,8 @@ constexpr unsigned FRAME_BITS = 32;
 constexpr std::uint8_t WRITE_START_COMMAND = 0x05;
 constexpr std::uint8_t WRITE_BIT_VALID = 0x04;
 constexpr std::uint8_t WRITE_BIT_DATA = 0x01;
-/** 命令与应答。 */
-constexpr std::uint8_t COMMAND_READ_DATA = 0xEB;
-constexpr std::uint8_t RESPONSE_ACKNOWLEDGE = 0xFA;
-/** 读数据的第 1 个字节里的标志位。 */
-constexpr std::uint8_t FLAG_Y_NEGATIVE = 0x10;
-constexpr std::uint8_t FLAG_X_NEGATIVE = 0x20;
-constexpr std::uint8_t FLAG_Y_OVERFLOW = 0x40;
-constexpr std::uint8_t FLAG_X_OVERFLOW = 0x80;
-/** 位移的范围（9 位有符号数）。 */
-constexpr int DELTA_MAX = 255;
-constexpr int DELTA_MIN = -256;
+/** 命令字节取收到的低 8 位。 */
+constexpr std::uint32_t COMMAND_BYTE_MASK = 0xFF;
 
 }  // namespace
 
@@ -79,32 +74,18 @@ void MouseBbg::write(std::uint8_t value) {
   }
 }
 
+/** 命令收完：先回应答；读数据命令再回三字节的包（纵向位移在前，横向位移取反）。 */
 void MouseBbg::finishCommand() {
-  const auto command = static_cast<std::uint8_t>(command_ & 0xFF);
-  frame_ = encodeFrame(RESPONSE_ACKNOWLEDGE);
+  const auto command = static_cast<std::uint8_t>(command_ & COMMAND_BYTE_MASK);
+  frame_ = encodeFrame(ps2::ACKNOWLEDGE);
   framesLeft_ = 1;
-  if (command == COMMAND_READ_DATA) {
-    int dx = -deltaX_;
-    int dy = deltaY_;
+  if (command == ps2::COMMAND_READ_DATA) {
+    data_ = ps2::movementPacket(buttons_, deltaY_, -deltaX_);
     deltaX_ = 0;
     deltaY_ = 0;
-    std::uint8_t flags = 0;
-    if (dx < 0) flags = static_cast<std::uint8_t>(flags | FLAG_X_NEGATIVE);
-    if (dy < 0) flags = static_cast<std::uint8_t>(flags | FLAG_Y_NEGATIVE);
-    if (dx > DELTA_MAX || dx < DELTA_MIN) {
-      flags = static_cast<std::uint8_t>(flags | FLAG_X_OVERFLOW);
-      dx = 0;
-    }
-    if (dy > DELTA_MAX || dy < DELTA_MIN) {
-      flags = static_cast<std::uint8_t>(flags | FLAG_Y_OVERFLOW);
-      dy = 0;
-    }
-    data_[0] = static_cast<std::uint8_t>(buttons_ | flags);
-    data_[1] = static_cast<std::uint8_t>(dy);
-    data_[2] = static_cast<std::uint8_t>(dx);
     framesLeft_ = 4;
   }
-  // 命令 $F0 与不认识的命令都只回应答。
+  /* 命令 $F0 与不认识的命令都只回应答。 */
   lineReads_ = 0;
   commandBits_ = 0;
   state_ = State::Transmit;

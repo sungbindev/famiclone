@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "../support/runtime-test-support.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/media/media-error.hpp"
 #include "infra/media/disk-floppy-image-store.hpp"
@@ -59,7 +60,7 @@ struct Rig {
         std::make_shared<ember::infra::media::PngPrinterPageStore>(), [this] { return printDirectory.empty() ? utf8(dir.path() / "printed") : printDirectory; }, events, errors,
         [] { return std::chrono::system_clock::time_point(std::chrono::seconds(1700000000)); });
     ember::logic::runtime::SimulationRuntimeOptions options;
-    auto catalog = std::make_shared<ember::bootstrap::MachineCatalog>(printer);
+    auto catalog = std::make_shared<ember::bootstrap::MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>(), printer);
     options.machines = catalog;
     options.mappers = registry;
     options.frames = frames;

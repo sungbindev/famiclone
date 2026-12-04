@@ -92,6 +92,15 @@ TEST(MousePs2, ResetAnswersWithAcknowledgeThePowerOnResultAndTheDeviceNumber) {
   EXPECT_EQ(readReplyByte(mouse, replyStart, 2), 0x00U);
 }
 
+TEST(MousePs2, ResetDropsTheMovementNotSentYet) {
+  MousePs2 mouse;
+  mouse.move(20, 10, 0, 0);
+  const std::uint64_t resetReply = sendCommand(mouse, 0xFF, 40000);
+  const std::uint64_t replyStart = sendCommand(mouse, 0xEB, resetReply + 4 * FRAME_CYCLES);
+  EXPECT_EQ(readReplyByte(mouse, replyStart, 2), 0U);
+  EXPECT_EQ(readReplyByte(mouse, replyStart, 3), 0U);
+}
+
 TEST(MousePs2, ANewRequestCancelsTheQueuedReplyAndGivesItsMovementBack) {
   MousePs2 mouse;
   mouse.move(20, 0, 0, 0);

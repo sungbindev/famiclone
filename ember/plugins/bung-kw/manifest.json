@@ -7,11 +7,14 @@
   "description": "邦谷博士 PC Jr. 一族的 KW2000、KW3000（头里写 mapper 173，128K 内置 ROM）：$4180-$41BF 是寄存器，$8000-$DFFF 为 512K 程序 RAM 的 32K 页，$E000-$FFFF 为内置 ROM；图案是 512K 的 RAM。",
   "host": ["fc"],
   "match": [
-    { "mapper": 173, "crc32Prg": "9982BF45", "profile": "bung" },
-    { "mapper": 173, "crc32Prg": "CFF8F964", "profile": "bung" }
+    { "mapper": 173, "crc32Prg": "9982BF45" },
+    { "mapper": 173, "crc32Prg": "CFF8F964" }
   ],
-  "profiles": {
-    "bung": { "timing": { "region": "dendy" }, "bus": [{ "id": "fdc", "device": "fdc-upd765" }] }
+  "hardware": {
+    "timing": { "region": "dendy" },
+    "bus": [
+      { "id": "fdc", "device": "fdc-upd765" }
+    ]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

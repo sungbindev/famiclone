@@ -18,7 +18,7 @@
 
 #include "bootstrap/machines/cec1/cec1-charset.hpp"
 #include "bootstrap/machines/cec1/cec1-font.hpp"
-#include "bootstrap/machines/common/peripheral-timing.hpp"
+#include "bootstrap/hardware/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -44,7 +44,7 @@ Cec1Machine::Cec1Machine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::h
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
       speaker_(MASTER_CLOCK_HZ, logic::hardware::Apu2a03::SAMPLE_RATE),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, hardware::printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       disk_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::appleFormatOf),
       board_(std::move(rom), scheduler_, keyboard_, disk_, speaker_, *tapeDeck_, parallel_, CPU_TICKS_PER_CYCLE),

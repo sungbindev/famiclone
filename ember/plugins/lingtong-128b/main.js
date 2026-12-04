@@ -21,13 +21,13 @@ const DRAM_KEYS = ['dram0', 'dram1', 'dram2', 'dram3'];
 const PRG_KEYS = ['prg0', 'prg1', 'prg2', 'prg3'];
 const MIRROR_BIT = 0x80;
 
-/** 把第 index 个 8K 窗口接到程序 RAM 的 offset 处。 */
-function mapDram(ctx, index, offset, writable) {
+/** 把第 index 个 8K 窗口接到程序 RAM 的 offset 处；窗口只读，写入由 $8000-$FFFF 的寄存器截获后写进程序 RAM。 */
+function mapDram(ctx, index, offset) {
   const window = ctx.window(WINDOWS[index]);
   const wrapped = offset & (DRAM_SIZE - 1);
   window.select('dram', 0);
   window.setOffset(wrapped);
-  window.setAccess(writable ? 'rw' : 'r');
+  window.setAccess('r');
   ctx.state[DRAM_KEYS[index]] = wrapped;
 }
 
@@ -40,26 +40,27 @@ function updateProgram(ctx) {
     if (mode === 0x00) {
       for (let index = 0; index < 4; index += 1) {
         const bank = ((((state.reg5400 * 4) | index) & ~state.reg5580) | (state[PRG_KEYS[index]] & state.reg5580)) >>> 0;
-        mapDram(ctx, index, bank * 0x2000, true);
+        mapDram(ctx, index, bank * 0x2000);
       }
       dramWrite = 1;
     } else if (mode === 0x08) {
-      for (let index = 0; index < 4; index += 1) mapDram(ctx, index, state.cartBank * 0x8000 + index * 0x2000, false);
+      for (let index = 0; index < 4; index += 1) mapDram(ctx, index, state.cartBank * 0x8000 + index * 0x2000);
       cartRegs = 1;
     } else if (mode === 0x0a || mode === 0x0b) {
       const size = mode === 0x0a ? 0x20000 : 0x40000;
       const low = (state.cartBank * 0x4000) & (size - 1);
-      mapDram(ctx, 0, low, false);
-      mapDram(ctx, 1, low + 0x2000, false);
-      mapDram(ctx, 2, size - 0x4000, false);
-      mapDram(ctx, 3, size - 0x2000, false);
+      mapDram(ctx, 0, low);
+      mapDram(ctx, 1, low + 0x2000);
+      mapDram(ctx, 2, size - 0x4000);
+      mapDram(ctx, 3, size - 0x2000);
       cartRegs = 1;
     } else {
-      const lastBank = DRAM_SIZES[mode] / 0x2000 - 1;
+      // 布局表里没有大小的模式（只剩 9）按整块程序 RAM 折回。
+      const lastBank = (DRAM_SIZES[mode] || DRAM_SIZE) / 0x2000 - 1;
       const defaults = [state.reg5400 * 2, state.reg5400 * 2 + 1, lastBank - 1, lastBank];
       for (let index = 0; index < 4; index += 1) {
         const bank = ((((defaults[index] & ~state.reg5580) | (state[PRG_KEYS[index]] & state.reg5580)) >>> 0) & lastBank) >>> 0;
-        mapDram(ctx, index, bank * 0x2000, true);
+        mapDram(ctx, index, bank * 0x2000);
       }
       dramWrite = 1;
     }

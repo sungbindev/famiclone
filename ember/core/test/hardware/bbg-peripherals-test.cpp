@@ -1,11 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：bbg-peripherals-test.cpp
- * 说明：步步高键盘、鼠标与 $4016-$4017 输入口的测试：按固件的流程读整个矩阵、位置与半边的规则、鼠标的接通检测、命令与帧格式、位移与按键的编码，以及输入口把手柄、键盘、鼠标与 APU 写入接在一起。
+ * 说明：步步高鼠标与 $4016-$4017 输入口的测试：鼠标的接通检测、命令与帧格式、位移与按键的编码，
+ *       以及按步步高接线组装的输入口把手柄、键盘、鼠标与 APU 写入接在一起
+ *       （键盘本身的测试在 keyboard-subor-test.cpp）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-16
- * 备注：键盘的扫描流程是固件用的：写 $05 复位，随后每个位置写 $04 读前半边、写 $06 读后半边，位置 9 之后多发一对 $04、$06 跳过位置 10。
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -15,150 +17,30 @@
 #include <cstdint>
 #include <vector>
 
-#include "bootstrap/machines/bbg/bbg-input-port.hpp"
+#include "bootstrap/hardware/input-port.hpp"
+#include "bootstrap/hardware/ports/keyboard-lines.hpp"
+#include "bootstrap/machines/bbg/bbg-input-lines.hpp"
+#include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "logic/hardware/joypad/joypad.hpp"
-#include "logic/hardware/keyboard-bbg/keyboard-bbg.hpp"
+#include "logic/hardware/keyboard-subor/keyboard-subor.hpp"
 #include "logic/hardware/mouse-bbg/mouse-bbg.hpp"
 #include "logic/hardware/pad-2a03/pad-2a03.hpp"
 
 namespace {
 
 namespace hw = ember::contracts::hardware;
-using ember::bootstrap::BbgInputPort;
-using ember::logic::hardware::ControllerSocket;
+using ember::bootstrap::BBG_INPUT_WIRING;
+using ember::bootstrap::BbgMouseLines;
+using ember::bootstrap::PadApuPort;
+using ember::bootstrap::hardware::InputMerge;
+using ember::bootstrap::hardware::InputPort;
+using ember::bootstrap::hardware::KeyboardLines;
 using ember::logic::hardware::Joypad;
-using ember::logic::hardware::KeyboardBbg;
+using ember::logic::hardware::KeyboardSubor;
 using ember::logic::hardware::MouseBbg;
+using ember::logic::hardware::Pad2a03;
 
-constexpr std::uint8_t RELEASED = 0x1E;
-
-/** 按固件的流程读整个矩阵：12 个字节，下标 x 对应位置 x + 1（x 不小于 9 时对应位置 x + 2），低 4 位是前半边，高 4 位是后半边，按下为 1。 */
-std::array<std::uint8_t, 12> scan(KeyboardBbg& keyboard) {
-  std::array<std::uint8_t, 12> result{};
-  keyboard.write(0x05);
-  for (unsigned x = 0; x < 12; ++x) {
-    if (x == 9) {
-      keyboard.write(0x04);
-      keyboard.write(0x06);
-    }
-    keyboard.write(0x04);
-    const std::uint8_t first = keyboard.read();
-    keyboard.write(0x06);
-    const std::uint8_t second = keyboard.read();
-    result[x] = static_cast<std::uint8_t>((~((first & 0x1E) >> 1) & 0x0F) | ((~((second & 0x1E) >> 1) & 0x0F) << 4));
-  }
-  return result;
-}
-
-TEST(KeyboardBbg, WithNoKeyPressedEveryPositionReadsOne) {
-  KeyboardBbg keyboard;
-  keyboard.write(0x05);
-  for (unsigned position = 1; position <= KeyboardBbg::POSITIONS; ++position) {
-    keyboard.write(0x04);
-    if (position != 10) EXPECT_EQ(keyboard.read(), RELEASED) << "位置 " << position << " 前半边";
-    keyboard.write(0x06);
-  }
-}
-
-TEST(KeyboardBbg, ScanControlWritesMoveThePositionAndFlipTheHalf) {
-  KeyboardBbg keyboard;
-  keyboard.write(0x05);
-  EXPECT_EQ(keyboard.position(), 0U);
-  EXPECT_FALSE(keyboard.firstHalf());
-  keyboard.write(0x04);
-  EXPECT_EQ(keyboard.position(), 1U);
-  EXPECT_TRUE(keyboard.firstHalf());
-  keyboard.write(0x06);
-  EXPECT_EQ(keyboard.position(), 1U);
-  EXPECT_FALSE(keyboard.firstHalf());
-  for (unsigned index = 0; index < 12; ++index) keyboard.write(0x04);
-  EXPECT_EQ(keyboard.position(), 13U);
-  keyboard.write(0x04);
-  EXPECT_EQ(keyboard.position(), 0U) << "超过 13 回到 0";
-  keyboard.write(0x00);
-  keyboard.write(0x01);
-  EXPECT_EQ(keyboard.position(), 0U) << "位 2 为 0 的写入不是扫描控制";
-}
-
-TEST(KeyboardBbg, PositionZeroHasNoKeys) {
-  KeyboardBbg keyboard;
-  keyboard.setKey("KeyA", true);
-  keyboard.write(0x05);
-  EXPECT_EQ(keyboard.read(), RELEASED);
-  keyboard.write(0x06);
-  EXPECT_EQ(keyboard.read(), RELEASED);
-}
-
-TEST(KeyboardBbg, APressedKeyShowsUpInTheScan) {
-  KeyboardBbg keyboard;
-  keyboard.setKey("Digit4", true);
-  EXPECT_EQ(scan(keyboard)[0], 0x01) << "位置 1 前半边的第 1 个键";
-  keyboard.setKey("Digit4", false);
-  keyboard.setKey("KeyV", true);
-  EXPECT_EQ(scan(keyboard)[0], 0x80) << "位置 1 后半边的第 4 个键";
-  keyboard.releaseAll();
-  keyboard.setKey("Enter", true);
-  keyboard.setKey("F12", true);
-  const auto matrix = scan(keyboard);
-  EXPECT_EQ(matrix[4], 0x02) << "位置 5 前半边的第 2 个键";
-  EXPECT_EQ(matrix[9], 0x10) << "位置 11 后半边的第 1 个键";
-}
-
-TEST(KeyboardBbg, PositionTenSecondHalfFirstKeyIsAlwaysDown) {
-  KeyboardBbg keyboard;
-  keyboard.write(0x05);
-  for (unsigned index = 0; index < 9; ++index) {
-    keyboard.write(0x04);
-    keyboard.write(0x06);
-  }
-  keyboard.write(0x04);
-  ASSERT_EQ(keyboard.position(), 10U);
-  keyboard.write(0x06);
-  EXPECT_EQ(keyboard.read(), static_cast<std::uint8_t>(RELEASED & ~0x02));
-}
-
-TEST(KeyboardBbg, LeftAndRightModifiersShareOneKeyAndStayDownUntilBothAreReleased) {
-  KeyboardBbg keyboard;
-  keyboard.setKey("ShiftLeft", true);
-  keyboard.setKey("ShiftRight", true);
-  EXPECT_EQ(scan(keyboard)[7], 0x80) << "位置 8 后半边的第 4 个键";
-  keyboard.setKey("ShiftLeft", false);
-  EXPECT_EQ(scan(keyboard)[7], 0x80) << "右 Shift 还按着";
-  keyboard.setKey("ShiftRight", false);
-  EXPECT_EQ(scan(keyboard)[7], 0x00);
-}
-
-TEST(KeyboardBbg, UnknownKeysAreRejected) {
-  KeyboardBbg keyboard;
-  EXPECT_FALSE(keyboard.setKey("MediaPlayPause", true));
-  EXPECT_TRUE(keyboard.setKey("KeyQ", true));
-}
-
-TEST(KeyboardBbg, EveryKeyHasOneMatrixPositionAndFitsTheMatrix) {
-  unsigned position = 0;
-  bool first = false;
-  unsigned bit = 0;
-  ASSERT_TRUE(KeyboardBbg::locate("Space", position, first, bit));
-  EXPECT_EQ(position, 9U);
-  EXPECT_TRUE(first);
-  EXPECT_EQ(bit, 3U);
-  ASSERT_TRUE(KeyboardBbg::locate("Numpad0", position, first, bit));
-  EXPECT_EQ(position, 13U);
-  EXPECT_FALSE(first);
-  EXPECT_EQ(bit, 3U);
-}
-
-TEST(KeyboardBbg, ResetRestoresTheScanStartButKeepsPressedKeys) {
-  KeyboardBbg keyboard;
-  keyboard.setKey("KeyQ", true);
-  keyboard.write(0x05);
-  keyboard.write(0x04);
-  keyboard.reset();
-  EXPECT_EQ(keyboard.position(), 0U);
-  EXPECT_EQ(scan(keyboard)[5], 0x01) << "按着的 Q 仍在位置 6";
-}
-
-// ---------------------------------------------------------------- 鼠标
+/* ---------------------------------------------------------------- 鼠标 */
 
 /** 按固件的流程让鼠标接通：连续读 $4016 九次。 */
 void connect(MouseBbg& mouse) {
@@ -274,7 +156,7 @@ TEST(MouseBbg, ReceivingACommandTogglesTheLineOnEveryRead) {
   EXPECT_EQ(mouse.readLine(), 1);
 }
 
-// ---------------------------------------------------------------- 输入口
+/* ---------------------------------------------------------------- 输入口 */
 
 /** 记下写入的设备，代替 APU。 */
 struct RecordingDevice final : hw::BusDevice {
@@ -283,17 +165,24 @@ struct RecordingDevice final : hw::BusDevice {
   void write(std::uint16_t address, std::uint8_t value) override { writes.emplace_back(address, value); }
 };
 
+/** 按步步高主机的装配组装的输入口：手柄口 1 插着手柄，叠加键盘与鼠标。 */
 struct Rig {
-  ControllerSocket socket;
+  Pad2a03 pad;
   Joypad joypad;
   RecordingDevice apu;
-  KeyboardBbg keyboard;
+  PadApuPort padApu{pad, apu};
+  KeyboardSubor keyboard{KeyboardSubor::KeyTable::Bbg};
   MouseBbg mouse;
-  BbgInputPort port{socket, apu, keyboard, &mouse};
-  Rig() { socket.plug(&joypad); }
+  KeyboardLines<KeyboardSubor> keyboardLines{keyboard};
+  BbgMouseLines mouseLines{mouse};
+  InputPort port{padApu, BBG_INPUT_WIRING};
+  Rig() {
+    pad.port(0).plug(&joypad);
+    port.setLayers({{&keyboardLines, InputMerge::Or}, {&mouseLines, InputMerge::Or}});
+  }
 };
 
-TEST(BbgInputPort, Reads4016AsTheJoypadDataLineOnly) {
+TEST(BbgInputWiring, Reads4016AsTheJoypadDataLineOnly) {
   Rig rig;
   rig.joypad.setButtons(0x01);
   rig.port.write(0x4016, 0x01);
@@ -304,7 +193,7 @@ TEST(BbgInputPort, Reads4016AsTheJoypadDataLineOnly) {
   EXPECT_EQ(rig.port.read(0x4016).value, 0x00) << "B 键没按";
 }
 
-TEST(BbgInputPort, Reads4017AsKeyboardAndMouseLinesWithHighBitsSet) {
+TEST(BbgInputWiring, Reads4017AsKeyboardAndMouseLinesWithHighBitsSet) {
   Rig rig;
   EXPECT_EQ(rig.port.read(0x4017).value, 0xFE | 0x00) << "没有扫描位置时 4 个键位都是 1，鼠标没接通";
   rig.keyboard.setKey("Digit4", true);
@@ -315,36 +204,22 @@ TEST(BbgInputPort, Reads4017AsKeyboardAndMouseLinesWithHighBitsSet) {
   EXPECT_EQ(rig.port.read(0x4017).value, 0xFE) << "后半边没有键按下";
 }
 
-TEST(BbgInputPort, NineReadsOf4016ConnectTheMouseAndTheLineShowsIt) {
+TEST(BbgInputWiring, NineReadsOf4016ConnectTheMouseAndTheLineShowsIt) {
   Rig rig;
   for (unsigned index = 0; index < 9; ++index) static_cast<void>(rig.port.read(0x4016));
   EXPECT_EQ(rig.port.read(0x4017).value & 0x01, 0x01);
 }
 
-TEST(BbgInputPort, Writes4016GoToTheJoypadLatchKeyboardAndMouseAndWrites4017GoToTheApu) {
+TEST(BbgInputWiring, Writes4016GoToTheJoypadLatchKeyboardAndMouseAndWrites4017GoToTheApu) {
   Rig rig;
+  rig.keyboard.setKey("Digit4", true);
   rig.port.write(0x4016, 0x05);
-  EXPECT_FALSE(rig.keyboard.firstHalf());
   rig.port.write(0x4016, 0x04);
-  EXPECT_EQ(rig.keyboard.position(), 1U);
+  EXPECT_EQ(rig.keyboard.read(), 0x1C) << "键盘到了位置 1 的前半边";
   rig.port.write(0x4017, 0x40);
   ASSERT_EQ(rig.apu.writes.size(), 1U);
   EXPECT_EQ(rig.apu.writes[0].first, 0x4017);
   EXPECT_EQ(rig.apu.writes[0].second, 0x40);
 }
 
-TEST(BbgInputPort, WithoutAMouseTheMouseLineStaysZeroAndWritesStillReachTheKeyboard) {
-  ControllerSocket socket;
-  Joypad joypad;
-  RecordingDevice apu;
-  KeyboardBbg keyboard;
-  BbgInputPort port{socket, apu, keyboard, nullptr};
-  socket.plug(&joypad);
-  for (unsigned index = 0; index < 9; ++index) static_cast<void>(port.read(0x4016));
-  EXPECT_EQ(port.read(0x4017).value & 0x01, 0x00) << "没有鼠标，位 0 总是 0";
-  port.write(0x4016, 0x05);
-  port.write(0x4016, 0x04);
-  EXPECT_EQ(keyboard.position(), 1U);
-}
-
-}  // namespace
+}  /* namespace */

@@ -18,11 +18,11 @@
 #include "bootstrap/machines/sb2000/sb2000.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include <optional>
 #include <string>
 #include <utility>
 
-#include "bootstrap/machines/common/peripheral-timing.hpp"
+#include "bootstrap/hardware/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -71,14 +71,14 @@ Sb2000Machine::Sb2000Machine(std::vector<std::uint8_t> bios, hw::PrinterOutput* 
       workWindow_(sysinit_, ram_),
       fcProgram_(program_.extendedRam(), mmc3_),
       fcVideo_(video_, mmc3_),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, hardware::printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       irqController_(irq_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      fdc_(scheduler_, irqController_, logic::hardware::IrqUm6576::SOURCE_FLOPPY, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
+      fdc_(scheduler_, irqController_, MASTER_CLOCK_HZ, *floppy_, logic::hardware::IrqUm6576::SOURCE_FLOPPY),
       speech_(scheduler_, MASTER_CLOCK_HZ),
-      superIo_(video_, fdc_, speech_),
+      superIo_(video_, fdc_.controller(), speech_),
       timer_(scheduler_, irqController_, CPU_TICKS_PER_CYCLE, LINE_TICKS),
       expio_(parallel_),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, *this),
@@ -129,7 +129,6 @@ Sb2000Machine::Sb2000Machine(std::vector<std::uint8_t> bios, hw::PrinterOutput* 
   fcVideoBus_.mount(0x0000, 0x3EFF, fcVideo_);
 
   for (unsigned index = 0; index < joypads_.size(); ++index) pad_.port(index).plug(&joypads_[index]);
-  fdc_.attachDrive(0, floppy_.get());
   floppy_->attach(this, floppyActivity == nullptr ? std::function<void(bool)>() : [floppyActivity](bool on) { floppyActivity->motorChanged(0, on); });
   dac_.onLevel = [this](std::uint8_t level) { psg_.setDacLevel(level); };
   dma_.timingControlOn = [this] { return (keyboardPort_.timingControl() & 0x80) != 0; };
@@ -193,8 +192,7 @@ void Sb2000Machine::powerOn() {
   cartridgeIrq_.set(false);
   resetDevices(true);
   poweredOn_ = true;
-  mouseRemainderX_ = 0;
-  mouseRemainderY_ = 0;
+  mouseMotion_.reset();
   debug_.clearStopState();
   cpu_.reset(true);
   debug_.discardPendingHit();
@@ -306,23 +304,13 @@ void Sb2000Machine::input(const hw::InputEvent& event) {
 }
 
 void Sb2000Machine::applyMouse(const hw::MouseInput& mouse) {
-  if (mouse.kind == hw::MouseKind::Wheel) return;
-  if (mouse.kind == hw::MouseKind::Leave) {
-    mouseRemainderX_ = 0;
-    mouseRemainderY_ = 0;
-    mouseDevice_.move(0, 0, 0);
-    return;
-  }
-  // 位移的单位是标准帧的像素；凑不够 1 个单位的小数留到下一次。
-  mouseRemainderX_ += mouse.dx;
-  mouseRemainderY_ += mouse.dy;
-  const double wholeX = std::trunc(mouseRemainderX_);
-  const double wholeY = std::trunc(mouseRemainderY_);
-  mouseRemainderX_ -= wholeX;
-  mouseRemainderY_ -= wholeY;
-  // 左键 1、右键 2；中键与串口鼠标无关。
-  const std::uint8_t buttons = mouse.buttons & (logic::hardware::MouseSb2000::BUTTON_LEFT | logic::hardware::MouseSb2000::BUTTON_RIGHT);
-  mouseDevice_.move(static_cast<int>(wholeX), static_cast<int>(wholeY), buttons);
+  const std::optional<hardware::MouseStep> step = mouseMotion_.take(mouse);
+  if (!step) return;
+  /* 中键与串口鼠标无关。 */
+  std::uint8_t buttons = 0;
+  if (step->left) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseSb2000::BUTTON_LEFT);
+  if (step->right) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseSb2000::BUTTON_RIGHT);
+  mouseDevice_.move(step->dx, step->dy, buttons);
 }
 
 // ---------------------------------------------------------------- 通用 DMA 的存储

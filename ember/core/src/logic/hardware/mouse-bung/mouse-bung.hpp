@@ -15,6 +15,8 @@
 
 #include <cstdint>
 
+#include "shared/motion/motion-accumulator.hpp"
+
 namespace ember::logic::hardware {
 
 /** 邦谷的鼠标。 */
@@ -40,8 +42,9 @@ class MouseBung final {
   Report take();
 
  private:
-  int accumulatedX_{0};
-  int accumulatedY_{0};
+  /** 还没取走的位移。 */
+  shared::MotionAccumulator motion_;
+  /** 现在按住的按键位。 */
   std::uint8_t buttons_{0};
 };
 

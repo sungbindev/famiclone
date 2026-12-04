@@ -6,6 +6,7 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
  * 备注：主机型号目录列出程序里已有的主机型号；目前只有 fc；增加主机型号时在这里登记。
+ *       设备目录在这里创建并提供给其他模块（runtime 模块交给主机型号目录）。
  * ------------------------------------------------------------------------
  */
 
@@ -16,14 +17,14 @@
 #include <string>
 #include <variant>
 
-#include "bootstrap/machines/common/hardware-catalog.hpp"
-#include "bootstrap/machines/common/mapper-circuit-catalog.hpp"
-
+#include "bootstrap/hardware/hardware-catalog.hpp"
+#include "bootstrap/hardware/mapper-circuit-catalog.hpp"
 #include "contracts/mappers/mapper-factory.hpp"
 #include "contracts/mappers/mapper-service.hpp"
 #include "contracts/preferences/preference-service.hpp"
 #include "infra/mappers/plugin-registry.hpp"
 #include "requests/mappers/mappers-requests.hpp"
+#include "contracts/hardware/hardware-catalog.hpp"
 
 namespace ember::bootstrap {
 
@@ -50,8 +51,11 @@ void registerMappers(ModuleRegistry& registry) {
     return std::filesystem::path(std::u8string(text->begin(), text->end()));
   };
   options.hosts.hosts = {"fc"};
-  options.circuits = std::make_shared<StandardCircuitCatalog>();
-  options.devices = std::make_shared<StandardHardwareCatalog>();
+  /* 设备目录只有一份：插件安装时用它检查清单，带卡槽的主机用它创建设备（runtime 模块取用）。 */
+  auto devices = std::make_shared<hardware::StandardHardwareCatalog>();
+  registry.services.provide<contracts::hardware::HardwareCatalog>(devices);
+  options.circuits = std::make_shared<hardware::StandardCircuitCatalog>();
+  options.devices = devices;
   options.errors = registry.errors;
   options.events = registry.events;
   auto plugins = std::make_shared<infra::mappers::PluginRegistry>(std::move(options));

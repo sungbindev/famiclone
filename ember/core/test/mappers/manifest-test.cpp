@@ -575,6 +575,23 @@ TEST(Manifest, AMatchRuleSelectsItsProfileAndOtherRulesUseTheTopLevelHardware) {
   EXPECT_TRUE(parsed.hardwareFor(parsed.match[2]).empty());
 }
 
+TEST(Manifest, ACircuitNamesThePatternRamItReads) {
+  json manifest = full();
+  manifest["circuits"] = json::parse(R"([{ "id": "text", "type": "nametable-quarter", "wire": { "patternRam": "ext-ram" } }])");
+  const Manifest parsed = parseManifest(manifest.dump());
+  ASSERT_TRUE(parsed.circuits[0].wire.has_value());
+  EXPECT_EQ(parsed.circuits[0].wire->patternRam, "ext-ram");
+}
+
+TEST(ManifestErrors, RejectsAPatternRamThatIsMissingOrNotRam) {
+  json missing = full();
+  missing["circuits"] = json::parse(R"([{ "id": "text", "type": "nametable-quarter", "wire": { "patternRam": "nothing" } }])");
+  expectInvalid(missing, "patternRam 引用了不存在的存储区：nothing");
+  json rom = full();
+  rom["circuits"] = json::parse(R"([{ "id": "text", "type": "nametable-quarter", "wire": { "patternRam": ")" + base()["storage"][0]["id"].get<std::string>() + R"(" } }])");
+  expectInvalid(rom, "不是 ram");
+}
+
 TEST(ManifestErrors, RejectsBadHardware) {
   const auto withHardware = [](const std::string& text) {
     json manifest = full();
@@ -590,6 +607,7 @@ TEST(ManifestErrors, RejectsBadHardware) {
   expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "map": [{ "address": "$4200", "read": "r0" }] }] })"), "要么都写");
   expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200", "map": [{ "address": "$4200" }] }] })"), "read 与 write 至少要写一个");
   expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200", "map": [{ "address": "$4201", "mask": "$FFF0", "read": "r0" }] }] })"), "永远匹配不上");
+  expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200-$420F", "map": [{ "address": "$4300", "read": "r0" }] }] })"), "在设备的 range 里匹配不到任何地址");
   expectInvalid(withHardware(R"({ "bus": [{ "id": "a", "device": "d", "range": "$4200", "keymap": {}, "map": [{ "address": "$4200", "read": "r0" }] }] })"), "keymap");
   expectInvalid(withHardware(R"({ "ports": [{ "id": "tape", "device": "keyboard-subor" }] })"), "不能是 tape");
   expectInvalid(withHardware(R"({ "ports": [{ "id": "k", "device": "keyboard-subor", "range": "$4200" }] })"), "range");

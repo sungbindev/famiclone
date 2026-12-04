@@ -247,6 +247,25 @@ TEST(Sb97Machine, TheBackgroundPatternTableFollowsTheNametableAndFiveTwoHundred)
   EXPECT_TRUE(rig.machine.board().registers().tableSwitch);
 }
 
+TEST(Sb97Machine, OnlyBackgroundPatternReadsOfTheChosenNametablesGoToPatternTableOne) {
+  PoweredMachine rig;
+  Sb97Board& board = rig.machine.board();
+  board.characterRam()[0x0010] = 0x11;
+  board.characterRam()[0x1010] = 0x22;
+  hw::BusDevice& video = board.videoSide();
+  /* 背景取指：名称表 2 的图块号、属性字节、图案低位平面。 */
+  static_cast<void>(video.read(0x2800));
+  static_cast<void>(video.read(0x2BC0));
+  EXPECT_EQ(video.read(0x0010).value, 0x22) << "名称表 2 的背景图块读图案表 1";
+  /* 名称表 0 的背景图块照 $2000 位 4 选的图案表 0。 */
+  static_cast<void>(video.read(0x2000));
+  static_cast<void>(video.read(0x23C0));
+  EXPECT_EQ(video.read(0x0010).value, 0x11);
+  /* 之前没有属性字节的图案读取（精灵）不改写。 */
+  static_cast<void>(video.read(0x2800));
+  EXPECT_EQ(video.read(0x0010).value, 0x11) << "精灵的图案读取不受影响";
+}
+
 TEST(Sb97Machine, ProgramRunsFromTheResetVectorAndTheFrameIsDendy) {
   PoweredMachine rig;
   for (int frame = 0; frame < 3; ++frame) rig.machine.runFrame();
@@ -270,7 +289,6 @@ TEST(Sb97Machine, KeyboardEventsReachTheMatrixAndScanWritesGoToTheKeyboard) {
     if (position < 5) poke(rig.machine, 0x4016, 0x06);
   }
   poke(rig.machine, 0x4016, 0x06);
-  EXPECT_EQ(rig.machine.keyboard().position(), 6U);
   EXPECT_EQ(rig.machine.keyboard().read(), 0x1A) << "KeyA 在位置 6 的后半边";
   rig.machine.input(hw::KeyInput{"KeyA", false});
   EXPECT_EQ(rig.machine.keyboard().read(), 0x1E);

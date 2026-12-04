@@ -19,10 +19,14 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/common/floppy-bay.hpp"
-#include "bootstrap/machines/common/hardware-catalog.hpp"
 #include "bootstrap/machines/fc/fc.hpp"
+#include "contracts/hardware/cartridge-device.hpp"
 #include "contracts/hardware/cartridge-hardware.hpp"
+#include "contracts/hardware/hardware-catalog.hpp"
+#include "contracts/hardware/hardware-error.hpp"
+#include "contracts/hardware/parallel-port.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
 #include "shared/errors/core-error.hpp"
@@ -32,13 +36,17 @@ namespace {
 namespace hw = ember::contracts::hardware;
 using ember::bootstrap::FcMachine;
 using ember::bootstrap::StandardFloppyBay;
-using ember::bootstrap::StandardHardwareCatalog;
+using ember::bootstrap::hardware::StandardHardwareCatalog;
 using ember::logic::hardware::MasterScheduler;
 using ember::logic::hardware::StandardFloppyDrive;
 
 /** 软驱 A 的主时钟：26,601,712 Hz 时控制器每走一步 64 个主时钟周期。 */
 constexpr double FLOPPY_CLOCK_HZ = 26'601'712.0;
 constexpr hw::MasterTime FLOPPY_STEP = 64;
+/** 设备环境里的每秒帧数（50 Hz 制式）。 */
+constexpr double FRAMES_PER_SECOND = 50.0;
+/** 没有接打印机的并口。 */
+hw::NullParallelPort noPrinter;
 
 hw::HardwareDevice deviceSpec(const std::string& id, const std::string& type) {
   hw::HardwareDevice spec;
@@ -66,11 +74,48 @@ TEST(HardwareCatalog, KnowsTheRegisteredTypesPerRole) {
   const StandardHardwareCatalog catalog;
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-subor"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-fc"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-pyramid"));
+  EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "keyboard-bbg")) << "步步高键盘是 keyboard-subor 的一种键表";
+  EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "keyboard-zecheng")) << "泽诚键盘是 keyboard-pyramid 的一种协议";
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "speech-lpc"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "fdc-upd765"));
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Bus, "keyboard-subor")) << "键盘只能接在输入口上";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "fdc-upd765")) << "软驱控制器只能接在卡带地址范围内";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Bus, "nothing"));
+}
+
+TEST(HardwareCatalog, ReportsTheTraitsOfEachType) {
+  const StandardHardwareCatalog catalog;
+  EXPECT_TRUE(catalog.traits(hw::DeviceRole::Port, "keyboard-xt").keyboard);
+  EXPECT_TRUE(catalog.traits(hw::DeviceRole::Port, "mouse-ps2").mouse);
+  EXPECT_FALSE(catalog.traits(hw::DeviceRole::Port, "mouse-ps2").keyboard);
+  EXPECT_TRUE(catalog.traits(hw::DeviceRole::Port, "printer-status-line").printer);
+  EXPECT_TRUE(catalog.traits(hw::DeviceRole::Bus, "printer-parallel").printer);
+  const hw::DeviceTraits fdc = catalog.traits(hw::DeviceRole::Bus, "fdc-upd765");
+  EXPECT_FALSE(fdc.keyboard || fdc.mouse || fdc.printer);
+  const hw::DeviceTraits unknown = catalog.traits(hw::DeviceRole::Bus, "nothing");
+  EXPECT_FALSE(unknown.keyboard || unknown.mouse || unknown.printer) << "不认识的类型没有任何特性";
+}
+
+TEST(HardwareCatalog, OnlyKeyboardsMayHaveAKeymap) {
+  const StandardHardwareCatalog catalog;
+  hw::HardwareDevice mouse = deviceSpec("mouse", "mouse-ps2");
+  mouse.keymap["KeyA"] = "KeyB";
+  EXPECT_NE(catalog.check(hw::DeviceRole::Port, mouse).find("不能写键位表"), std::string::npos);
+  hw::HardwareDevice speech = busSpec("speech", "speech-lpc", {hw::RegisterRoute{0x4600, 0xFFFF, "status", "data"}});
+  speech.keymap["KeyA"] = "KeyB";
+  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, speech).find("不能写键位表"), std::string::npos);
+}
+
+TEST(HardwareCatalog, TheStatusLinePrinterTakesTheInputPortItIsWiredTo) {
+  const StandardHardwareCatalog catalog;
+  hw::HardwareDevice printer = deviceSpec("printer", "printer-status-line");
+  printer.options["port"] = std::int64_t{1};
+  EXPECT_EQ(catalog.check(hw::DeviceRole::Port, printer), "");
+  printer.options["port"] = std::int64_t{2};
+  EXPECT_EQ(catalog.check(hw::DeviceRole::Port, printer), "");
+  printer.options["port"] = std::int64_t{3};
+  EXPECT_NE(catalog.check(hw::DeviceRole::Port, printer), "") << "只有 $4016、$4017 两个输入口";
 }
 
 TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
@@ -82,12 +127,20 @@ TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
   EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("不认识的选项"), std::string::npos);
   fdc.options.clear();
   fdc.routes = {hw::RegisterRoute{0x4304, 0xFFFF, "r8", ""}};
-  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("r0 到 r7"), std::string::npos);
+  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("读寄存器只能是 r0、r1"), std::string::npos);
   fdc.routes = {hw::RegisterRoute{0x4304, 0xFFFF, "", "data"}};
-  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("r0 到 r7"), std::string::npos);
+  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("写寄存器只能是 r0、r1"), std::string::npos);
 
   hw::HardwareDevice speech = busSpec("speech", "speech-lpc", {hw::RegisterRoute{0x4600, 0xFFFF, "status", "data"}});
   EXPECT_EQ(catalog.check(hw::DeviceRole::Bus, speech), "");
+  speech.routes = {hw::RegisterRoute{0x4600, 0xFFFF, "status", "yuxing"}};
+  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, speech).find("写寄存器只能是"), std::string::npos) << "裕兴式写入的寄存器叫 scrambled";
+  speech.routes = {hw::RegisterRoute{0x4600, 0xFFFF, "status", "scrambled"}};
+  EXPECT_EQ(catalog.check(hw::DeviceRole::Bus, speech), "");
+  speech.options["variant"] = std::int64_t{1};
+  EXPECT_NE(catalog.check(hw::DeviceRole::Bus, speech).find("必须是文字"), std::string::npos);
+  speech.options.clear();
+  speech.routes = {hw::RegisterRoute{0x4600, 0xFFFF, "status", "data"}};
   speech.options["variant"] = std::string("mars");
   EXPECT_NE(catalog.check(hw::DeviceRole::Bus, speech).find("variant"), std::string::npos);
 
@@ -100,7 +153,7 @@ TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
 TEST(HardwareCatalog, TheFloppyControllerNeedsTheFloppyOfTheHost) {
   const StandardHardwareCatalog catalog;
   MasterScheduler scheduler;
-  const hw::DeviceEnvironment environment{&scheduler, FLOPPY_CLOCK_HZ, hw::ClockDomain{12}, nullptr};
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
   try {
     static_cast<void>(catalog.createBus(deviceSpec("fdc", "fdc-upd765"), environment));
     FAIL() << "主机没有软驱时应当抛出异常";
@@ -113,7 +166,7 @@ TEST(HardwareCatalog, TheFloppyControllerReadsAndWritesRegistersByName) {
   const StandardHardwareCatalog catalog;
   MasterScheduler scheduler;
   Floppy floppy;
-  const hw::DeviceEnvironment environment{&scheduler, FLOPPY_CLOCK_HZ, hw::ClockDomain{12}, &floppy.bay};
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, &floppy.bay, noPrinter};
   const std::unique_ptr<hw::CartridgeDevice> fdc = catalog.createBus(deviceSpec("fdc", "fdc-upd765"), environment);
   fdc->reset(true);
   EXPECT_EQ(fdc->readRegister("r4", true), 0x80) << "复位后主状态是“就绪、等命令字节”";
@@ -129,7 +182,7 @@ TEST(HardwareCatalog, TheFloppyControllerReportsTheDriveAndNotifiesInterruptsAsE
   const StandardHardwareCatalog catalog;
   MasterScheduler scheduler;
   Floppy floppy;
-  const hw::DeviceEnvironment environment{&scheduler, FLOPPY_CLOCK_HZ, hw::ClockDomain{12}, &floppy.bay};
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, &floppy.bay, noPrinter};
   const std::unique_ptr<hw::CartridgeDevice> fdc = catalog.createBus(deviceSpec("fdc", "fdc-upd765"), environment);
   std::vector<std::string> events;
   fdc->setEventListener([&events](std::string_view name) { events.emplace_back(name); });
@@ -157,7 +210,7 @@ TEST(HardwareCatalog, TheFloppyControllerReportsTheDriveAndNotifiesInterruptsAsE
 TEST(HardwareCatalog, AKeyboardTakesItsKeymapIntoAccount) {
   const StandardHardwareCatalog catalog;
   MasterScheduler scheduler;
-  const hw::DeviceEnvironment environment{&scheduler, FLOPPY_CLOCK_HZ, hw::ClockDomain{12}, nullptr};
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
 
   hw::HardwareDevice spec = deviceSpec("keyboard", "keyboard-subor");
   spec.keymap["Home"] = "KeyA";

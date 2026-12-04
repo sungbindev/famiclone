@@ -519,7 +519,7 @@ SettingDecl readSetting(const json& item, const std::string& path) {
 /** 电路的接线：窗口标识列表、镜像、RAM 窗口。 */
 CircuitWire readCircuitWire(const json& item, const std::string& path) {
   json_fields::requireObject(item, path);
-  json_fields::rejectUnknown(item, path, {"prg", "chr", "mirroring", "ram"});
+  json_fields::rejectUnknown(item, path, {"prg", "chr", "mirroring", "ram", "patternRam"});
   CircuitWire wire;
   const auto readWindows = [&](const char* key, std::size_t maxItems, std::vector<std::string>& into) {
     const json* list = findList(item, key, path, maxItems);
@@ -532,7 +532,10 @@ CircuitWire readCircuitWire(const json& item, const std::string& path) {
   readWindows("chr", MAX_WIRE_CHR, wire.chr);
   wire.mirroring = readFlag(item, "mirroring", path);
   if (const auto ram = readOptionalText(item, "ram", path, 1, 32)) wire.ram = *ram;
-  if (wire.prg.empty() && wire.chr.empty() && !wire.mirroring && wire.ram.empty()) fail(path + " 至少要写 prg、chr、mirroring、ram 之一");
+  if (const auto patternRam = readOptionalText(item, "patternRam", path, 1, 32)) wire.patternRam = *patternRam;
+  if (wire.prg.empty() && wire.chr.empty() && !wire.mirroring && wire.ram.empty() && wire.patternRam.empty()) {
+    fail(path + " 至少要写 prg、chr、mirroring、ram、patternRam 之一");
+  }
   return wire;
 }
 
@@ -577,6 +580,14 @@ hw::RegisterRoute readRegisterRoute(const json& item, const std::string& path) {
   return route;
 }
 
+/** 设备的地址范围里至少有一个地址匹配这条路由。 */
+bool routeReachable(const AddressRange& range, const hw::RegisterRoute& route) {
+  for (std::uint32_t address = range.first; address <= range.last; ++address) {
+    if ((address & route.mask) == route.address) return true;
+  }
+  return false;
+}
+
 /** 一个硬件设备声明：输入口设备（id、device、options、keymap）或卡带内的设备（id、device、options，再加 range 与 map；两者都不写时设备只经脚本访问）。 */
 hw::HardwareDevice readHardwareDevice(const json& item, const std::string& path, bool bus) {
   json_fields::requireObject(item, path);
@@ -612,7 +623,11 @@ hw::HardwareDevice readHardwareDevice(const json& item, const std::string& path,
   decl.first = static_cast<std::uint16_t>(range.first);
   decl.last = static_cast<std::uint16_t>(range.last);
   const json& routes = readList(item, "map", path, 1, MAX_DEVICE_ROUTES);
-  for (std::size_t index = 0; index < routes.size(); ++index) decl.routes.push_back(readRegisterRoute(routes[index], path + ".map[" + std::to_string(index) + "]"));
+  for (std::size_t index = 0; index < routes.size(); ++index) {
+    const std::string routePath = path + ".map[" + std::to_string(index) + "]";
+    decl.routes.push_back(readRegisterRoute(routes[index], routePath));
+    if (!routeReachable(range, decl.routes.back())) fail(routePath + ".address 在设备的 range 里匹配不到任何地址");
+  }
   return decl;
 }
 
@@ -765,6 +780,11 @@ void checkConsistency(const Manifest& manifest) {
     checkWindows(circuit.wire->prg, false, "prg");
     checkWindows(circuit.wire->chr, true, "chr");
     if (!circuit.wire->ram.empty()) checkWindows({circuit.wire->ram}, false, "ram");
+    if (!circuit.wire->patternRam.empty()) {
+      const auto storage = std::find_if(manifest.storage.begin(), manifest.storage.end(), [&](const StorageDecl& item) { return item.id == circuit.wire->patternRam; });
+      if (storage == manifest.storage.end()) fail(path + ".wire.patternRam 引用了不存在的存储区：" + circuit.wire->patternRam);
+      if (!storage->ram) fail(path + ".wire.patternRam 引用的存储区 " + circuit.wire->patternRam + " 不是 ram");
+    }
   }
   for (std::size_t index = 0; index < manifest.registers.size(); ++index) {
     const std::string& circuit = manifest.registers[index].writeAction.circuit;

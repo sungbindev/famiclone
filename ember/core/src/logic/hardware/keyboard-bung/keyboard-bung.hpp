@@ -103,17 +103,13 @@ class KeyboardBung final : public contracts::hardware::EventListener {
   void onEvent(contracts::hardware::MasterTime when, std::uint32_t tag) override;
 
  private:
-  // 状态机的状态
+  /* 状态机的状态：收与发各自按帧的 11 位顺序排列。 */
   static constexpr std::uint8_t STATE_IDLE = 0;
   static constexpr std::uint8_t STATE_RECEIVE_REQUEST = 1;
   static constexpr std::uint8_t STATE_RECEIVE_START = 2;
-  static constexpr std::uint8_t STATE_RECEIVE_DATA_FIRST = 3;
-  static constexpr std::uint8_t STATE_RECEIVE_PARITY = 11;
   static constexpr std::uint8_t STATE_RECEIVE_STOP = 12;
   static constexpr std::uint8_t STATE_RECEIVE_ACK = 13;
   static constexpr std::uint8_t STATE_SEND_START = 14;
-  static constexpr std::uint8_t STATE_SEND_DATA_FIRST = 15;
-  static constexpr std::uint8_t STATE_SEND_PARITY = 23;
   static constexpr std::uint8_t STATE_SEND_STOP = 24;
 
   /** 按键事件的种类。 */
@@ -148,8 +144,10 @@ class KeyboardBung final : public contracts::hardware::EventListener {
   bool clock_{false};
   bool data_{false};
   std::uint8_t state_{STATE_IDLE};
+  /** 正在发送的字节。 */
   std::uint8_t latch_{0};
-  std::uint8_t parity_{0};
+  /** 正在接收的一帧：位 n 是帧的第 n 位。 */
+  std::uint16_t frame_{0};
   bool raise_{false};
   /** 最近一次时钟翻转的时刻：下一次翻转在它之后半个周期。 */
   contracts::hardware::MasterTime lastToggle_{0};

@@ -7,17 +7,15 @@
   "description": "小霸王 V7.0、V7.1 学习卡（头里写 mapper 168，板子是自己的一块）：$5000 与 $5200 只写；$5200 位 2 为 1 时 $5000 选 32K 页，否则选 $8000 的 16K 页（$C000 固定第 0 页）；$5200 位 0 选镜像，位 1-0 为 2 时背景图案表跟随名称表；$5300 是语音芯片。",
   "host": ["fc"],
   "match": [
-    { "mapper": 168, "crc32Prg": "04260DBC", "profile": "ext" },
-    { "mapper": 168, "crc32Prg": "79C85E71", "profile": "ext" }
+    { "mapper": 168, "crc32Prg": "04260DBC" },
+    { "mapper": 168, "crc32Prg": "79C85E71" }
   ],
-  "profiles": {
-    "ext": {
-      "timing": { "region": "dendy" },
-      "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "extended" } }],
-      "bus": [
-        { "id": "speech", "device": "speech-lpc", "range": "$5300-$53FF", "options": { "variant": "subor" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] }
-      ]
-    }
+  "hardware": {
+    "timing": { "region": "dendy" },
+    "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "extended" } }],
+    "bus": [
+      { "id": "speech", "device": "speech-lpc", "range": "$5300-$53FF", "options": { "variant": "subor" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] }
+    ]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

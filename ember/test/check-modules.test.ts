@@ -163,7 +163,23 @@ describe('checkProject', () => {
       'core/src/bootstrap/machines/common/relay.hpp：机型 common 只能包含自己目录与 common 里的文件，不能包含 bootstrap/machines/fc/fc.hpp',
       'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含自己目录与 common 里的文件，不能包含 bootstrap/machines/sb2000/sb2000.hpp',
       'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含自己目录与 common 里的文件，不能包含 bootstrap/machines/machine-catalog.hpp',
-      'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含硬件契约、硬件模块、shared 与 platform 的抽象，不能包含 logic/runtime/runtime.hpp'
+      'core/src/bootstrap/machines/fc/fc.hpp：机型 fc 只能包含硬件契约、硬件模块、shared、bootstrap/hardware 与 platform 的抽象，不能包含 logic/runtime/runtime.hpp'
+    ]);
+  });
+
+  it('机型可以包含 bootstrap/hardware；bootstrap/hardware 不能包含机型与业务模块', () => {
+    const root = createProject({
+      'core/src/contracts/hardware/irq-line.hpp': '#pragma once\n',
+      'core/src/logic/runtime/runtime.hpp': '#pragma once\n',
+      'core/src/bootstrap/hardware/devices/speech.hpp': '#include "contracts/hardware/irq-line.hpp"\n',
+      'core/src/bootstrap/hardware/catalog.hpp': '#include "bootstrap/hardware/devices/speech.hpp"\n#include "bootstrap/machines/fc/fc.hpp"\n#include "logic/runtime/runtime.hpp"\n',
+      'core/src/bootstrap/machines/fc/fc.hpp': '#include "bootstrap/hardware/devices/speech.hpp"\n',
+      'core/src/bootstrap/module-list.cpp': '{"runtime", registerRuntime},\n',
+      'core/src/bootstrap/modules/runtime.cpp': '\n'
+    });
+    expect(checkProject(root).errors).toEqual([
+      'core/src/bootstrap/hardware/catalog.hpp：bootstrap/hardware 只能包含硬件契约、硬件模块、shared、platform 的抽象与自己目录里的文件，不能包含 bootstrap/machines/fc/fc.hpp',
+      'core/src/bootstrap/hardware/catalog.hpp：bootstrap/hardware 只能包含硬件契约、硬件模块、shared、platform 的抽象与自己目录里的文件，不能包含 logic/runtime/runtime.hpp'
     ]);
   });
 

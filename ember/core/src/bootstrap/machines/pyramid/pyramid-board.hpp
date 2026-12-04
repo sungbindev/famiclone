@@ -17,7 +17,7 @@
  *         $40 是 $8000 块 reg0&$F、$C000 块 30；$60 是 $8000 块 (reg0&$F)|$10、$C000 块 30（reg0 大于等于 $6C 时是块 28）；位 4 为 1 的值不改变窗口；复位后 $8000 块 0、$C000 块 31；
  *       PEC-586 与 PEC-686F 的程序窗口：上电与复位后整个 $8000-$FFFF 是一块 32K 的“启动映像”（由 ROM 里每 16K 块末尾的两段 1K 拼成，见 pyramid-board.cpp），
  *         reg0 位 4 为 1 时整个窗口换成 ROM 的第 reg0&7 个 32K；位 4 为 0 时 reg0&$70 是 $40 或 $60 就把 $8000-$9FFF 换成 ROM 的第 (reg0&$F)|$20 或 (reg0&$F)|$30 个 8K，其余仍是启动映像；
- *       PPU 地址：$0000-$1FFF 是字符 RAM，$2000-$3EFF 是名称表显存（2K，按 reg0 镜像）；汉字模式下背景的图案读取按名称表地址改写（见 pyramid-text.hpp）；
+ *       PPU 地址：$0000-$1FFF 是字符 RAM，$2000-$3EFF 是名称表显存（2K，按 reg0 镜像）；汉字模式下背景的图案读取按名称表地址改写（见 mapper-chips/bitmap-text/bitmap-text.hpp）；
  *       $5600-$56FF：接着 5.25 英寸软驱控制器时（只有 PEC-9588），整页是软驱控制器的 16 个寄存器，
  *         地址的低 4 位是寄存器号，每 16 字节镜像一次（磁盘操作系统用 $5610-$561F），
  *         见 logic/hardware/disk2/disk2.hpp；写入同时也存进 reg6；调试读不碰软驱控制器；
@@ -36,7 +36,7 @@
 #include "contracts/hardware/parallel-port.hpp"
 #include "contracts/hardware/tape-deck.hpp"
 #include "logic/hardware/disk2/disk2.hpp"
-#include "logic/hardware/pyramid-text/pyramid-text.hpp"
+#include "logic/hardware/mapper-chips/bitmap-text/bitmap-text.hpp"
 
 namespace ember::bootstrap {
 
@@ -107,7 +107,7 @@ class PyramidBoard final {
   [[nodiscard]] const std::array<std::uint8_t, NAMETABLE_SIZE>& nametable() const { return nametable_; }
   [[nodiscard]] std::array<std::uint8_t, NAMETABLE_SIZE>& nametable() { return nametable_; }
   [[nodiscard]] const std::array<std::uint8_t, REGISTER_COUNT>& registers() const { return registers_; }
-  [[nodiscard]] bool textMode() const { return text_.textMode(); }
+  [[nodiscard]] bool textMode() const { return text_.bitmapMode(); }
   /** 打印机就绪：接着打印机且打印机不忙。 */
   [[nodiscard]] bool printerReady() const { return printer_ != nullptr && printer_->busyN(); }
   [[nodiscard]] bool horizontalMirroring() const { return (registers_[0] & MIRROR_MASK) == MIRROR_MASK; }
@@ -172,7 +172,8 @@ class PyramidBoard final {
 
   CpuSide cpuSide_{*this};
   VideoSide videoSide_{*this};
-  logic::hardware::PyramidText text_;
+  /** 汉字模式的显示电路（位图文字）。 */
+  logic::hardware::mapper_chips::BitmapText text_;
 
   std::vector<std::uint8_t> rom_;
   std::array<std::uint8_t, BOOT_IMAGE_SIZE> bootImage_{};

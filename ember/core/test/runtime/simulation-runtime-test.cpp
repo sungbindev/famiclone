@@ -21,6 +21,7 @@
 #include <variant>
 
 #include "../support/runtime-test-support.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "contracts/runtime/input-hook.hpp"
@@ -49,7 +50,7 @@ class FailingMachines final : public rt::MachineFactory {
 
 /** 运行服务加它用到的一切。 */
 struct Rig {
-  explicit Rig(double framesPerSecond = 0, std::shared_ptr<rt::MachineFactory> machines = std::make_shared<MachineCatalog>()) {
+  explicit Rig(double framesPerSecond = 0, std::shared_ptr<rt::MachineFactory> machines = std::make_shared<MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>())) {
     registry = std::make_shared<ember::infra::mappers::PluginRegistry>(ember::test::fcRegistryOptions());
     registry->installPackage(ember::test::officialPluginPackage("nrom"));
     registry->installPackage(ember::test::failingPluginPackage());
@@ -635,7 +636,7 @@ TEST(SimulationRuntime, TheThreadScopeIsCreatedOnTheSimulationThreadAndReleasedW
   std::atomic<std::thread::id> createdOn{};
   auto frames = std::make_shared<FrameCapture>();
   SimulationRuntimeOptions options;
-  options.machines = std::make_shared<MachineCatalog>();
+  options.machines = std::make_shared<MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
   options.frames = frames;
   options.audio = std::make_shared<ember::platform::NullAudioOutput>();
   options.events = std::make_shared<SyncEventSink>();
@@ -787,7 +788,7 @@ TEST(SimulationRuntime, AudioPlaysOnlyWhileRunningAndIsClearedOnPowerOnAndReset)
 TEST(SimulationRuntime, NoAudioOutputIsFine) {
   // 没有声音输出（空指针）时照常运行。
   SimulationRuntimeOptions options;
-  options.machines = std::make_shared<MachineCatalog>();
+  options.machines = std::make_shared<MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
   auto registry = std::make_shared<ember::infra::mappers::PluginRegistry>(ember::test::fcRegistryOptions());
   registry->installPackage(ember::test::officialPluginPackage("nrom"));
   options.mappers = registry;

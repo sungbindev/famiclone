@@ -17,7 +17,6 @@
 #include <string>
 #include <variant>
 
-#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -36,10 +35,14 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 constexpr std::size_t PPU_SPACE_SIZE = 0x4000;
 constexpr std::size_t OAM_SIZE = 256;
 constexpr std::size_t PALETTE_SIZE = 32;
-/** $4016 读出的位：手柄口 1 的数据线在位 0。 */
+/**
+ * 输入口的接线：$4016 只接手柄口 1 的数据线（位 0），其余位是开放总线；
+ * $4017 不接手柄，整个字节都驱动，不由键盘驱动的位（位 0 与位 5-7）总是 1。
+ */
 constexpr std::uint8_t PAD_DATA_BIT = 0x01;
-/** $4017 读出时不由键盘驱动的位（位 0 与位 5-7）总是 1。 */
 constexpr std::uint8_t KEYBOARD_IDLE_BITS = 0xE1;
+constexpr std::uint8_t ALL_BITS = 0xFF;
+constexpr std::array<hardware::InputPortWiring, 2> INPUT_WIRING{{{PAD_DATA_BIT, 0x00, 0x00}, {0x00, ALL_BITS, KEYBOARD_IDLE_BITS}}};
 
 /** 调色板的存储下标：$3F10、$3F14、$3F18、$3F1C 镜像 $3F00、$3F04、$3F08、$3F0C。 */
 std::size_t paletteSlot(std::uint32_t address) {
@@ -50,25 +53,6 @@ std::size_t paletteSlot(std::uint32_t address) {
 
 }  // namespace
 
-// ---------------------------------------------------------------- 手柄与键盘口
-
-hw::BusRead Sb97Machine::InputPort::read(std::uint16_t address) {
-  if (address == 0x4016U) {
-    // 只驱动位 0，其余位是开放总线。
-    return hw::driveBus(static_cast<std::uint8_t>(pad_.clockData() & PAD_DATA_BIT), PAD_DATA_BIT);
-  }
-  return hw::driveBus(static_cast<std::uint8_t>(KEYBOARD_IDLE_BITS | keyboard_.read()));
-}
-
-void Sb97Machine::InputPort::write(std::uint16_t address, std::uint8_t value) {
-  if (address == 0x4016U) {
-    pad_.setLatch((value & 1U) != 0);
-    keyboard_.write(value);
-  } else {
-    apu_.write(address, value);
-  }
-}
-
 // ---------------------------------------------------------------- 装配
 
 Sb97Machine::Sb97Machine(std::vector<std::uint8_t> bios, hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive,
@@ -77,20 +61,16 @@ Sb97Machine::Sb97Machine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
       apu_(cpuBus_, scheduler_, irq_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE), false),
-      // 背景图案表的选择由主板决定；回调只在渲染时调用，那时主板已经建好。
-      ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0,
-           [this] {
-             logic::hardware::Ppu2c02::Options options{SCANLINES_PER_FRAME, false, VBLANK_LINE};
-             options.backgroundTableOverride = [this](unsigned nametable) { return board_.backgroundUsesTableOne(nametable); };
-             return options;
-           }()),
+      ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0, logic::hardware::Ppu2c02::Options{SCANLINES_PER_FRAME, false, VBLANK_LINE}),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}),
-      inputPort_(pad_.port(0), apu_, keyboard_),
+      padApuPort_(pad_, apu_),
+      keyboardLines_(keyboard_),
+      inputPort_(padApuPort_, INPUT_WIRING),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      fdc_(scheduler_, fdcInterrupt_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
+      fdc_(scheduler_, fdcInterrupt_, MASTER_CLOCK_HZ, *floppy_),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Subor),
-      board_(std::move(bios), irq_, fdc_, speech_),
+      board_(std::move(bios), irq_, fdc_.controller(), speech_.chip()),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
   debug_.setVideoPosition([this] { return ppu_.positionAt(scheduler_.now()); });
@@ -100,15 +80,14 @@ Sb97Machine::Sb97Machine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
   cpuBus_.mount(0x4000, 0x4013, apu_);
   cpuBus_.mount(0x4014, 0x4014, dma_);
   cpuBus_.mount(0x4015, 0x4015, apu_);
+  inputPort_.setLayers({{&keyboardLines_, hardware::InputMerge::Or}});
   cpuBus_.mount(0x4016, 0x4017, inputPort_);
   cpuBus_.mount(0x4020, 0xFFFF, board_.cpuSide());
 
   ppuBus_.mount(0x0000, 0x3EFF, board_.videoSide());
 
   pad_.port(0).plug(&joypad_);
-  fdc_.attachDrive(0, floppy_.get());
   floppy_->attach(this, floppyActivity == nullptr ? std::function<void(bool)>() : [floppyActivity](bool on) { floppyActivity->motorChanged(0, on); });
-  speech_.onLevel = [this](double level) { voiceMixer_.note(scheduler_.now(), level); };
 }
 
 Sb97Machine::~Sb97Machine() {
@@ -128,7 +107,6 @@ void Sb97Machine::powerOn() {
   // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
   scheduler_.reset();
   ram_.fill(0);
-  voiceMixer_.reset();
   keyboard_.reset();
   keyboard_.releaseAll();
   fdc_.reset(true);
@@ -189,7 +167,7 @@ void Sb97Machine::runFrame() {
 void Sb97Machine::takeAudio(std::vector<float>& samples) {
   if (poweredOn_) apu_.catchUp(scheduler_.now());
   apu_.takeAudio(samples);
-  voiceMixer_.mixInto(samples, scheduler_.now());
+  speech_.mixInto(samples);
   tapeDeck_->mixAudio(samples);
 }
 

@@ -5,46 +5,75 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：用法：node study-cards-boot.mjs [--dir=目录] [--frames=600] [--only=文件名片段] [--out=输出目录] [--no-sheet] [--full] [--thumb=缩小倍数] [--columns=列数] [--slice=起点:个数] [--plugins=插件源码目录] [--list=插件标识]；
+ * 备注：用法见 USAGE；--frames、--thumb、--columns 与 --slice 的两个数都要是正整数（--slice 的起点可以是 0），否则打印用法后退出；
  *       默认检查 reference/study_roms/其他学习机 下的 低级 与 高级 两个目录，输出到 build/ember/study-cards；
  *       插件来自开发目录（默认 ember/plugins，经首选项 mappers.developmentDirectory 指定，优先于预装的同标识插件），改了插件不用重新打包；
  *       判定：画面至少有两种颜色，且最常见颜色之外的像素不少于 200 个（全黑、全白、单色，以及只有一个光标的空画面都算失败；只有几行字的画面算通过）；
  *       启动的是发布配置的 ember-win32.exe（先 npm run win32:build），调试客户端在 vscode/out（先在 vscode 目录 npm run build）；
+ *       调试端口用 --port（默认 5811），连接令牌每次随机生成；
  *       只结束本脚本启动的进程（按 PID）。
  * ------------------------------------------------------------------------
  */
 
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
-import { parseArguments, removeUserData, startApp } from './win32-dev-support.mjs';
+import { parseArguments, removeUserData, sleep, startApp } from './win32-dev-support.mjs';
 
 const require = createRequire(import.meta.url);
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const repositoryRoot = resolve(projectRoot, '..');
 const clientOut = join(repositoryRoot, 'vscode', 'out');
 
+const USAGE = '用法：node study-cards-boot.mjs [--dir=目录] [--frames=600] [--only=文件名片段] [--out=输出目录] [--no-sheet] [--full] [--thumb=缩小倍数] [--columns=列数] [--slice=起点:个数] [--plugins=插件源码目录] [--list=插件标识] [--port=5811]';
+
 const options = parseArguments(process.argv.slice(2));
+
+/** 读一个整数参数：没写取 fallback，写了必须是不小于 minimum 的整数，否则打印用法后退出。 */
+function integerOption(name, fallback, minimum = 1) {
+  const text = options.get(name);
+  if (text === undefined) return fallback;
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < minimum) {
+    console.error(`--${name} 必须是不小于 ${minimum} 的整数：${text}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+  return value;
+}
+
 const sourceDirectory = options.get('dir') ?? join(repositoryRoot, 'reference', 'study_roms', '其他学习机');
-const frames = Number(options.get('frames') ?? 600);
+const frames = integerOption('frames', 600);
 const only = options.get('only');
 const outputDirectory = options.get('out') ?? join(repositoryRoot, 'build', 'ember', 'study-cards');
 const pluginDirectory = options.get('plugins') ?? join(projectRoot, 'plugins');
 
 const FRAME_WIDTH = 256;
 const FRAME_HEIGHT = 240;
-const SHEET_COLUMNS = Number(options.get('columns') ?? 8);
-const THUMB_SCALE = Number(options.get('thumb') ?? 2);
+const SHEET_COLUMNS = integerOption('columns', 8);
+const THUMB_SCALE = integerOption('thumb', 2);
+const DEBUG_PORT = integerOption('port', 5811);
+/** 连接令牌：每次运行随机生成，只有本脚本知道。 */
+const DEBUG_TOKEN = randomBytes(16).toString('hex');
+/** 连接调试服务：最多试这么多次，每次间隔这么多毫秒。 */
+const CONNECT_ATTEMPTS = 40;
+const CONNECT_INTERVAL_MS = 500;
 const MIN_CONTENT_PIXELS = 200;
 
-/** 参数 --slice=起点:个数 只取文件列表里的一段（缺省取全部）。 */
+/** 参数 --slice=起点:个数 只取文件列表里的一段（缺省取全部）；写法不对时打印用法后退出。 */
 function sliceRange() {
   const text = options.get('slice');
   if (!text) return [0];
   const [start, count] = text.split(':').map(Number);
+  if (!Number.isInteger(start) || start < 0 || !Number.isInteger(count) || count < 1) {
+    console.error(`--slice 必须写成“起点:个数”，起点不小于 0、个数不小于 1：${text}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
   return [start, start + count];
 }
 
@@ -137,6 +166,10 @@ function buildSheet(images) {
   return { width, height, png: encodePng(width, height, sheet) };
 }
 
+if (!existsSync(clientOut)) {
+  console.error(`找不到调试客户端 ${clientOut}，先在 vscode 目录运行 npm run build`);
+  process.exit(2);
+}
 const { EmberConnector } = require(join(clientOut, 'logic', 'debug-client', 'ember-connector.js'));
 const { openWebSocket } = require(join(clientOut, 'infra', 'debug-client', 'web-socket-transport.js'));
 const { FileEndpointResolver } = require(join(clientOut, 'infra', 'debug-client', 'endpoint-file.js'));
@@ -159,27 +192,28 @@ mkdirSync(outputDirectory, { recursive: true });
 const files = listNesFiles(sourceDirectory).filter((file) => !only || file.includes(only)).slice(...sliceRange());
 console.log(`文件数 ${files.length}，每个运行 ${frames} 帧`);
 
-const app = startApp({ args: ['--debug-port=5811', '--debug-token=study-cards'] });
+const app = startApp({ args: [`--debug-port=${DEBUG_PORT}`, `--debug-token=${DEBUG_TOKEN}`] });
 const results = [];
 const images = [];
+let client;
 try {
-  let client;
-  for (let attempt = 0; attempt < 40 && !client; attempt++) {
-    await new Promise((done) => setTimeout(done, 500));
+  let lastError;
+  for (let attempt = 0; attempt < CONNECT_ATTEMPTS && !client; attempt++) {
+    await sleep(CONNECT_INTERVAL_MS);
     try {
       client = await new EmberConnector(openWebSocket, new FileEndpointResolver()).connectToEmber({ userDataDirectory: app.userData, clientName: 'study-cards' });
-    } catch {
-      client = undefined;
+    } catch (error) {
+      lastError = error;
     }
   }
-  if (!client) throw new Error('连不上调试服务');
+  if (!client) throw new Error('连不上调试服务', { cause: lastError });
   await client.request('preferences.set', { id: 'mappers.developmentDirectory', value: pluginDirectory });
   if (options.has('list')) {
     await client.request('mappers.reload');
     console.log(JSON.stringify((await client.request('mappers.list')).plugins.filter((item) => options.get('list') === 'true' || item.id === options.get('list')), null, 1));
   }
   for (const file of files) {
-    const name = file.slice(sourceDirectory.length + 1);
+    const name = relative(sourceDirectory, file);
     const result = { file: name };
     try {
       const loaded = await client.request('cartridges.load', { path: file, powerOn: true, resume: true });
@@ -205,8 +239,8 @@ try {
     results.push(result);
     console.log(`${result.pass ? '通过' : '失败'}  ${name}  ${result.plugin ?? ''}  ${result.reason ?? ''}`);
   }
-  client.close();
 } finally {
+  client?.close();
   if (options.has('list')) printPluginErrors(app.userData);
   app.stop();
   removeUserData(app);

@@ -7,18 +7,16 @@
   "description": "裕兴 V5.0 学习机（头里写 mapper 169）：$4800 选 32K 程序页，$5500 位 2 改为 16K 页加固定页，位 3 选镜像，位 0-1 选 $6000 的 8K 工作 RAM 页；$5501 选 8K 图案 RAM；$4800 位 7 打开位图文字。",
   "host": ["fc"],
   "match": [
-    { "mapper": 169, "crc32Prg": "3B02AF09", "profile": "yuxing" },
-    { "mapper": 169, "crc32Prg": "871254E8", "profile": "yuxing" }
+    { "mapper": 169, "crc32Prg": "3B02AF09" },
+    { "mapper": 169, "crc32Prg": "871254E8" }
   ],
-  "profiles": {
-    "yuxing": {
-      "timing": { "region": "dendy", "frameLines": 313 },
-      "ports": [{ "id": "keyboard", "device": "keyboard-xt" }],
-      "bus": [
-        { "id": "fdc", "device": "fdc-upd765" },
-        { "id": "speech", "device": "speech-lpc", "options": { "variant": "yuxing" } }
-      ]
-    }
+  "hardware": {
+    "timing": { "region": "dendy", "frameLines": 313 },
+    "ports": [{ "id": "keyboard", "device": "keyboard-xt" }],
+    "bus": [
+      { "id": "fdc", "device": "fdc-upd765" },
+      { "id": "speech", "device": "speech-lpc", "options": { "variant": "yuxing" } }
+    ]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

@@ -26,6 +26,8 @@
 #include <string_view>
 #include <vector>
 
+#include "bootstrap/hardware/fdc-unit.hpp"
+#include "bootstrap/hardware/mouse-motion.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/sb2000/sb2000-board.hpp"
@@ -41,7 +43,6 @@
 #include "logic/hardware/dac-um6576/dac-um6576.hpp"
 #include "logic/hardware/dma-um6576/dma-um6576.hpp"
 #include "logic/hardware/expio-um6576/expio-um6576.hpp"
-#include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/tape-deck/tape-deck.hpp"
 #include "logic/hardware/irq-um6576/irq-um6576.hpp"
@@ -255,7 +256,7 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppy_;
   /** 磁带机：独立于主机，通电时接上。 */
   std::shared_ptr<logic::hardware::TapeDeck> tapeDeck_;
-  logic::hardware::FdcUpd765 fdc_;
+  hardware::FdcUnit fdc_;
   logic::hardware::SpeechLpc speech_;
   Sb2000SuperIo superIo_;
   logic::hardware::TimerUm6576 timer_;
@@ -284,9 +285,8 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 
-  /** 鼠标位移里还没有凑够 1 个单位的小数部分。 */
-  double mouseRemainderX_{0};
-  double mouseRemainderY_{0};
+  /** 鼠标事件到整数位移的换算（留着凑不够 1 个单位的小数）。 */
+  hardware::MouseMotion mouseMotion_;
   bool poweredOn_{false};
 };
 

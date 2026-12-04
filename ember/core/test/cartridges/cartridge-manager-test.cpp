@@ -17,6 +17,7 @@
 #include <optional>
 
 #include "../support/runtime-test-support.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/cartridges/cartridge-error.hpp"
 #include "infra/cartridges/disk-cartridge-file-reader.hpp"
@@ -42,7 +43,7 @@ struct Rig {
     registry = std::make_shared<ember::infra::mappers::PluginRegistry>(ember::test::fcRegistryOptions());
     registry->installPackage(ember::test::officialPluginPackage("nrom"));
     ember::logic::runtime::SimulationRuntimeOptions options;
-    options.machines = std::make_shared<ember::bootstrap::MachineCatalog>();
+    options.machines = std::make_shared<ember::bootstrap::MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
     options.mappers = registry;
     options.frames = frames;
     options.events = events;

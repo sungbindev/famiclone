@@ -21,7 +21,7 @@
 #include "bootstrap/machines/common/floppy-activity-relay.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/common/printer-output-relay.hpp"
-#include "bootstrap/machines/common/voice-mixer.hpp"
+#include "bootstrap/hardware/voice-mixer.hpp"
 #include "contracts/hardware/interrupt-sink.hpp"
 #include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
@@ -33,7 +33,7 @@ using ember::bootstrap::FdcPortBridge;
 using ember::bootstrap::FloppyActivityRelay;
 using ember::bootstrap::PadApuPort;
 using ember::bootstrap::PrinterOutputRelay;
-using ember::bootstrap::VoiceMixer;
+using ember::bootstrap::hardware::VoiceMixer;
 using ember::logic::hardware::FdcUpd765;
 using ember::logic::hardware::MasterScheduler;
 

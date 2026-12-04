@@ -33,6 +33,14 @@ constexpr std::uint8_t SCRAMBLE_START = 0xFF;
 constexpr std::uint8_t SCRAMBLE_NIBBLE_MASK = 0xF0;
 constexpr std::uint8_t SCRAMBLE_NIBBLE_TAG = 0xC0;
 constexpr std::uint8_t SCRAMBLE_MASK = 0x41;
+/** 邦谷式写入：高半字节为 5 的字节带一个半字节，其他值复位芯片。 */
+constexpr std::uint8_t NIBBLE_COMMAND_MASK = 0xF0;
+constexpr std::uint8_t NIBBLE_COMMAND_TAG = 0x50;
+/** 半字节所占的低 4 位。 */
+constexpr std::uint8_t NIBBLE_MASK = 0x0F;
+constexpr unsigned NIBBLE_BITS = 4;
+/** 一个字节的位数（邦谷变体按位数判断缓冲是否满）。 */
+constexpr std::size_t BITS_PER_BYTE = 8;
 /** 播放结束后，收到这个字节表示确认，重新开始。 */
 constexpr std::uint8_t ACKNOWLEDGE = 0x0F;
 /** 调度器事件的标记：采样的节拍是 0，复位之后的等待结束是 1。 */
@@ -87,15 +95,19 @@ SpeechLpc::SpeechLpc(hw::Scheduler& scheduler, double masterHz, Variant variant)
 }
 
 hw::BusRead SpeechLpc::read(std::uint16_t /*address*/) {
-  if (variant_ == Variant::Yuxing) return hw::driveBus(count_ < YUXING_BUSY_BYTES ? std::uint8_t{0x00} : STATUS_READY);
-  if (variant_ == Variant::Bung) {
-    const std::size_t bits = count_ * 8 + (nibblePending_ ? 4 : 0);
-    return hw::driveBus(!starting_ && bits < BUNG_BUSY_BITS ? STATUS_BUNG_READY : std::uint8_t{0x00});
-  }
+  if (variant_ == Variant::Yuxing) return hw::driveBus(ready() ? std::uint8_t{0x00} : STATUS_READY);
+  if (variant_ == Variant::Bung) return hw::driveBus(ready() ? STATUS_BUNG_READY : std::uint8_t{0x00});
   std::uint8_t status = 0;
-  if (count_ < FIFO_CAPACITY) status = static_cast<std::uint8_t>(status | STATUS_READY);
+  if (ready()) status = static_cast<std::uint8_t>(status | STATUS_READY);
   if (ended_ || variant_ == Variant::Bbg) status = static_cast<std::uint8_t>(status | STATUS_ENDED);
   return hw::driveBus(status);
+}
+
+/** 裕兴变体缓冲不到 8 个字节，邦谷变体不到 64 位且复位后的等待已过，其他变体缓冲未满。 */
+bool SpeechLpc::ready() const {
+  if (variant_ == Variant::Yuxing) return count_ < YUXING_BUSY_BYTES;
+  if (variant_ == Variant::Bung) return !starting_ && count_ * BITS_PER_BYTE + (nibblePending_ ? NIBBLE_BITS : 0) < BUNG_BUSY_BITS;
+  return count_ < FIFO_CAPACITY;
 }
 
 void SpeechLpc::write(std::uint16_t /*address*/, std::uint8_t value) {
@@ -106,25 +118,31 @@ void SpeechLpc::write(std::uint16_t /*address*/, std::uint8_t value) {
   if (state_ == State::Run) scheduleTick();
 }
 
+/** 两个半字节拼成一个字节：先到的是低半字节。 */
 void SpeechLpc::writeNibble(std::uint8_t nibble) {
-  nibble &= 0x0F;
+  nibble &= NIBBLE_MASK;
   if (!nibblePending_) {
     pendingNibble_ = nibble;
     nibblePending_ = true;
     return;
   }
   nibblePending_ = false;
-  write(0, static_cast<std::uint8_t>(pendingNibble_ | (nibble << 4)));
+  write(0, static_cast<std::uint8_t>(pendingNibble_ | (nibble << NIBBLE_BITS)));
 }
 
+/** 邦谷式写入：$5x 送半字节 x，其他值复位芯片。 */
 void SpeechLpc::writeNibbleCommand(std::uint8_t value) {
-  if ((value & 0xF0U) == 0x50U) {
-    writeNibble(static_cast<std::uint8_t>(value & 0x0FU));
+  if ((value & NIBBLE_COMMAND_MASK) == NIBBLE_COMMAND_TAG) {
+    writeNibble(static_cast<std::uint8_t>(value & NIBBLE_MASK));
   } else {
     reset(false);
   }
 }
 
+/**
+ * 裕兴式写入：$00 复位芯片，$FF 开始接收，之后的 $Cx 两个一组（先低后高）拼成字节、异或 $41 后送入；
+ * 收到 $FF 时不清已收到的半字节个数：一组只送了一半就重新开始时，下一个 $Cx 当作这一组的高半字节。
+ */
 void SpeechLpc::writeScrambledCommand(std::uint8_t value) {
   if (value == SCRAMBLE_RESET) {
     reset(false);
@@ -132,9 +150,9 @@ void SpeechLpc::writeScrambledCommand(std::uint8_t value) {
     scrambleReceiving_ = true;
   } else if ((value & SCRAMBLE_NIBBLE_MASK) == SCRAMBLE_NIBBLE_TAG && scrambleReceiving_) {
     if (++scrambleNibbles_ == 1) {
-      scrambleByte_ = static_cast<std::uint8_t>(value & 0x0FU);
+      scrambleByte_ = static_cast<std::uint8_t>(value & NIBBLE_MASK);
     } else {
-      scrambleByte_ = static_cast<std::uint8_t>(scrambleByte_ | ((value & 0x0FU) << 4));
+      scrambleByte_ = static_cast<std::uint8_t>(scrambleByte_ | ((value & NIBBLE_MASK) << NIBBLE_BITS));
       write(0, static_cast<std::uint8_t>(scrambleByte_ ^ SCRAMBLE_MASK));
       scrambleNibbles_ = 0;
     }

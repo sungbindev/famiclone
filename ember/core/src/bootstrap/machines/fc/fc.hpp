@@ -1,12 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：fc.hpp
- * 说明：主机型号 fc（经典 FC，NTSC）的装配：2K 内部 RAM、2C02 PPU、2A03 APU、精灵 DMA、手柄口、卡槽、2K 名称表显存。
+ * 说明：主机型号 fc（经典 FC）的装配：2K 内部 RAM、2C02 PPU、2A03 APU、精灵 DMA、手柄口、卡槽、
+ *       2K 名称表显存，以及卡带声明的制式（NTSC 或 Dendy）与设备（输入口设备、卡带地址范围内的设备、打印机）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：时钟：主时钟 21.477272 MHz，CPU 12 分频、PPU 4 分频；CPU 总线与 PPU 总线的译码见 fc.cpp。
- *       具体实现只在这里创建并连线，模块之间不互相引用。
+ * 备注：时钟：NTSC 的主时钟 21.477272 MHz，Dendy 的主时钟见 DENDY_MASTER_CLOCK_HZ；CPU 12 分频、PPU 4 分频；
+ *       CPU 总线与 PPU 总线的译码见 fc.cpp；具体实现只在这里创建并连线，模块之间不互相引用。
  * ------------------------------------------------------------------------
  */
 
@@ -22,18 +23,24 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/input-port.hpp"
+#include "bootstrap/hardware/ports/keyboard-lines.hpp"
+#include "bootstrap/hardware/ports/tape-port.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/floppy-bay.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
-#include "bootstrap/machines/fc/fc-expansion-port.hpp"
+#include "contracts/hardware/cartridge-device.hpp"
 #include "contracts/hardware/cartridge-hardware.hpp"
+#include "contracts/hardware/hardware-catalog.hpp"
 #include "contracts/hardware/machine.hpp"
+#include "contracts/hardware/parallel-port.hpp"
 #include "logic/hardware/apu-2a03/apu-2a03.hpp"
+#include "logic/hardware/bus/mapped-bus.hpp"
 #include "logic/hardware/cartridge-slot/standard-cartridge-slot.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
 #include "logic/hardware/dma-2a03/dma-2a03.hpp"
-#include "logic/hardware/bus/mapped-bus.hpp"
 #include "logic/hardware/joypad/joypad.hpp"
+#include "logic/hardware/keyboard-fc/keyboard-fc.hpp"
 #include "logic/hardware/lines/line-output.hpp"
 #include "logic/hardware/lines/wired-or-line.hpp"
 #include "logic/hardware/nametable-ram/nametable-ram.hpp"
@@ -46,7 +53,7 @@
 
 namespace ember::bootstrap {
 
-/** 经典 FC（NTSC）。 */
+/** 经典 FC。 */
 class FcMachine final : public contracts::hardware::Machine, private contracts::hardware::MachineDebugger {
  public:
   /** 主时钟频率（赫兹）。 */
@@ -102,11 +109,11 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   contracts::hardware::Scheduler* cartridgeScheduler() override { return &scheduler_; }
   [[nodiscard]] contracts::hardware::ClockDomain cartridgeCpuClock() const override { return contracts::hardware::ClockDomain{CPU_TICKS_PER_CYCLE}; }
   void connectFamilyKeyboard(bool connected) override;
-  /** 接上 Family BASIC 键盘或卡带声明了输入口键盘时，键盘属于机器；否则经典 FC 没有键盘。 */
-  [[nodiscard]] bool keyboardIsMachineInput() const override { return expansionPort_.keyboardConnected() || portKeyboard_; }
-  /** 卡带声明了输入口鼠标或卡带地址范围内的鼠标时主机带鼠标。 */
-  [[nodiscard]] bool hasMouse() const override { return portMouse_; }
-  /** 卡带声明的打印机设备的控制；没有声明打印机时为空。 */
+  /** 接上 Family BASIC 键盘或卡带声明了键盘时，键盘属于机器；否则经典 FC 没有键盘。 */
+  [[nodiscard]] bool keyboardIsMachineInput() const override { return familyKeyboardConnected_ || declaredKeyboard_; }
+  /** 卡带声明了鼠标时主机带鼠标。 */
+  [[nodiscard]] bool hasMouse() const override { return declaredMouse_; }
+  /** 卡带声明的设备用到的打印机的控制；没有声明这类设备时为空。 */
   contracts::hardware::PrinterControl* printer() override;
   void applyCartridgeHardware(const contracts::hardware::CartridgeHardware& hardware) override;
   [[nodiscard]] contracts::hardware::CartridgeDevice* cartridgeDevice(std::string_view id) override;
@@ -158,6 +165,9 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
     return {table.begin(), table.end()};
   }
 
+  /** 按磁带、Family BASIC 键盘（接上时）、卡带声明的输入口设备的顺序重新接好输入口。 */
+  void connectInputLayers();
+
   logic::hardware::MasterScheduler scheduler_;
   logic::hardware::WiredOrIrqLine irq_;
   logic::hardware::WiredOrIrqLine nmi_;
@@ -181,8 +191,14 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   PadApuPort padApuPort_;
   /** Family BASIC 键盘（接在扩展口上，默认没接）。 */
   logic::hardware::KeyboardFc keyboard_;
-  /** $4016-$4017 的外设接口：在上面叠加磁带机与键盘的信号线。 */
-  FcExpansionPort expansionPort_;
+  /** 磁带机的信号线（读回受写 $4016 的位 2 控制）。 */
+  hardware::TapePort tapePort_;
+  /** Family BASIC 键盘的信号线，接上键盘时才接到输入口。 */
+  hardware::KeyboardLines<logic::hardware::KeyboardFc> familyKeyboardLines_;
+  /** Family BASIC 键盘接上了。 */
+  bool familyKeyboardConnected_{false};
+  /** $4016-$4017：手柄口与 APU 帧计数器之上接磁带、键盘与卡带声明的输入口设备。 */
+  hardware::InputPort inputPort_;
   std::array<logic::hardware::Joypad, logic::hardware::Pad2a03::PORT_COUNT> joypads_;
   logic::hardware::Cpu6502 cpu_;
   /** 断点、记录、代码数据标记与反汇编。 */
@@ -195,17 +211,21 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   int frameLines_{262};
   bool oddFrameSkip_{true};
 
-  /** 卡带声明的设备：软驱接入口、设备目录、输入口设备、卡带地址范围内的设备、按标识查找的表；声明了键盘或鼠标时对应的标志为真。设备按调度器登记事件，声明在所有部件之后，所以最先销毁。 */
+  /** 卡带声明的设备：软驱接入口、设备目录、输入口设备、卡带地址范围内的设备、按标识查找的表。设备按调度器登记事件，声明在所有部件之后，所以最先销毁。 */
   std::unique_ptr<StandardFloppyBay> floppyBay_;
   std::shared_ptr<const contracts::hardware::HardwareCatalog> deviceCatalog_;
+  /** 打印机输出的页交给它；为空时主机不接打印机。 */
   contracts::hardware::PrinterOutput* printerOutput_{nullptr};
-  /** 卡带声明了设备且有打印输出方时创建的打印机，设备经并口使用它；打印机按调度器登记超时，所以比设备晚销毁。 */
+  /** 声明了用到打印机的设备且有打印输出方时创建的打印机，设备经并口使用它；打印机按调度器登记超时，所以比设备晚销毁。 */
   std::unique_ptr<logic::hardware::PrinterEscp> printer_;
   /** 没有打印机时设备拿到的空并口。 */
-  contracts::hardware::NullParallelPort nullPrinter_;
-  bool portKeyboard_{false};
-  bool portMouse_{false};
+  contracts::hardware::NullParallelPort noPrinter_;
+  /** 卡带声明了键盘、鼠标（按设备目录给出的特性）。 */
+  bool declaredKeyboard_{false};
+  bool declaredMouse_{false};
   std::vector<std::unique_ptr<contracts::hardware::PortDevice>> portDevices_;
+  /** 卡带声明的输入口设备接到输入口时的合并方式，与 portDevices_ 一一对应。 */
+  std::vector<hardware::InputPortLayer> declaredLayers_;
   std::vector<std::unique_ptr<contracts::hardware::CartridgeDevice>> busDevices_;
   std::vector<std::pair<std::string, contracts::hardware::CartridgeDevice*>> deviceIds_;
 };

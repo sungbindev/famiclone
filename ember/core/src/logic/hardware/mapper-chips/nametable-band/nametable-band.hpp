@@ -6,7 +6,7 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
  * 备注：写寄存器（任意地址）：值不为 0 打开分带，为 0 关闭；
- *       分带时当前带是总线上最近一次名称表（不含属性字节）地址的位 9-8：图块自己的取指逐行改变它，软件把 $2006 指到名称表某一行再上传图案时也改变它；
+ *       分带时当前带是总线上最近一次名称表（不含属性字节）地址的位 9-8（见 shared/video/background-fetch.hpp）：图块自己的取指逐行改变它，软件把 $2006 指到名称表某一行再上传图案时也改变它；
  *       图案页号（单位 4K）：分带时是“带号 × 2 + 1”，关闭时是 1，由卡带按接线设置到图案表 1 的窗口；带号变化时经 takeBankChange 通知卡带重新设置窗口。
  * ------------------------------------------------------------------------
  */
@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "contracts/hardware/mapper-circuit.hpp"
+#include "shared/video/background-fetch.hpp"
 
 namespace ember::logic::hardware::mapper_chips {
 
@@ -46,9 +47,12 @@ class NametableBand final : public contracts::hardware::MapperCircuit {
   [[nodiscard]] std::vector<contracts::hardware::CircuitStateField> state() const override;
 
  private:
+  /** 分带是否打开。 */
   bool banded_{false};
+  /** 当前带号（0 到 3）。 */
   std::uint8_t band_{0};
+  /** 带号变化过，还没经 takeBankChange 取走。 */
   bool changed_{false};
 };
 
-}  // namespace ember::logic::hardware::mapper_chips
+}  /* namespace ember::logic::hardware::mapper_chips */

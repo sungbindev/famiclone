@@ -35,7 +35,7 @@ struct CircuitStateField {
   std::string description;
 };
 
-/** 电路读显存时用的取数口：卡带自己的名称表、图案 ROM 与图案 RAM。 */
+/** 电路读显存时用的取数口：卡带自己的名称表、图案 ROM 与这个电路接线里指定的图案 RAM。 */
 class VideoSource {
  public:
   virtual ~VideoSource() = default;
@@ -46,7 +46,7 @@ class VideoSource {
   /** 图案 ROM 里的字节，偏移超出容量时回绕；卡带没有图案 ROM 时为 0。 */
   [[nodiscard]] virtual std::uint8_t characterRom(std::size_t offset) const = 0;
 
-  /** 图案 RAM（清单里标识为 chr-ram 的存储区）里的字节，偏移超出容量时回绕；卡带没有图案 RAM 时为 0。 */
+  /** 电路接线里 patternRam 指定的存储区里的字节，偏移超出容量时回绕；没有接图案 RAM 时为 0。 */
   [[nodiscard]] virtual std::uint8_t characterRam(std::size_t offset) const = 0;
 };
 
@@ -78,14 +78,26 @@ class MapperCircuit {
   /** 电路是否改写 PPU 读图案表（$0000-$1FFF）的地址（背景图块的图案表选择、位图显示等）；改写的电路在 PPU 每次读图案表时被问一次，不改写的电路不用重写。 */
   [[nodiscard]] virtual bool remapsVideoRead() const { return false; }
 
-  /** 改写 PPU 读图案表的地址，返回实际要读的地址；onVideoAddress 先于它被调用，电路据此认出这次读取属于背景还是精灵。 */
-  [[nodiscard]] virtual std::uint16_t remapVideoRead(std::uint16_t address) { return address; }
+  /**
+   * 改写 PPU 读图案表的地址，不改变电路状态；onVideoAddress 先于它被调用，电路据此认出这次读取属于背景还是精灵；
+   * 调试读不调用 onVideoAddress，只按电路当前的状态改写。
+   *
+   * @param address 图案表地址（$0000-$1FFF）。
+   * @return 实际要读的地址，必须在 $0000-$1FFF 内（调用方仍按 $1FFF 取低 13 位）。
+   */
+  [[nodiscard]] virtual std::uint16_t remapVideoRead(std::uint16_t address) const { return address; }
 
   /** 电路是否直接决定 PPU 读图案表（$0000-$1FFF）得到的字节（按名称表里的字节从图案 ROM 取字模等）；是的电路在 PPU 每次读图案表时被问一次。 */
   [[nodiscard]] virtual bool readsVideo() const { return false; }
 
-  /** PPU 读图案表的一个地址：电路驱动数据线时给出字节，不驱动时为空（按窗口译码读取）；onVideoAddress 先于它被调用。 */
-  [[nodiscard]] virtual std::optional<std::uint8_t> readVideo(std::uint16_t address, const VideoSource& source) {
+  /**
+   * PPU 读图案表的一个地址，不改变电路状态；onVideoAddress 先于它被调用，调试读只按电路当前的状态回答。
+   *
+   * @param address 图案表地址（$0000-$1FFF）。
+   * @param source 卡带的名称表与图案存储。
+   * @return 电路驱动数据线时给出字节，不驱动时为空（按窗口译码读取）。
+   */
+  [[nodiscard]] virtual std::optional<std::uint8_t> readVideo(std::uint16_t address, const VideoSource& source) const {
     static_cast<void>(address);
     static_cast<void>(source);
     return std::nullopt;

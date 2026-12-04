@@ -21,6 +21,7 @@
 #include "contracts/mappers/cartridge-image.hpp"
 #include "contracts/mappers/mapper-cartridge.hpp"
 #include "contracts/mappers/mapper-factory.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
 
 namespace ember::contracts::cartridges {
 
@@ -59,7 +60,7 @@ class CartridgeLoader {
    * @param irq 主机卡槽上的 IRQ 引脚，必须活到卡带销毁。
    * @param pads 主机上的手柄口，必须活到卡带销毁。
    */
-  [[nodiscard]] virtual std::unique_ptr<mappers::MapperCartridge> assemble(const CartridgePlan& plan, hardware::IrqOutput& irq, hardware::PadSink& pads) const = 0;
+  [[nodiscard]] virtual std::unique_ptr<mappers::MapperCartridge> assemble(const CartridgePlan& plan, hardware::IrqOutput& irq, hardware::CartridgeHost& pads) const = 0;
 };
 
 }  // namespace ember::contracts::cartridges

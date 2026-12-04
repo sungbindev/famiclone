@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "../support/runtime-test-support.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/media/media-error.hpp"
 #include "contracts/media/tape-store.hpp"
@@ -131,7 +132,7 @@ struct TapeRig {
     registry = std::make_shared<ember::infra::mappers::PluginRegistry>(ember::test::fcRegistryOptions());
     registry->installPackage(ember::test::officialPluginPackage("nrom"));
     ember::logic::runtime::SimulationRuntimeOptions options;
-    auto catalog = std::make_shared<ember::bootstrap::MachineCatalog>();
+    auto catalog = std::make_shared<ember::bootstrap::MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
     deck = catalog->tapeControl();
     options.machines = catalog;
     options.mappers = registry;

@@ -30,6 +30,8 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/input-port.hpp"
+#include "bootstrap/hardware/ports/keyboard-lines.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/pyramid/pyramid-board.hpp"
@@ -129,16 +131,15 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
   std::uint8_t peekCpuBus(std::uint16_t address) { return cpuBus_.peek(address); }
 
  private:
-  /** $4016-$4017：在手柄口与 APU 帧计数器之上，加上键盘的信号线：写 $4016 整个字节给键盘，读 $4017 位 1 是键状态；PEC-9588 的打印机就绪线也在 $4017 的位 2。 */
-  class InputPort final : public contracts::hardware::BusDevice {
+  /** PEC-9588 的打印机就绪线：读 $4017 的位 2，打印机就绪时为 1；其他型号不接。 */
+  class PrinterReadyLine final : public contracts::hardware::InputPortDevice {
    public:
-    InputPort(contracts::hardware::BusDevice& padApu, logic::hardware::KeyboardPyramid& keyboard, const PyramidBoard& board) : padApu_(padApu), keyboard_(keyboard), board_(board) {}
+    explicit PrinterReadyLine(const PyramidBoard& board) : board_(board) {}
+    void write(std::uint16_t /*address*/, std::uint8_t /*value*/) override {}
     contracts::hardware::BusRead read(std::uint16_t address) override;
-    void write(std::uint16_t address, std::uint8_t value) override;
 
    private:
-    contracts::hardware::BusDevice& padApu_;
-    logic::hardware::KeyboardPyramid& keyboard_;
+    /** 主板，取型号与打印机是否就绪。 */
     const PyramidBoard& board_;
   };
 
@@ -203,7 +204,12 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
   /** $4016-$4017：手柄口与 APU 帧计数器共用，写入同时转给两边。 */
   PadApuPort padApuPort_;
   logic::hardware::KeyboardPyramid keyboard_;
-  InputPort inputPort_;
+  /** 键盘的信号线：写 $4016 整个字节给键盘，读 $4017 的位 1 是键状态。 */
+  hardware::KeyboardLines<logic::hardware::KeyboardPyramid> keyboardLines_;
+  /** 打印机就绪线。 */
+  PrinterReadyLine printerReadyLine_;
+  /** $4016-$4017：手柄口与 APU 帧计数器之上接键盘与打印机就绪线，按线或合并。 */
+  hardware::InputPort inputPort_;
   std::array<logic::hardware::Joypad, logic::hardware::Pad2a03::PORT_COUNT> joypads_;
   /** 虚拟针式打印机；没有输出方时为空。 */
   std::unique_ptr<logic::hardware::PrinterEscp> printer_;

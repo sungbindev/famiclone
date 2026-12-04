@@ -6,8 +6,8 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
  * 备注：写寄存器（任意地址）：位 n（0 到 3）为 1 表示取自名称表 n 的背景图块读图案表 1，其他读图案表 $2000 位 4 选的那张；
- *       背景图块的取指顺序是名称表字节、属性字节、图案低位平面、图案高位平面，电路据此认出“紧跟在属性字节之后的两次图案表读取”是背景的，精灵的读取之前没有属性字节，不改写；
- *       不影响精灵与 CPU 对显存的访问；电路不挂总线，由使用它的卡带在 PPU 每次读图案表之前先 onVideoAddress、再 remapVideoRead。
+ *       背景取指的识别见 shared/video/background-fetch.hpp（含 CPU 经 $2007 访问时的边界），精灵的读取不改写；
+ *       sb97 主板与学习卡插件共用；电路不挂总线，由使用它的卡带在 PPU 每次读图案表之前先 onVideoAddress、再 remapVideoRead。
  * ------------------------------------------------------------------------
  */
 
@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "contracts/hardware/mapper-circuit.hpp"
+#include "shared/video/background-fetch.hpp"
 
 namespace ember::logic::hardware::mapper_chips {
 
@@ -30,13 +31,13 @@ class NametablePattern final : public contracts::hardware::MapperCircuit {
   /** 写入：位 0 到 3 是各名称表的“读图案表 1”开关。 */
   void writeRegister(std::uint16_t address, std::uint8_t value) override;
 
-  /** PPU 取指：记住最近的名称表地址，并在属性字节之后标记接下来两次图案表读取是背景的。 */
-  void onVideoAddress(std::uint16_t address) override;
+  /** PPU 取指：记住最近的名称表地址，并认出属性字节之后的两次背景图案读取。 */
+  void onVideoAddress(std::uint16_t address) override { fetch_.observe(address); }
 
   [[nodiscard]] bool remapsVideoRead() const override { return true; }
 
   /** 背景的图案表读取按开关把位 12 置 1；其他情况原样返回。 */
-  [[nodiscard]] std::uint16_t remapVideoRead(std::uint16_t address) override;
+  [[nodiscard]] std::uint16_t remapVideoRead(std::uint16_t address) const override;
 
   /** 没有页号。 */
   [[nodiscard]] std::size_t bankSize(contracts::hardware::BankSpace space, std::uint16_t address) const override;
@@ -48,12 +49,8 @@ class NametablePattern final : public contracts::hardware::MapperCircuit {
  private:
   /** 各名称表的“读图案表 1”开关，位 n 对应名称表 n。 */
   std::uint8_t mask_{0};
-  /** 最近一次名称表字节的地址。 */
-  std::uint16_t tileAddress_{0};
-  /** 属性字节之后还没有读的背景图案读取次数（0 到 2）。 */
-  std::uint8_t pendingPatterns_{0};
-  /** 当前这次图案表读取是不是背景的。 */
-  bool backgroundFetch_{false};
+  /** 背景取指的识别。 */
+  shared::video::BackgroundFetch fetch_;
 };
 
-}  // namespace ember::logic::hardware::mapper_chips
+}  /* namespace ember::logic::hardware::mapper_chips */

@@ -14,7 +14,7 @@
 #include <string>
 #include <variant>
 
-#include "bootstrap/machines/common/peripheral-timing.hpp"
+#include "bootstrap/hardware/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -33,8 +33,6 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 constexpr std::size_t PPU_SPACE_SIZE = 0x4000;
 constexpr std::size_t OAM_SIZE = 256;
 constexpr std::size_t PALETTE_SIZE = 32;
-constexpr std::uint16_t KEYBOARD_WRITE_ADDRESS = 0x4016;
-constexpr std::uint16_t KEYBOARD_READ_ADDRESS = 0x4017;
 /** PEC-9588 的打印机就绪线：读 $4017 的位 2。 */
 constexpr std::uint8_t PRINTER_READY_BIT_9588 = 0x04;
 
@@ -49,22 +47,9 @@ std::size_t paletteSlot(std::uint32_t address) {
 
 // ---------------------------------------------------------------- 手柄与键盘口
 
-hw::BusRead PyramidMachine::InputPort::read(std::uint16_t address) {
-  hw::BusRead result = padApu_.read(address);
-  if (address == KEYBOARD_READ_ADDRESS) {
-    result.value = static_cast<std::uint8_t>(result.value | keyboard_.read());
-    result.drivenMask = static_cast<std::uint8_t>(result.drivenMask | logic::hardware::KeyboardPyramid::DATA_MASK);
-    if (board_.model() == PyramidBoard::Model::Pec9588 && board_.printerReady()) {
-      result.value = static_cast<std::uint8_t>(result.value | PRINTER_READY_BIT_9588);
-      result.drivenMask = static_cast<std::uint8_t>(result.drivenMask | PRINTER_READY_BIT_9588);
-    }
-  }
-  return result;
-}
-
-void PyramidMachine::InputPort::write(std::uint16_t address, std::uint8_t value) {
-  padApu_.write(address, value);
-  if (address == KEYBOARD_WRITE_ADDRESS) keyboard_.write(value);
+hw::BusRead PyramidMachine::PrinterReadyLine::read(std::uint16_t address) {
+  const bool ready = address == hardware::PORT_4017_ADDRESS && board_.model() == PyramidBoard::Model::Pec9588 && board_.printerReady();
+  return ready ? hw::driveBus(PRINTER_READY_BIT_9588, PRINTER_READY_BIT_9588) : hw::releaseBus();
 }
 
 // ---------------------------------------------------------------- 装配
@@ -88,8 +73,10 @@ PyramidMachine::PyramidMachine(PyramidBoard::Model model, std::vector<std::uint8
       hasFloppy_(model == PyramidBoard::Model::Pec9588),
       disk2_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::pyramidFormatOf),
       padApuPort_(pad_, apu_),
-      inputPort_(padApuPort_, keyboard_, board_),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
+      keyboardLines_(keyboard_),
+      printerReadyLine_(board_),
+      inputPort_(padApuPort_),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, hardware::printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       board_(model, std::move(rom), *tapeDeck_, printer_.get(), hasFloppy_ ? &disk2_ : nullptr),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
@@ -99,6 +86,7 @@ PyramidMachine::PyramidMachine(PyramidBoard::Model model, std::vector<std::uint8
   cpuBus_.mount(0x4000, 0x4013, apu_);
   cpuBus_.mount(0x4014, 0x4014, dma_);
   cpuBus_.mount(0x4015, 0x4015, apu_);
+  inputPort_.setLayers({{&keyboardLines_, hardware::InputMerge::Or}, {&printerReadyLine_, hardware::InputMerge::Or}});
   cpuBus_.mount(0x4016, 0x4017, inputPort_);
   cpuBus_.mount(0x4020, 0xFFFF, board_.cpuSide());
 

@@ -25,8 +25,12 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/fdc-unit.hpp"
+#include "bootstrap/hardware/input-port.hpp"
+#include "bootstrap/hardware/ports/keyboard-lines.hpp"
+#include "bootstrap/hardware/speech-unit.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
-#include "bootstrap/machines/common/voice-mixer.hpp"
+#include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "bootstrap/machines/sb97/sb97-board.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/machine.hpp"
@@ -35,11 +39,10 @@
 #include "logic/hardware/cartridge-slot/standard-cartridge-slot.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
 #include "logic/hardware/dma-2a03/dma-2a03.hpp"
-#include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/tape-deck/tape-deck.hpp"
 #include "logic/hardware/joypad/joypad.hpp"
-#include "logic/hardware/keyboard-sb97/keyboard-sb97.hpp"
+#include "logic/hardware/keyboard-subor/keyboard-subor.hpp"
 #include "logic/hardware/lines/line-output.hpp"
 #include "logic/hardware/lines/wired-or-line.hpp"
 #include "logic/hardware/pad-2a03/pad-2a03.hpp"
@@ -111,28 +114,15 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
   [[nodiscard]] Sb97Board& board() { return board_; }
   [[nodiscard]] const Sb97Board& board() const { return board_; }
-  [[nodiscard]] logic::hardware::KeyboardSb97& keyboard() { return keyboard_; }
-  [[nodiscard]] logic::hardware::FdcUpd765& fdc() { return fdc_; }
-  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_; }
+  [[nodiscard]] logic::hardware::KeyboardSubor& keyboard() { return keyboard_; }
+  [[nodiscard]] logic::hardware::FdcUpd765& fdc() { return fdc_.controller(); }
+  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_.chip(); }
   /** 2K 内部 RAM。 */
   [[nodiscard]] const contracts::hardware::StorageRegion& internalRam() const { return ram_; }
   /** 不经 CPU 读 CPU 总线，读不改变状态。 */
   std::uint8_t peekCpuBus(std::uint16_t address) { return cpuBus_.peek(address); }
 
  private:
-  /** $4016-$4017：$4016 读手柄口 1 的数据线，$4017 读键盘；写 $4016 锁存手柄并控制键盘，写 $4017 交给 APU 的帧计数器。 */
-  class InputPort final : public contracts::hardware::BusDevice {
-   public:
-    InputPort(contracts::hardware::ControllerPort& pad, contracts::hardware::BusDevice& apu, logic::hardware::KeyboardSb97& keyboard) : pad_(pad), apu_(apu), keyboard_(keyboard) {}
-    contracts::hardware::BusRead read(std::uint16_t address) override;
-    void write(std::uint16_t address, std::uint8_t value) override;
-
-   private:
-    contracts::hardware::ControllerPort& pad_;
-    contracts::hardware::BusDevice& apu_;
-    logic::hardware::KeyboardSb97& keyboard_;
-  };
-
   // MachineDebugger
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
@@ -185,15 +175,19 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   logic::hardware::Dma2a03 dma_;
   logic::hardware::Pad2a03 pad_;
   logic::hardware::Joypad joypad_;
-  logic::hardware::KeyboardSb97 keyboard_;
-  InputPort inputPort_;
+  logic::hardware::KeyboardSubor keyboard_;
+  /** 手柄口与 APU 的帧计数器共用 $4016-$4017。 */
+  PadApuPort padApuPort_;
+  /** 键盘的信号线。 */
+  hardware::KeyboardLines<logic::hardware::KeyboardSubor> keyboardLines_;
+  /** $4016-$4017：$4016 只接手柄口 1 的数据线（位 0），$4017 不接手柄、读键盘。 */
+  hardware::InputPort inputPort_;
   Sb97FdcInterrupt fdcInterrupt_;
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppy_;
   /** 磁带机：独立于主机，通电时接上。 */
   std::shared_ptr<logic::hardware::TapeDeck> tapeDeck_;
-  logic::hardware::FdcUpd765 fdc_;
-  logic::hardware::SpeechLpc speech_;
-  VoiceMixer voiceMixer_;
+  hardware::FdcUnit fdc_;
+  hardware::SpeechUnit speech_;
   Sb97Board board_;
   logic::hardware::Cpu6502 cpu_;
   /** 断点、记录、代码数据标记与反汇编。 */

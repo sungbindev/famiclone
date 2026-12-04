@@ -7,10 +7,15 @@
   "description": "步步高 928、968 学习机的内存控制器：$8000-$FFFF 分成四个 8K 窗口，各有一个只写的页寄存器在地址空间最上面（$FFE0 到 $FFE3 依次对应 $8000、$A000、$C000、$E000），重置时最后一个窗口指向最后一页；图案是 8K 的 RAM，另有 8K 的工作 RAM。",
   "host": ["fc"],
   "match": [
-    { "mapper": 171, "variant": 3, "profile": "bbk" }
+    { "mapper": 171, "variant": 3, "crc32Prg": "C48E161A", "profile": "bbk" },
+    { "mapper": 171, "variant": 3, "crc32Prg": "03346663", "profile": "bbk" },
+    { "mapper": 171, "variant": 3 }
   ],
+  "hardware": {
+    "timing": { "region": "dendy" }
+  },
   "profiles": {
-    "bbk": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-bbg" }] }
+    "bbk": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "keys": "bbg" } }] }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

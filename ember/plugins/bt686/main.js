@@ -24,8 +24,8 @@ const MASK_ROM_SIZE = 0x80000;
 const PAGE_BYTES = 0x8000;
 const HALF_BYTES = 0x4000;
 const RAM_SIZE = 0x20000;
-/** 旧主板的内置 ROM 的校验值（小写十六进制）。 */
-const OLDER_BOARD_CRC = 'b4300b49';
+/** 旧主板的内置 ROM 的校验值。 */
+const OLDER_BOARD_CRC = 0xb4300b49;
 /** 语音送法：还没决定、半字节、整字节。 */
 const FORMAT_UNKNOWN = 0;
 const FORMAT_HALF = 1;
@@ -33,13 +33,19 @@ const FORMAT_WHOLE = 2;
 /** 整字节送法里文件头的结束字节与连续多少个 $FF 算一段的结束。 */
 const HEADER_END = 0xfc;
 const STOPS_TO_END = 4;
+/** 不决定送法的字节：整字节的填充 $FF、半字节的复位码 $00 与结束码 $DF。 */
+const SPEECH_PAD = 0xff;
+const SPEECH_RESET = 0x00;
+const SPEECH_END = 0xdf;
+/** 读 $4600 的位 7：语音芯片可以写；设备寄存器 ready 不为 0 表示可以写。 */
+const SPEECH_WRITABLE = 0x80;
 
+/** 内置 ROM 的校验值是不是旧主板的（宿主给的校验值是数字）。 */
 function isOlderBoard(ctx) {
-  const crc = ctx.header.crc32Prg;
-  return (typeof crc === 'number' ? crc.toString(16).padStart(8, '0') : String(crc).toLowerCase()) === OLDER_BOARD_CRC;
+  return ctx.header.crc32Prg === OLDER_BOARD_CRC;
 }
 
-/** 语音芯片结束一段：下一段从复位过的解码器开始，第一次写再决定送法。 */
+/** 语音芯片结束一段：复位解码器，下一段从复位过的解码器开始，第一次写再决定送法。 */
 function endSpeechPhrase(ctx) {
   const state = ctx.state;
   state.speechFormat = FORMAT_UNKNOWN;
@@ -79,11 +85,15 @@ function writeSpeechWhole(ctx, value) {
   ctx.device('speech').write('data', value);
 }
 
-/** $4600 写：一段的第一次有效写决定送法，旧主板只收整字节。 */
+/**
+ * $4600 写：一段的第一次有效写决定送法，旧主板只收整字节；
+ * 还没决定送法时跳过 $FF、$00、$DF：整字节的卡在一段末尾补一串 $FF，开机时也写几个 $FF 探测芯片，
+ * 半字节的卡用 $00 复位、$DF 结束，每段都先写一个 $00，这些都不是一段的开头。
+ */
 function writeSpeech(ctx, value) {
   const state = ctx.state;
   if (state.speechFormat === FORMAT_UNKNOWN) {
-    if (value === 0xff || value === 0x00 || value === 0xdf) return;
+    if (value === SPEECH_PAD || value === SPEECH_RESET || value === SPEECH_END) return;
     state.speechFormat = (value & 0xf0) === 0xc0 && !isOlderBoard(ctx) ? FORMAT_HALF : FORMAT_WHOLE;
   }
   if (state.speechFormat === FORMAT_HALF) writeSpeechHalf(ctx, value);
@@ -153,7 +163,8 @@ function update(ctx) {
     showRom(ctx, page * 2, page * 2 + 1);
   }
   ctx.nametable.set(latch(ctx, 3) !== 0 ? 'horizontal' : 'vertical');
-  ctx.circuit('band').write(0, latch(ctx, 2) !== 0 || latch(ctx, 11) !== 0 ? 1 : 0);
+  /* 锁存器 11 只在旧主板上分带。 */
+  ctx.circuit('band').write(0, latch(ctx, 2) !== 0 || (isOlderBoard(ctx) && latch(ctx, 11) !== 0) ? 1 : 0);
 }
 
 function setLatch(ctx, addr) {
@@ -184,7 +195,7 @@ export default {
       setLatch(ctx, addr);
       return addr >> 8;
     }
-    return addr === 0x4600 ? ((ctx.device('speech').read('status') & 0x80) ^ 0x80) : 0;
+    return addr === 0x4600 ? (ctx.device('speech').read('ready') !== 0 ? SPEECH_WRITABLE : 0) : 0;
   },
   write(ctx, bus, addr, value) {
     if (addr >= 0x8000) {

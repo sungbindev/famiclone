@@ -7,10 +7,11 @@
   "description": "mapper 133 板子上的学习卡：$6001 的位 7-5 选 16K 的程序页（$8000 与 $C000 同一页），位 2-0 选 8K 的图案页；$6000-$7FFF 的其余地址是 8K 的工作 RAM。",
   "host": ["fc"],
   "match": [
-    { "mapper": 133, "crc32Prg": "6922D4CE", "profile": "reduced-ps2" }
+    { "mapper": 133, "crc32Prg": "6922D4CE" }
   ],
-  "profiles": {
-    "reduced-ps2": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "reduced" } }, { "id": "mouse", "device": "mouse-ps2" }] }
+  "hardware": {
+    "timing": { "region": "dendy" },
+    "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "reduced" } }, { "id": "mouse", "device": "mouse-ps2" }]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

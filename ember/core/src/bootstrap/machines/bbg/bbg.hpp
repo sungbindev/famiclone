@@ -25,10 +25,15 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/fdc-unit.hpp"
+#include "bootstrap/hardware/input-port.hpp"
+#include "bootstrap/hardware/mouse-motion.hpp"
+#include "bootstrap/hardware/ports/keyboard-lines.hpp"
+#include "bootstrap/hardware/speech-unit.hpp"
 #include "bootstrap/machines/bbg/bbg-board.hpp"
+#include "bootstrap/machines/bbg/bbg-input-lines.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
-#include "bootstrap/machines/common/voice-mixer.hpp"
-#include "bootstrap/machines/bbg/bbg-input-port.hpp"
+#include "bootstrap/machines/common/pad-apu-port.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/interrupt-sink.hpp"
 #include "contracts/hardware/machine.hpp"
@@ -38,11 +43,10 @@
 #include "logic/hardware/cartridge-slot/standard-cartridge-slot.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
 #include "logic/hardware/dma-2a03/dma-2a03.hpp"
-#include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/tape-deck/tape-deck.hpp"
 #include "logic/hardware/joypad/joypad.hpp"
-#include "logic/hardware/keyboard-bbg/keyboard-bbg.hpp"
+#include "logic/hardware/keyboard-subor/keyboard-subor.hpp"
 #include "logic/hardware/lines/line-output.hpp"
 #include "logic/hardware/lines/wired-or-line.hpp"
 #include "logic/hardware/mapper-chips/mmc3/mmc3.hpp"
@@ -118,9 +122,9 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
   [[nodiscard]] BbgBoard& board() { return board_; }
   [[nodiscard]] const BbgBoard& board() const { return board_; }
-  [[nodiscard]] logic::hardware::KeyboardBbg& keyboard() { return keyboard_; }
+  [[nodiscard]] logic::hardware::KeyboardSubor& keyboard() { return keyboard_; }
   [[nodiscard]] logic::hardware::MouseBbg& mouse() { return mouse_; }
-  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_; }
+  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_.chip(); }
   /** 2K 内部 RAM。 */
   [[nodiscard]] const contracts::hardware::StorageRegion& internalRam() const { return ram_; }
   /** 不经 CPU 读 CPU 总线，读不改变状态。 */
@@ -188,16 +192,22 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
   logic::hardware::Dma2a03 dma_;
   logic::hardware::Pad2a03 pad_;
   logic::hardware::Joypad joypad_;
-  logic::hardware::KeyboardBbg keyboard_;
+  logic::hardware::KeyboardSubor keyboard_{logic::hardware::KeyboardSubor::KeyTable::Bbg};
   logic::hardware::MouseBbg mouse_;
-  BbgInputPort inputPort_;
+  /** 手柄口与 APU 的帧计数器共用 $4016-$4017。 */
+  PadApuPort padApuPort_;
+  /** 键盘的信号线。 */
+  hardware::KeyboardLines<logic::hardware::KeyboardSubor> keyboardLines_;
+  /** 鼠标的信号线。 */
+  BbgMouseLines mouseLines_;
+  /** $4016-$4017：按 BBG_INPUT_WIRING 接手柄口，叠加键盘与鼠标，按线或合并。 */
+  hardware::InputPort inputPort_;
   IgnoredInterrupts ignoredInterrupts_;
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppy_;
   /** 磁带机：独立于主机，通电时接上。 */
   std::shared_ptr<logic::hardware::TapeDeck> tapeDeck_;
-  logic::hardware::FdcUpd765 fdc_;
-  logic::hardware::SpeechLpc speech_;
-  VoiceMixer voiceMixer_;
+  hardware::FdcUnit fdc_;
+  hardware::SpeechUnit speech_;
   /** 没有接打印机的并口。 */
   contracts::hardware::NullParallelPort nullParallel_;
   /** 虚拟针式打印机；没有输出方时为空。 */
@@ -210,9 +220,8 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 
-  /** 鼠标位移里还没有凑够 1 个单位的小数部分。 */
-  double mouseRemainderX_{0};
-  double mouseRemainderY_{0};
+  /** 鼠标事件到整数位移的换算（留着凑不够 1 个单位的小数）。 */
+  hardware::MouseMotion mouseMotion_;
   bool poweredOn_{false};
 };
 

@@ -39,6 +39,8 @@
 #include "infra/mappers/loaded-plugin.hpp"
 #include "infra/mappers/script-runtime.hpp"
 #include "infra/mappers/storage-block.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
+#include "contracts/hardware/cartridge-device.hpp"
 
 namespace ember::infra::mappers {
 
@@ -46,7 +48,7 @@ namespace ember::infra::mappers {
 inline constexpr std::uint32_t RANDOM_SEED = 0x2545F491U;
 
 /** 一个插件创建的卡带。 */
-class MapperChip final : public contracts::mappers::MapperCartridge, private ScriptBindings, private contracts::hardware::EventListener, private contracts::hardware::VideoSource {
+class MapperChip final : public contracts::mappers::MapperCartridge, private ScriptBindings, private contracts::hardware::EventListener {
  public:
   /**
    * @param plugin 插件，卡带持有它的引用计数。
@@ -58,7 +60,7 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
    * @param declared 匹配到的硬件声明：其中的设备由主机创建并持有，卡带经 pads.cartridgeDevice 按标识取用，卡带地址范围内的设备按其路由处理读写；空表示没有声明（试创建时）。
    * @throws shared::CoreError mappers.invalidPackage：脚本无法加载或没有导出清单声明的函数、引用了主机里没有的电路或设备；mappers.limitExceeded：加载脚本时超限。
    */
-  MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, contracts::hardware::IrqOutput& irq, contracts::hardware::PadSink& pads,
+  MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, contracts::hardware::IrqOutput& irq, contracts::hardware::CartridgeHost& pads,
              ScriptLimits limits = {}, const contracts::hardware::CircuitCatalog* circuits = nullptr, const contracts::hardware::CartridgeHardware* declared = nullptr);
   ~MapperChip() override;
 
@@ -170,10 +172,20 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
     bool ppu_;
   };
 
-  // VideoSource
-  [[nodiscard]] std::uint8_t nametable(std::uint16_t address) const override;
-  [[nodiscard]] std::uint8_t characterRom(std::size_t offset) const override;
-  [[nodiscard]] std::uint8_t characterRam(std::size_t offset) const override;
+  /** 一个电路读显存时的取数口：卡带的名称表、图案 ROM 与这个电路接线里的图案 RAM。 */
+  class CircuitVideo final : public contracts::hardware::VideoSource {
+   public:
+    CircuitVideo(const MapperChip& owner, const StorageBlock* patternRam) : owner_(owner), patternRam_(patternRam) {}
+    [[nodiscard]] std::uint8_t nametable(std::uint16_t address) const override;
+    [[nodiscard]] std::uint8_t characterRom(std::size_t offset) const override;
+    [[nodiscard]] std::uint8_t characterRam(std::size_t offset) const override;
+
+   private:
+    /** 卡带。 */
+    const MapperChip& owner_;
+    /** 电路接线里的图案 RAM；没有接时为空。 */
+    const StorageBlock* patternRam_;
+  };
 
   // ScriptBindings
   void windowSetBank(std::size_t window, std::int64_t bank) override;
@@ -246,7 +258,7 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   bool runScript(Call&& call);
 
   std::shared_ptr<const LoadedPlugin> plugin_;
-  contracts::hardware::PadSink& pads_;
+  contracts::hardware::CartridgeHost& pads_;
   /** 主机上的磁带机数据线；没有磁带机时为空。脚本导出 onTapeEdge 时卡带在它上面挂了边沿通知，销毁时摘掉。 */
   contracts::hardware::TapeLine* tape_{nullptr};
   bool tapeListening_{false};
@@ -293,7 +305,12 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
     std::vector<std::size_t> chrWindows;
     bool mirroring{false};
     std::optional<std::size_t> ramWindow;
+    /** 接线里的图案 RAM；没有接时为空。 */
+    const StorageBlock* patternRam{nullptr};
   };
+
+  /** 按电路改写或回答 PPU 读图案表；电路不回答时返回空，address 改成改写后的地址。 */
+  [[nodiscard]] std::optional<std::uint8_t> readCircuitVideo(std::uint16_t& address) const;
 
   /** 把写入交给电路并按接线设置窗口。 */
   void writeCircuit(std::size_t index, std::uint16_t address, std::uint8_t value);
@@ -310,8 +327,6 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   bool readsVideo_{false};
   /** 图案 ROM（清单里来源为文件图案区的只读存储区），没有时为空。 */
   StorageBlock* characterRom_{nullptr};
-  /** 图案 RAM（清单里标识为 chr-ram 的存储区），没有时为空。 */
-  StorageBlock* characterRam_{nullptr};
   /** 卡带地址范围内的设备，下标对应译码表项的 bus。 */
   std::vector<BusSlot> busSlots_;
   /** 清单 hardware 声明的全部设备（先输入口设备，后卡带地址范围内的设备），下标即脚本里的设备号。 */

@@ -19,6 +19,7 @@
 
 #include "../support/real-rom-support.hpp"
 #include "../support/runtime-test-support.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/machines/machines-error.hpp"
 #include "infra/machines/disk-rom-storage.hpp"
@@ -61,7 +62,7 @@ struct Rig {
   Rig() {
     registry = std::make_shared<ember::infra::mappers::PluginRegistry>(ember::test::fcRegistryOptions());
     ember::logic::runtime::SimulationRuntimeOptions options;
-    options.machines = std::make_shared<ember::bootstrap::MachineCatalog>();
+    options.machines = std::make_shared<ember::bootstrap::MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
     options.mappers = registry;
     options.frames = frames;
     options.events = events;

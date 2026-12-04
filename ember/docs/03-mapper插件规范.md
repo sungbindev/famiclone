@@ -725,7 +725,7 @@ export default {
 | `fk23-c` | mapper 176，子映射器 4 的学习卡带语音芯片 | `speech`：Dendy、`keyboard-subor`、`$4800-$4FFF` 的 `speech-lpc` |
 | `bbk-928`、`bbk-yuyin2` | 步步高 928、968 与语音二号（mapper 171 的变体 3 与 2） | Dendy、`keyboard-subor`，`bbk-yuyin2` 还有 `$5007` 的 `speech-lpc`（`bbg` 变体） |
 | `bit-170`、`zecheng-170` | mapper 170 的无敌学习卡与八通电脑；电路 `bitmap-text` | Dendy；这两种卡的键盘协议设备目录里还没有，没有声明键盘 |
-| `yuxing-v50` | 语星 V5.0（mapper 169）；电路 `bitmap-text` | Dendy、313 行帧，没有声明键盘 |
+| `yuxing-v50` | 裕兴 V5.0（mapper 169）；电路 `bitmap-text` | Dendy、313 行帧，没有声明键盘 |
 | `bt686` | 八通 BT-686 学习机的三个 BIOS；电路 `nametable-band` | Dendy、313 行帧、`keyboard-subor`、`$4200-$43FF` 的 `fdc-upd765`（无系统卡的 BIOS 要从软盘启动） |
 | `bung-kw` | 邦谷 KW2000、KW3000 | Dendy、只经脚本访问的 `fdc-upd765`（`$4188`、`$4189`、`$418B`），没有声明键盘 |
 | `lingtong-128b` | 灵童 SMART-128B；电路 `nametable-quarter` | Dendy，没有声明键盘 |

@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
+#include <string>
 #include <utility>
 
 #include <quickjs.h>
@@ -132,6 +134,10 @@ struct ScriptRuntime::Impl {
   JSValue settingValues = JS_UNDEFINED;
   std::chrono::steady_clock::time_point deadline;
   bool timedOut{false};
+  /** 正在执行的脚本回调层数：只有最外层更新栈顶与期限，内层共用外层的限制。 */
+  int callDepth{0};
+  /** 回调执行期间设备发出的事件（设备标识、事件名），最外层回调返回前依次交给 onDevice。 */
+  std::deque<std::pair<std::string, std::string>> pendingDeviceEvents;
 
   // ------------------------------------------------------------ 创建
 
@@ -439,12 +445,53 @@ struct ScriptRuntime::Impl {
 
   // ------------------------------------------------------------ 回调
 
+  /**
+   * 调用脚本的回调。脚本经 ctx 访问宿主时可能再触发回调（嵌套）：只有最外层更新栈顶与期限，
+   * 嵌套的调用不能绕过栈与时长的上限；最外层返回前把排队的设备事件交给 onDevice，仍在同一个期限内。
+   *
+   * @return 回调的返回值，由调用方释放。
+   * @throws shared::CoreError 脚本出错或超限，见 describeFailure。
+   */
   JSValue invoke(const char* phase, JSValueConst function, int argc, JSValue* argv) {
-    JS_UpdateStackTop(runtime);
-    armDeadline();
-    const JSValue result = JS_Call(js, function, plugin, argc, argv);
-    if (JS_IsException(result)) throw describeFailure(phase, false);
-    return result;
+    const bool outermost = callDepth == 0;
+    if (outermost) {
+      JS_UpdateStackTop(runtime);
+      armDeadline();
+    }
+    ++callDepth;
+    try {
+      const JSValue result = JS_Call(js, function, plugin, argc, argv);
+      if (JS_IsException(result)) throw describeFailure(phase, false);
+      if (outermost) {
+        try {
+          deliverPendingDeviceEvents();
+        } catch (...) {
+          JS_FreeValue(js, result);
+          throw;
+        }
+      }
+      --callDepth;
+      return result;
+    } catch (...) {
+      --callDepth;
+      if (outermost) pendingDeviceEvents.clear();
+      throw;
+    }
+  }
+
+  /** 把排队的设备事件依次交给 onDevice；这期间新发出的事件接在队尾，一并交付。 */
+  void deliverPendingDeviceEvents() {
+    while (!pendingDeviceEvents.empty()) {
+      const std::pair<std::string, std::string> item = std::move(pendingDeviceEvents.front());
+      pendingDeviceEvents.pop_front();
+      JSValue arguments[3] = {hostObject, JS_NewStringLen(js, item.first.data(), item.first.size()),
+                              JS_NewStringLen(js, item.second.data(), item.second.size())};
+      const JSValue result = JS_Call(js, deviceFn, plugin, 3, arguments);
+      JS_FreeValue(js, arguments[1]);
+      JS_FreeValue(js, arguments[2]);
+      if (JS_IsException(result)) throw describeFailure("onDevice", false);
+      JS_FreeValue(js, result);
+    }
   }
 
   /** 调用输入回调 function(ctx, event)；event 的引用由本函数释放。 */
@@ -839,8 +886,10 @@ std::uint32_t ScriptRuntime::table(std::string_view id, std::span<const std::uin
   arguments.reserve(values.size() + 1);
   arguments.push_back(impl_->hostObject);
   for (const std::uint32_t value : values) arguments.push_back(JS_NewUint32(js, value));
-  JS_UpdateStackTop(impl_->runtime);
-  impl_->armDeadline();
+  if (impl_->callDepth == 0) {
+    JS_UpdateStackTop(impl_->runtime);
+    impl_->armDeadline();
+  }
   const JSValue result = JS_Call(js, function, impl_->tablesObject, static_cast<int>(arguments.size()), arguments.data());
   JS_FreeValue(js, function);
   if (JS_IsException(result)) throw impl_->describeFailure(phase.c_str(), false);
@@ -877,6 +926,11 @@ void ScriptRuntime::circuit(std::string_view id) {
 
 void ScriptRuntime::device(std::string_view id, std::string_view event) {
   if (!hasDevice()) return;
+  /* 脚本回调执行期间（如脚本写设备时设备请求中断）发出的事件先排队，由最外层回调交付。 */
+  if (impl_->callDepth > 0) {
+    impl_->pendingDeviceEvents.emplace_back(std::string(id), std::string(event));
+    return;
+  }
   JSValue arguments[3] = {impl_->hostObject, JS_NewStringLen(impl_->js, id.data(), id.size()), JS_NewStringLen(impl_->js, event.data(), event.size())};
   JSValue result = JS_UNDEFINED;
   try {

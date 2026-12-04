@@ -11,7 +11,9 @@
  *       （0 是静音帧，15 是结束帧），其余各项取决于码表；字节按位反序使用（先取最低位）；每帧 200 个采样（20 毫秒，10 kHz）；
  *       结束帧读到后“播放结束”置位，此后收到字节 $0F 才重新开始（清空缓冲，等待下一个命令字节），其他字节被丢弃；
  *       合成按主时钟推进：每个采样一个调度器事件，只有在播放时才登记事件，空闲时不占调度；一帧所需的字节不够时输出静音并等待；
- *       输出电平经 onLevel 回调交给主机装配里的 PSG 混音；
+ *       输出电平经 onLevel 回调交给主机装配（语音装配件的混音器或 SB2000 的 PSG）；
+ *       除了 write 每次送一个字节，还有两种送法：邦谷式 writeNibbleCommand（$5x 送半字节）与
+ *       裕兴式 writeScrambledCommand（$FF 开始，$Cx 两个一组拼成字节再异或 $41），见各方法；
  *       缓冲写满时再写入的字节被丢弃（程序应先读状态位 7）；
  *       裕兴变体：没有命令字节，上电与复位后直接按 PE 码表读帧；
  *       读到结束帧后丢掉当前字节的剩余位，紧接着开始读下一段（没有确认字节）；
@@ -74,6 +76,8 @@ class SpeechLpc final : public contracts::hardware::Device {
   /** 读状态：位 7 缓冲未满，低 4 位为 $F 表示播放结束（裕兴变体：位 7 为 1 表示忙，没有播放结束位）。 */
   contracts::hardware::BusRead read(std::uint16_t address) override;
   contracts::hardware::BusRead peek(std::uint16_t address) override { return read(address); }
+  /** 缓冲还能收下一个字节（与各变体状态位里“可以写”的含义相同）。 */
+  [[nodiscard]] bool ready() const;
   /** 写一个码流字节。 */
   void write(std::uint16_t address, std::uint8_t value) override;
   /** 邦谷变体：写一个半字节（只取低 4 位），低半在先，凑满两个半字节送进缓冲成一个字节。 */

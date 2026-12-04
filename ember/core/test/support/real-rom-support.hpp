@@ -25,6 +25,7 @@
 #include <gtest/gtest.h>
 
 #include "../support/runtime-test-support.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
 #include "bootstrap/machines/machine-catalog.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "logic/runtime/simulation-runtime.hpp"
@@ -135,7 +136,7 @@ struct RealRomBench {
     registry = std::make_shared<infra::mappers::PluginRegistry>(fcRegistryOptions());
     for (const std::string& id : plugins) registry->installPackage(officialPluginPackage(id));
     logic::runtime::SimulationRuntimeOptions options;
-    options.machines = std::make_shared<bootstrap::MachineCatalog>();
+    options.machines = std::make_shared<bootstrap::MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
     options.mappers = registry;
     options.frames = frames;
     options.audio = std::make_shared<platform::NullAudioOutput>();

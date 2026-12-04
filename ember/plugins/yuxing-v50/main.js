@@ -82,7 +82,7 @@ export default {
       ctx.device('fdc').write('r5', value);
       return;
     } else if (addr === 0x4700) {
-      ctx.device('speech').write('yuxing', value);
+      ctx.device('speech').write('scrambled', value);
       return;
     } else if (addr === 0x4800) {
       ctx.state.reg4800 = value;

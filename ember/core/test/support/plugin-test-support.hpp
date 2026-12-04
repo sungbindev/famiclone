@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：plugin-test-support.hpp
- * 说明：mapper 插件测试的公共辅助：读文件、用 miniz 生成 .emap 包、读取官方插件包与测试插件、假的 IRQ 引脚、测试用的主机型号目录。
+ * 说明：mapper 插件测试的公共辅助：读文件、用 miniz 生成 .emap 包、读取官方插件包与测试插件、假的 IRQ 引脚、
+ *       假的主机（带替身设备）、测试用的主机型号目录。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
@@ -19,6 +20,8 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -28,8 +31,8 @@
 #include <miniz.h>
 #include <nlohmann/json.hpp>
 
-#include "bootstrap/machines/common/hardware-catalog.hpp"
-#include "bootstrap/machines/common/mapper-circuit-catalog.hpp"
+#include "bootstrap/hardware/hardware-catalog.hpp"
+#include "bootstrap/hardware/mapper-circuit-catalog.hpp"
 #include "contracts/hardware/button-input.hpp"
 #include "contracts/hardware/irq-output.hpp"
 #include "contracts/hardware/tape-deck.hpp"
@@ -37,6 +40,8 @@
 #include "logic/hardware/scheduler/master-scheduler.hpp"
 #include "platform/events/event-sink.hpp"
 #include "platform/logging/error-log.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
+#include "contracts/hardware/cartridge-device.hpp"
 
 namespace ember::test {
 
@@ -121,8 +126,49 @@ class FakeTapeLine final : public contracts::hardware::TapeLine {
   bool level_{false};
 };
 
-/** 假的手柄口：两个口，记录每个口当前的按键掩码与被设置的次数；tape 不为空时主机上有磁带数据线；带一个调度器，CPU 周期等于 12 个主时钟（与 fc 一致）。 */
-class RecordingPads final : public contracts::hardware::PadSink {
+/**
+ * 记录读写的替身设备：代替清单 hardware 声明的设备；读寄存器得到 values 里的值（没有写的是 0），
+ * 取状态得到 states 里的值（没有写的是 0），带副作用的读与所有写入按顺序记录。
+ */
+class RecordingDevice final : public contracts::hardware::CartridgeDevice {
+ public:
+  void reset(bool power) override { resets.push_back(power); }
+  std::uint8_t readRegister(std::string_view name, bool sideEffects) override {
+    if (sideEffects) reads.emplace_back(name);
+    const auto found = values.find(name);
+    return found == values.end() ? 0 : found->second;
+  }
+  void writeRegister(std::string_view name, std::uint8_t value) override { writes.emplace_back(std::string(name), value); }
+  [[nodiscard]] std::uint32_t state(std::string_view name) const override {
+    const auto found = states.find(name);
+    return found == states.end() ? 0 : found->second;
+  }
+  void setEventListener(std::function<void(std::string_view)> value) override { listener = std::move(value); }
+
+  /** 测试用：设备发出事件 name。 */
+  void raise(std::string_view name) const {
+    if (listener) listener(name);
+  }
+
+  /** 读寄存器时返回的值，按寄存器名。 */
+  std::map<std::string, std::uint8_t, std::less<>> values;
+  /** 取状态时返回的值，按状态名。 */
+  std::map<std::string, std::uint32_t, std::less<>> states;
+  /** 带副作用读过的寄存器名，按顺序。 */
+  std::vector<std::string> reads;
+  /** 写过的寄存器名与值，按顺序。 */
+  std::vector<std::pair<std::string, std::uint8_t>> writes;
+  /** 每次复位是否上电复位，按顺序。 */
+  std::vector<bool> resets;
+  /** 卡带登记的事件监听者。 */
+  std::function<void(std::string_view)> listener;
+};
+
+/**
+ * 假的手柄口：两个口，记录每个口当前的按键掩码与被设置的次数；tape 不为空时主机上有磁带数据线；
+ * 带一个调度器，CPU 周期等于 12 个主时钟（与 fc 一致）；卡带按标识要的设备都给一个记录读写的替身。
+ */
+class RecordingPads final : public contracts::hardware::CartridgeHost {
  public:
   explicit RecordingPads(contracts::hardware::TapeLine* line = nullptr) : tape(line) {}
 
@@ -130,6 +176,7 @@ class RecordingPads final : public contracts::hardware::PadSink {
   [[nodiscard]] contracts::hardware::TapeLine* tapeLine() override { return tape; }
   [[nodiscard]] contracts::hardware::Scheduler* cartridgeScheduler() override { return &scheduler; }
   [[nodiscard]] contracts::hardware::ClockDomain cartridgeCpuClock() const override { return contracts::hardware::ClockDomain{CPU_TICKS}; }
+  [[nodiscard]] contracts::hardware::CartridgeDevice* cartridgeDevice(std::string_view id) override { return &device(id); }
   void setButtons(unsigned port, std::uint8_t buttons) override {
     masks.at(port) = buttons;
     ++calls;
@@ -138,11 +185,20 @@ class RecordingPads final : public contracts::hardware::PadSink {
   /** 让时间走过若干个 CPU 周期（到期的卡带事件在其中触发）。 */
   void runCycles(std::int64_t cycles) { scheduler.advance(cycles * CPU_TICKS); }
 
+  /** 标识为 id 的替身设备，没有时创建。 */
+  RecordingDevice& device(std::string_view id) {
+    auto found = devices.find(id);
+    if (found == devices.end()) found = devices.emplace(std::string(id), std::make_unique<RecordingDevice>()).first;
+    return *found->second;
+  }
+
   static constexpr contracts::hardware::MasterTime CPU_TICKS = 12;
   logic::hardware::MasterScheduler scheduler;
   std::array<std::uint8_t, 2> masks{};
   int calls{0};
   contracts::hardware::TapeLine* tape{nullptr};
+  /** 替身设备，按标识。 */
+  std::map<std::string, std::unique_ptr<RecordingDevice>, std::less<>> devices;
 };
 
 /** 临时目录：构造时创建，析构时连同里面的内容一起删除。 */
@@ -194,8 +250,8 @@ class RecordingEventSink final : public platform::EventSink {
 inline infra::mappers::PluginRegistryOptions fcRegistryOptions() {
   infra::mappers::PluginRegistryOptions options;
   options.hosts.hosts = {"fc"};
-  options.circuits = std::make_shared<bootstrap::StandardCircuitCatalog>();
-  options.devices = std::make_shared<bootstrap::StandardHardwareCatalog>();
+  options.circuits = std::make_shared<bootstrap::hardware::StandardCircuitCatalog>();
+  options.devices = std::make_shared<bootstrap::hardware::StandardHardwareCatalog>();
   return options;
 }
 

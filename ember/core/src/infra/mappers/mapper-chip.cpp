@@ -18,6 +18,7 @@
 
 #include "contracts/mappers/mapper-error.hpp"
 #include "shared/errors/core-error.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
 
 namespace ember::infra::mappers {
 
@@ -37,6 +38,11 @@ constexpr std::size_t MAX_TIMER_NAMES = 32;
 /** CPU 总线 64K，PPU 侧只有图案表 8K。 */
 constexpr std::size_t CPU_SLOT_COUNT = 0x10000;
 constexpr std::size_t PPU_SLOT_COUNT = 0x2000;
+/** 图案表地址的有效位（电路改写后的地址也只取这些位）。 */
+constexpr std::uint16_t PATTERN_ADDRESS_MASK = 0x1FFF;
+/** 名称表区的起点与 4 个 1K 名称表内的偏移位。 */
+constexpr std::uint16_t NAMETABLE_BASE = 0x2000;
+constexpr std::uint16_t NAMETABLE_OFFSET_MASK = 0x0FFF;
 
 /** 文件头里的镜像方式对应的名称表连法。 */
 NametableMode fromHeader(mapper_error::Mirroring mirroring) {
@@ -93,7 +99,7 @@ std::uint32_t resolveRamSize(const std::optional<HeaderSize>& header, std::uint3
 
 }  // namespace
 
-MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, hw::IrqOutput& irq, hw::PadSink& pads, ScriptLimits limits,
+MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, hw::IrqOutput& irq, hw::CartridgeHost& pads, ScriptLimits limits,
                        const contracts::hardware::CircuitCatalog* circuitCatalog, const contracts::hardware::CartridgeHardware* declared)
     : plugin_(std::move(plugin)),
       pads_(pads),
@@ -130,7 +136,6 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     }
     storages_.push_back(std::move(block));
     if (!decl.ram && decl.from == StorageSource::FileChr && characterRom_ == nullptr && storages_.back()->kind() == hw::StorageKind::Rom) characterRom_ = storages_.back().get();
-    if (decl.ram && decl.id == "chr-ram") characterRam_ = storages_.back().get();
     layout.storages.push_back(decl.id);
   }
 
@@ -249,6 +254,10 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
       for (const std::string& id : decl.wire->chr) slot.chrWindows.push_back(windowIndex(id));
       slot.mirroring = decl.wire->mirroring;
       if (!decl.wire->ram.empty()) slot.ramWindow = windowIndex(decl.wire->ram);
+      if (!decl.wire->patternRam.empty()) {
+        const auto storage = std::find_if(manifest.storage.begin(), manifest.storage.end(), [&](const StorageDecl& item) { return item.id == decl.wire->patternRam; });
+        slot.patternRam = storages_[static_cast<std::size_t>(storage - manifest.storage.begin())].get();
+      }
     }
     layout.circuits.push_back(decl.id);
     circuits_.push_back(std::move(slot));
@@ -295,7 +304,7 @@ MapperChip::~MapperChip() {
 
 void MapperChip::onDeviceEvent(std::size_t device, std::string_view event) {
   if (script_ == nullptr) return;
-  // 名字先复制：脚本回调里设备可能再触发事件。
+  /* 名字先复制：事件可能在脚本回调期间发出，由脚本运行时排队后再交付。 */
   const std::string id = declaredDeviceIds_.at(device);
   runScript([&] { script_->device(id, event); });
 }
@@ -428,8 +437,12 @@ std::optional<std::uint8_t> MapperChip::cpuPeek(std::uint16_t address) {
   return result.value;
 }
 
+/** 调试读：电路按当前状态改写图案表的读取（不通知电路地址线），寄存器只回答声明的固定值与状态。 */
 hw::BusRead MapperChip::peekBus(bool ppu, std::uint16_t address) const {
   if (ppu && address >= PPU_SLOT_COUNT) return readOwnNametable(address);
+  if (ppu) {
+    if (const std::optional<std::uint8_t> value = readCircuitVideo(address)) return hw::driveBus(*value);
+  }
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
   if (slot.bus >= 0) return readBusDevice(slot.bus, address, false);
   if (slot.readRegister) {
@@ -490,13 +503,8 @@ void MapperChip::Side::write(std::uint16_t address, std::uint8_t value) { owner_
 hw::BusRead MapperChip::readBus(bool ppu, std::uint16_t address) {
   // 名称表地址只在四屏或 custom 映射到存储区时由卡带响应；图案表地址按窗口译码。
   if (ppu && address >= PPU_SLOT_COUNT) return readOwnNametable(address);
-  if (ppu && remapsVideo_) {
-    for (CircuitSlot& circuit : circuits_) address = circuit.circuit->remapVideoRead(address);
-  }
-  if (ppu && readsVideo_) {
-    for (CircuitSlot& circuit : circuits_) {
-      if (const std::optional<std::uint8_t> value = circuit.circuit->readVideo(address, *this)) return hw::driveBus(*value);
-    }
+  if (ppu) {
+    if (const std::optional<std::uint8_t> value = readCircuitVideo(address)) return hw::driveBus(*value);
   }
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
   if (slot.bus >= 0) return readBusDevice(slot.bus, address, true);
@@ -724,16 +732,33 @@ hw::BusRead MapperChip::readOwnNametable(std::uint16_t address) const {
   return hw::releaseBus();
 }
 
-std::uint8_t MapperChip::nametable(std::uint16_t address) const { return readOwnNametable(static_cast<std::uint16_t>(0x2000U | (address & 0xFFFU))).value; }
-
-std::uint8_t MapperChip::characterRom(std::size_t offset) const {
-  if (characterRom_ == nullptr || characterRom_->size() == 0) return 0;
-  return characterRom_->byteAt(offset % characterRom_->size());
+/** 先按顺序让改写地址的电路改写（结果限在图案表内），再问直接回答字节的电路。 */
+std::optional<std::uint8_t> MapperChip::readCircuitVideo(std::uint16_t& address) const {
+  if (remapsVideo_) {
+    for (const CircuitSlot& circuit : circuits_) address = static_cast<std::uint16_t>(circuit.circuit->remapVideoRead(address) & PATTERN_ADDRESS_MASK);
+  }
+  if (readsVideo_) {
+    for (const CircuitSlot& circuit : circuits_) {
+      const CircuitVideo source(*this, circuit.patternRam);
+      if (const std::optional<std::uint8_t> value = circuit.circuit->readVideo(address, source)) return value;
+    }
+  }
+  return std::nullopt;
 }
 
-std::uint8_t MapperChip::characterRam(std::size_t offset) const {
-  if (characterRam_ == nullptr || characterRam_->size() == 0) return 0;
-  return characterRam_->byteAt(offset % characterRam_->size());
+std::uint8_t MapperChip::CircuitVideo::nametable(std::uint16_t address) const {
+  return owner_.readOwnNametable(static_cast<std::uint16_t>(NAMETABLE_BASE | (address & NAMETABLE_OFFSET_MASK))).value;
+}
+
+std::uint8_t MapperChip::CircuitVideo::characterRom(std::size_t offset) const {
+  const StorageBlock* rom = owner_.characterRom_;
+  if (rom == nullptr || rom->size() == 0) return 0;
+  return rom->byteAt(offset % rom->size());
+}
+
+std::uint8_t MapperChip::CircuitVideo::characterRam(std::size_t offset) const {
+  if (patternRam_ == nullptr || patternRam_->size() == 0) return 0;
+  return patternRam_->byteAt(offset % patternRam_->size());
 }
 
 void MapperChip::writeOwnNametable(std::uint16_t address, std::uint8_t value) {

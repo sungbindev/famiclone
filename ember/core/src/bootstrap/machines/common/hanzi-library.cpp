@@ -9,7 +9,7 @@
  * ------------------------------------------------------------------------
  */
 
-#include "hanzi-library.hpp"
+#include "bootstrap/machines/common/hanzi-library.hpp"
 
 namespace ember::bootstrap::hanzi_library {
 

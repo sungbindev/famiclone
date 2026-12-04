@@ -14,11 +14,11 @@
 #include "bootstrap/machines/bbg/bbg.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include <optional>
 #include <string>
 #include <variant>
 
-#include "bootstrap/machines/common/peripheral-timing.hpp"
+#include "bootstrap/hardware/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -57,15 +57,18 @@ BbgMachine::BbgMachine(const BbgVariant& variant, std::vector<std::uint8_t> bios
       apu_(cpuBus_, scheduler_, irq_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE), false),
       ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0, logic::hardware::Ppu2c02::Options{SCANLINES_PER_FRAME, false, VBLANK_LINE}),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}),
-      inputPort_(pad_.port(0), apu_, keyboard_, &mouse_),
+      padApuPort_(pad_, apu_),
+      keyboardLines_(keyboard_),
+      mouseLines_(mouse_),
+      inputPort_(padApuPort_, BBG_INPUT_WIRING),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
+      fdc_(scheduler_, ignoredInterrupts_, MASTER_CLOCK_HZ, *floppy_),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Bbg),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, hardware::printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       mmc3_(irq_),
-      board_(variant, std::move(bios), scheduler_, irq_, ppu_, ppu_, fdc_, parallel_, speech_, mmc3_, static_cast<hw::MasterTime>(logic::hardware::Ppu2c02::DOTS_PER_SCANLINE) * PPU_TICKS_PER_DOT,
+      board_(variant, std::move(bios), scheduler_, irq_, ppu_, ppu_, fdc_.controller(), parallel_, speech_.chip(), mmc3_, static_cast<hw::MasterTime>(logic::hardware::Ppu2c02::DOTS_PER_SCANLINE) * PPU_TICKS_PER_DOT,
              PPU_TICKS_PER_DOT),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
@@ -75,15 +78,14 @@ BbgMachine::BbgMachine(const BbgVariant& variant, std::vector<std::uint8_t> bios
   cpuBus_.mount(0x4000, 0x4013, apu_);
   cpuBus_.mount(0x4014, 0x4014, dma_);
   cpuBus_.mount(0x4015, 0x4015, apu_);
+  inputPort_.setLayers({{&keyboardLines_, hardware::InputMerge::Or}, {&mouseLines_, hardware::InputMerge::Or}});
   cpuBus_.mount(0x4016, 0x4017, inputPort_);
   cpuBus_.mount(0x4020, 0xFFFF, board_.cpuSide());
 
   ppuBus_.mount(0x0000, 0x3EFF, board_.videoSide());
 
   pad_.port(0).plug(&joypad_);
-  fdc_.attachDrive(0, floppy_.get());
   floppy_->attach(this, floppyActivity == nullptr ? std::function<void(bool)>() : [floppyActivity](bool on) { floppyActivity->motorChanged(0, on); });
-  speech_.onLevel = [this](double level) { voiceMixer_.note(scheduler_.now(), level); };
 }
 
 BbgMachine::~BbgMachine() {
@@ -103,12 +105,10 @@ void BbgMachine::powerOn() {
   // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
   scheduler_.reset();
   ram_.fill(0);
-  voiceMixer_.reset();
   keyboard_.reset();
   keyboard_.releaseAll();
   mouse_.reset();
-  mouseRemainderX_ = 0;
-  mouseRemainderY_ = 0;
+  mouseMotion_.reset();
   fdc_.reset(true);
   speech_.reset(true);
   parallel_.reset();
@@ -170,7 +170,7 @@ void BbgMachine::runFrame() {
 void BbgMachine::takeAudio(std::vector<float>& samples) {
   if (poweredOn_) apu_.catchUp(scheduler_.now());
   apu_.takeAudio(samples);
-  voiceMixer_.mixInto(samples, scheduler_.now());
+  speech_.mixInto(samples);
   tapeDeck_->mixAudio(samples);
 }
 
@@ -191,26 +191,13 @@ void BbgMachine::input(const hw::InputEvent& event) {
 }
 
 void BbgMachine::applyMouse(const hw::MouseInput& mouse) {
-  if (mouse.kind == hw::MouseKind::Wheel) return;
-  if (mouse.kind == hw::MouseKind::Leave) {
-    mouseRemainderX_ = 0;
-    mouseRemainderY_ = 0;
-    mouse_.move(0, 0, 0);
-    return;
-  }
-  // 位移的单位是标准帧的像素；凑不够 1 个单位的小数留到下一次。
-  mouseRemainderX_ += mouse.dx;
-  mouseRemainderY_ += mouse.dy;
-  const double wholeX = std::trunc(mouseRemainderX_);
-  const double wholeY = std::trunc(mouseRemainderY_);
-  mouseRemainderX_ -= wholeX;
-  mouseRemainderY_ -= wholeY;
-  // 界面的按键位：1 左键、2 右键、4 中键。
+  const std::optional<hardware::MouseStep> step = mouseMotion_.take(mouse);
+  if (!step) return;
   std::uint8_t buttons = 0;
-  if ((mouse.buttons & 1U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBbg::BUTTON_LEFT);
-  if ((mouse.buttons & 2U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBbg::BUTTON_RIGHT);
-  if ((mouse.buttons & 4U) != 0) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBbg::BUTTON_MIDDLE);
-  mouse_.move(static_cast<int>(wholeX), static_cast<int>(wholeY), buttons);
+  if (step->left) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBbg::BUTTON_LEFT);
+  if (step->right) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBbg::BUTTON_RIGHT);
+  if (step->middle) buttons = static_cast<std::uint8_t>(buttons | logic::hardware::MouseBbg::BUTTON_MIDDLE);
+  mouse_.move(step->dx, step->dy, buttons);
 }
 
 // ---------------------------------------------------------------- 调试接口

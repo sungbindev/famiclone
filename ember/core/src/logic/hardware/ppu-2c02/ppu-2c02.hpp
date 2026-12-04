@@ -52,12 +52,6 @@ class Ppu2c02 final : public contracts::hardware::Ppu, public contracts::hardwar
     /** vblank 置位的行（NTSC 与 PAL 为 241，Dendy 为 291，中间的行没有渲染）。 */
     int vblankLine{241};
     /**
-     * 背景图案表的附加选择：参数是取这块背景图块时 v 的名称表序号（位 10-11，0 到 3，镜像之前的逻辑序号），
-     * 返回 true 时这块背景图块用图案表 1（$1000 起），即使 $2000 位 4 为 0；返回 false 时按 $2000 位 4；
-     * 不影响精灵；为空（默认）表示不启用，经典 FC 与其他机型都不设。
-     */
-    std::function<bool(unsigned)> backgroundTableOverride{};
-    /**
      * 精灵取色的偏移：返回 true 时，精灵像素（颜色号 1 到 3）取色的位置整体后移 2 项，即取“所选精灵调色板第 2 + 颜色号项”；
      * 落在某个调色板的第 0 项（颜色号 2）时取背景色，超出 16 项的部分回绕；不影响背景；为空（默认）表示不启用。
      */

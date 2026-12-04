@@ -18,6 +18,8 @@
 
 #include <cstdint>
 
+#include "shared/motion/motion-accumulator.hpp"
+
 namespace ember::logic::hardware {
 
 /** 小霸王学习卡的 24 位串口鼠标。 */
@@ -56,11 +58,15 @@ class MouseSubor24 final {
   [[nodiscard]] bool shifting() const { return bitPosition_ < PACKET_BITS; }
 
  private:
+  /** 是否把包里两个位移的大小取反送出。 */
   bool invertCounts_;
+  /** 正在移出的包。 */
   std::uint32_t packet_{0};
+  /** 下一次移出的位序号；等于 PACKET_BITS 时包已经读完。 */
   unsigned bitPosition_{PACKET_BITS};
-  int accumulatedX_{0};
-  int accumulatedY_{0};
+  /** 还没放进包里的位移（已减半）。 */
+  shared::MotionAccumulator motion_;
+  /** 现在按住的按键位。 */
   std::uint8_t buttons_{0};
 };
 

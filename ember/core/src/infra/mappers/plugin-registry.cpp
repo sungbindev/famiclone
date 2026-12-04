@@ -26,6 +26,7 @@
 #include "infra/mappers/emap-package.hpp"
 #include "infra/mappers/mapper-chip.hpp"
 #include "shared/errors/core-error.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
 
 namespace ember::infra::mappers {
 
@@ -45,7 +46,7 @@ class NullIrqOutput final : public contracts::hardware::IrqOutput {
 };
 
 /** 试创建卡带时用的空手柄口：有两个口，设置的按键直接丢弃。 */
-class NullPadSink final : public contracts::hardware::PadSink {
+class NullPadSink final : public contracts::hardware::CartridgeHost {
  public:
   [[nodiscard]] unsigned padPortCount() const override { return 2; }
   void setButtons(unsigned, std::uint8_t) override {}
@@ -425,7 +426,7 @@ api::MapperMatch PluginRegistry::match(const api::CartridgeDescription& descript
 }
 
 std::unique_ptr<api::MapperCartridge> PluginRegistry::create(const api::MapperMatch& match, const api::CartridgeImage& image, contracts::hardware::IrqOutput& irq,
-                                                             contracts::hardware::PadSink& pads) {
+                                                             contracts::hardware::CartridgeHost& pads) {
   std::shared_ptr<const LoadedPlugin> plugin;
   {
     const std::lock_guard lock(mutex_);

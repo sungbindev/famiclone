@@ -57,7 +57,7 @@
     "ext": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "extended" } }] },
     "kingwon-lpc": {
       "timing": { "region": "dendy" },
-      "ports": [{ "id": "keyboard", "device": "keyboard-zecheng", "options": { "protocol": "kingwon" } }],
+      "ports": [{ "id": "keyboard", "device": "keyboard-pyramid", "options": { "protocol": "kingwon" } }],
       "bus": [
         { "id": "speech", "device": "speech-lpc", "range": "$5000-$5FFF", "options": { "variant": "yuxing" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "ready", "write": "pe" }] }
       ]

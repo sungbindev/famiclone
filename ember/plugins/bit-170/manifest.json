@@ -7,10 +7,10 @@
   "description": "512K 的比特学习卡（头里写 mapper 170）：$5000 位 4 为 1 时选下半 256K 的 32K 页，为 0 时每 1K 窗口换位到上半 256K（复位代码在此），位 6 再换 8K 页；位 4 与位 3 同为 1 水平镜像，位 7 打开位图文字。",
   "host": ["fc"],
   "match": [
-    { "mapper": 170, "crc32Prg": "44479A27", "profile": "bit" }
+    { "mapper": 170, "crc32Prg": "44479A27" }
   ],
-  "profiles": {
-    "bit": { "timing": { "region": "dendy" } }
+  "hardware": {
+    "timing": { "region": "dendy" }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

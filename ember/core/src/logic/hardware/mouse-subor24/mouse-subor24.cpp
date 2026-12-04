@@ -11,7 +11,6 @@
 
 #include "logic/hardware/mouse-subor24/mouse-subor24.hpp"
 
-#include <algorithm>
 #include <cstdlib>
 
 namespace ember::logic::hardware {
@@ -26,9 +25,17 @@ constexpr std::uint32_t BIT_UP = 0x080000;
 constexpr std::uint32_t BIT_FAST = 0x200000;
 constexpr unsigned X_SHIFT = 8;
 constexpr unsigned BUTTON_SHIFT = 22;
+/** 包里两个按键的位（移到 BUTTON_SHIFT 之前）。 */
+constexpr std::uint32_t PACKET_LEFT = 0x02;
+constexpr std::uint32_t PACKET_RIGHT = 0x01;
 constexpr std::uint32_t COUNT_BITS = 0xFFFF;
 /** 一个包里一个方向最多放的位移。 */
 constexpr int MAX_COUNT = 127;
+/** 位移大于它时包里置“快速移动”位。 */
+constexpr int SLOW_COUNT = 1;
+/** 写 $4016 的低三位等于它时装包。 */
+constexpr std::uint8_t LOAD_MASK = 0x07;
+constexpr std::uint8_t LOAD_VALUE = 0x01;
 
 /** 界面的位移减半（保留最低位），使一像素的移动仍然算一次移动。 */
 int halve(int value) { return (value >> 1) | (value & 1); }
@@ -39,40 +46,29 @@ int halve(int value) { return (value >> 1) | (value & 1); }
 void MouseSubor24::reset() {
   packet_ = 0;
   bitPosition_ = PACKET_BITS;
-  accumulatedX_ = 0;
-  accumulatedY_ = 0;
+  motion_.clear();
   buttons_ = 0;
 }
 
 /** 位移累积到下一个包才送出，按键取最近一次的状态。 */
 void MouseSubor24::move(int dx, int dy, std::uint8_t buttons) {
-  accumulatedX_ += halve(dx);
-  accumulatedY_ += halve(dy);
+  motion_.add(halve(dx), halve(dy));
   buttons_ = buttons;
 }
 
 /** 低三位为 1 时把累积的位移取一部分放进包里，放进去的部分从累积里扣掉。 */
 void MouseSubor24::write(std::uint8_t value) {
-  if ((value & 0x07U) != 0x01U) return;
-  const int amountX = std::min(std::abs(accumulatedX_), MAX_COUNT);
-  const int amountY = std::min(std::abs(accumulatedY_), MAX_COUNT);
+  if ((value & LOAD_MASK) != LOAD_VALUE) return;
+  const shared::Motion taken = motion_.take(-MAX_COUNT, MAX_COUNT);
+  const int amountX = std::abs(taken.dx);
+  const int amountY = std::abs(taken.dy);
   std::uint32_t packet = 0;
-  if (accumulatedY_ < 0) {
-    packet |= BIT_UP | static_cast<std::uint32_t>(amountY);
-    accumulatedY_ += amountY;
-  } else if (accumulatedY_ > 0) {
-    packet |= BIT_DOWN | static_cast<std::uint32_t>(amountY);
-    accumulatedY_ -= amountY;
-  }
-  if (accumulatedX_ < 0) {
-    packet |= BIT_LEFT | (static_cast<std::uint32_t>(amountX) << X_SHIFT);
-    accumulatedX_ += amountX;
-  } else if (accumulatedX_ > 0) {
-    packet |= BIT_RIGHT | (static_cast<std::uint32_t>(amountX) << X_SHIFT);
-    accumulatedX_ -= amountX;
-  }
-  if (amountX > 1 || amountY > 1) packet |= BIT_FAST;
-  const std::uint32_t buttons = ((buttons_ & BUTTON_LEFT) != 0 ? 0x02U : 0U) | ((buttons_ & BUTTON_RIGHT) != 0 ? 0x01U : 0U);
+  if (taken.dy < 0) packet |= BIT_UP | static_cast<std::uint32_t>(amountY);
+  else if (taken.dy > 0) packet |= BIT_DOWN | static_cast<std::uint32_t>(amountY);
+  if (taken.dx < 0) packet |= BIT_LEFT | (static_cast<std::uint32_t>(amountX) << X_SHIFT);
+  else if (taken.dx > 0) packet |= BIT_RIGHT | (static_cast<std::uint32_t>(amountX) << X_SHIFT);
+  if (amountX > SLOW_COUNT || amountY > SLOW_COUNT) packet |= BIT_FAST;
+  const std::uint32_t buttons = ((buttons_ & BUTTON_LEFT) != 0 ? PACKET_LEFT : 0U) | ((buttons_ & BUTTON_RIGHT) != 0 ? PACKET_RIGHT : 0U);
   packet |= buttons << BUTTON_SHIFT;
   if (invertCounts_) packet ^= COUNT_BITS;
   packet_ = packet;

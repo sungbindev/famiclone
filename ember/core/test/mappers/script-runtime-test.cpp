@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <set>
 #include <string>
@@ -104,6 +105,7 @@ class FakeBindings final : public ScriptBindings {
   void deviceWrite(std::size_t device, std::string_view name, std::uint8_t value) override {
     if (name == "bad") throw ScriptArgumentError("没有这个寄存器");
     calls.push_back("device" + std::to_string(device) + ".write " + std::string(name) + " " + std::to_string(value));
+    if (onDeviceWrite) onDeviceWrite();
   }
   [[nodiscard]] std::uint32_t deviceGet(std::size_t, std::string_view name) override {
     if (name == "bad") throw ScriptArgumentError("没有这项状态");
@@ -112,6 +114,8 @@ class FakeBindings final : public ScriptBindings {
   void deviceReset(std::size_t device) override { calls.push_back("device" + std::to_string(device) + ".reset"); }
 
   bool tapeHigh{false};
+  /** 设定后，每次写设备都调用它（模拟设备在写入时同步发出事件）。 */
+  std::function<void()> onDeviceWrite;
   static inline const std::vector<std::string> WINDOWS = {"chr", "prg"};
   std::set<std::string> held;
   std::vector<std::string> calls;
@@ -241,6 +245,30 @@ TEST(ScriptRuntime, OnDeviceReceivesTheDeviceIdAndTheEventName) {
   FakeBindings failing;
   ScriptRuntime thrower("demo", "export default { onDevice() { throw new Error('boom'); } };", layout(), failing);
   expectError([&] { thrower.device("fdc", "irq"); }, mapper_error::ERROR_SCRIPT_ERROR, "onDevice");
+}
+
+TEST(ScriptRuntime, ADeviceEventRaisedDuringACallbackIsDeliveredAfterTheCallbackReturns) {
+  FakeBindings bindings;
+  ScriptRuntime* runtime = nullptr;
+  bindings.onDeviceWrite = [&] { runtime->device("fdc", "irq"); };
+  ScriptRuntime script("demo", R"(
+    export default {
+      onDevice(ctx, id, event) { ctx.log.warn('event ' + event); },
+      write(ctx, bus, addr, value) { ctx.device('fdc').write('r2', value); ctx.log.warn('written'); }
+    };)",
+                       layout(), bindings);
+  runtime = &script;
+  script.write(false, 0, 1);
+  EXPECT_EQ(bindings.logs, (std::vector<std::string>{"written", "event irq"}));
+}
+
+TEST(ScriptRuntime, DeviceEventsThatKeepRaisingEachOtherStopAtTheCallTimeLimit) {
+  FakeBindings bindings;
+  ScriptRuntime* runtime = nullptr;
+  bindings.onDeviceWrite = [&] { runtime->device("fdc", "irq"); };
+  ScriptRuntime script("demo", "export default { onDevice(ctx) { ctx.device('fdc').write('r2', 1); } };", layout(), bindings);
+  runtime = &script;
+  expectError([&] { script.device("fdc", "irq"); }, mapper_error::ERROR_LIMIT_EXCEEDED, "");
 }
 
 TEST(ScriptRuntime, OnTapeEdgeReceivesTheLevelAndTheSamplesSinceThePreviousEdge) {

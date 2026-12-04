@@ -25,7 +25,6 @@
 #include <string>
 #include <vector>
 
-#include "contracts/hardware/cartridge-hardware.hpp"
 #include "contracts/hardware/mapper-circuit-catalog.hpp"
 #include "contracts/mappers/mapper-factory.hpp"
 #include "contracts/mappers/mapper-service.hpp"
@@ -35,6 +34,8 @@
 #include "infra/mappers/script-runtime.hpp"
 #include "platform/events/event-sink.hpp"
 #include "platform/logging/error-log.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
+#include "contracts/hardware/hardware-catalog.hpp"
 
 namespace ember::infra::mappers {
 
@@ -81,7 +82,7 @@ class PluginRegistry final : public contracts::mappers::MapperService, public co
   // MapperFactory
   [[nodiscard]] contracts::mappers::MapperMatch match(const contracts::mappers::CartridgeDescription& description) const override;
   [[nodiscard]] std::unique_ptr<contracts::mappers::MapperCartridge> create(const contracts::mappers::MapperMatch& match, const contracts::mappers::CartridgeImage& image,
-                                                                            contracts::hardware::IrqOutput& irq, contracts::hardware::PadSink& pads) override;
+                                                                            contracts::hardware::IrqOutput& irq, contracts::hardware::CartridgeHost& pads) override;
 
   /**
    * 安装内存里的插件包：检查全部内容（含试加载脚本），通过后放进用户目录。

@@ -27,9 +27,13 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/fdc-unit.hpp"
+#include "bootstrap/hardware/input-port.hpp"
+#include "bootstrap/hardware/mouse-motion.hpp"
+#include "bootstrap/hardware/ports/tape-port.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
-#include "bootstrap/machines/common/voice-mixer.hpp"
+#include "bootstrap/hardware/speech-unit.hpp"
 #include "bootstrap/machines/yuxing/yuxing-board.hpp"
 #include "bootstrap/machines/yuxing/yuxing-printer-port.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
@@ -40,7 +44,6 @@
 #include "logic/hardware/cartridge-slot/standard-cartridge-slot.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
 #include "logic/hardware/dma-2a03/dma-2a03.hpp"
-#include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/joypad/joypad.hpp"
 #include "logic/hardware/keyboard-yuxing/keyboard-yuxing.hpp"
@@ -121,7 +124,7 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
   [[nodiscard]] const YuxingBoard& board() const { return board_; }
   [[nodiscard]] logic::hardware::KeyboardYuxing& keyboard() { return keyboard_; }
   [[nodiscard]] logic::hardware::MouseYuxing& mouse() { return mouse_; }
-  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_; }
+  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_.chip(); }
   /** 2K 内部 RAM。 */
   [[nodiscard]] const contracts::hardware::StorageRegion& internalRam() const { return ram_; }
   /** 不经 CPU 读 CPU 总线，读不改变状态。 */
@@ -134,19 +137,16 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
     void raise(std::uint8_t /*sourceMask*/) override {}
   };
 
-  /** $4016-$4017：在手柄口与 APU 帧计数器之上，加上鼠标的数据位（位 0）、磁带（写 $4016 的位 0 是送给磁带的信号，读 $4016 的位 1 是磁带送回的信号）与打印机。 */
-  class InputPort final : public contracts::hardware::BusDevice {
+  /** 鼠标在输入口上的信号线：写 $4016 交给鼠标，读 $4016、$4017 的位 0 是鼠标的数据位（与手柄按线或）。 */
+  class MouseLines final : public contracts::hardware::InputPortDevice {
    public:
-    InputPort(contracts::hardware::BusDevice& padApu, contracts::hardware::TapeLine& tape, logic::hardware::MouseYuxing& mouse, YuxingPrinterPort& printer)
-        : padApu_(padApu), tape_(tape), mouse_(mouse), printer_(printer) {}
-    contracts::hardware::BusRead read(std::uint16_t address) override;
+    explicit MouseLines(logic::hardware::MouseYuxing& mouse) : mouse_(mouse) {}
     void write(std::uint16_t address, std::uint8_t value) override;
+    contracts::hardware::BusRead read(std::uint16_t address) override;
 
    private:
-    contracts::hardware::BusDevice& padApu_;
-    contracts::hardware::TapeLine& tape_;
+    /** 鼠标。 */
     logic::hardware::MouseYuxing& mouse_;
-    YuxingPrinterPort& printer_;
   };
 
   // MachineDebugger
@@ -214,21 +214,24 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
   PadApuPort padApuPort_;
   logic::hardware::KeyboardYuxing keyboard_;
   logic::hardware::MouseYuxing mouse_;
-  InputPort inputPort_;
+  /** 鼠标的信号线。 */
+  MouseLines mouseLines_;
+  /** 磁带机的信号线（总是读回磁带的信号）。 */
+  hardware::TapePort tapePort_;
+  /** $4016-$4017：手柄口与 APU 帧计数器之上接鼠标、磁带与打印机，按线或合并。 */
+  hardware::InputPort inputPort_;
   IgnoredInterrupts ignoredInterrupts_;
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppy_;
-  logic::hardware::FdcUpd765 fdc_;
-  logic::hardware::SpeechLpc speech_;
-  VoiceMixer voiceMixer_;
+  hardware::FdcUnit fdc_;
+  hardware::SpeechUnit speech_;
   logic::hardware::mapper_chips::Mmc3 mmc3_;
   YuxingBoard board_;
   logic::hardware::Cpu6502 cpu_;
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 
-  /** 鼠标位移里还没有凑够 1 个单位的小数部分。 */
-  double mouseRemainderX_{0};
-  double mouseRemainderY_{0};
+  /** 鼠标事件到整数位移的换算（留着凑不够 1 个单位的小数）。 */
+  hardware::MouseMotion mouseMotion_;
   bool poweredOn_{false};
 };
 

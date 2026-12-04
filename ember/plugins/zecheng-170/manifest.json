@@ -7,11 +7,11 @@
   "description": "512K 的泽诚型学习卡（卡内印有 BIT Corp. 1989，头里写 mapper 170）：$5000 位 3-0 选整个 ROM 里的 32K 页，位 4 与位 3 同时为 1 时水平镜像，位 7 打开单色位图文字；$5500 读出设置位，图案是 8K 的 RAM。",
   "host": ["fc"],
   "match": [
-    { "mapper": 170, "crc32Prg": "836CDDEF", "profile": "zecheng" },
-    { "mapper": 170, "crc32Prg": "428C1C1D", "profile": "zecheng" }
+    { "mapper": 170, "crc32Prg": "836CDDEF" },
+    { "mapper": 170, "crc32Prg": "428C1C1D" }
   ],
-  "profiles": {
-    "zecheng": { "timing": { "region": "dendy" } }
+  "hardware": {
+    "timing": { "region": "dendy" }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

@@ -8,7 +8,7 @@
   "host": ["fc"],
   "match": [
     { "mapper": 176 },
-    { "mapper": 176, "variant": 4, "profile": "speech" }
+    { "mapper": 176, "variant": 4, "crc32Prg": "AD82BBEA", "profile": "speech" }
   ],
   "profiles": {
     "speech": {
@@ -22,21 +22,22 @@
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },
     { "id": "chr", "kind": "rom", "from": "file.chr", "fallback": { "kind": "ram", "size": { "header": "chrRam", "default": 262144 } } },
-    { "id": "prg-ram", "kind": "ram", "size": 32768 }
+    { "id": "prg-ram", "kind": "ram", "size": 32768 },
+    { "id": "chr-ram", "kind": "ram", "size": { "header": "chrRam", "default": 0 } }
   ],
   "windows": [
     { "id": "prg-8000", "bus": "cpu", "range": "$8000-$9FFF", "storage": "prg", "size": 8192, "initial": 0, "access": "r" },
     { "id": "prg-a000", "bus": "cpu", "range": "$A000-$BFFF", "storage": "prg", "size": 8192, "initial": 1, "access": "r" },
     { "id": "prg-c000", "bus": "cpu", "range": "$C000-$DFFF", "storage": "prg", "size": 8192, "initial": -2, "access": "r" },
     { "id": "prg-e000", "bus": "cpu", "range": "$E000-$FFFF", "storage": "prg", "size": 8192, "initial": -1, "access": "r" },
-    { "id": "chr-0000", "bus": "ppu", "range": "$0000-$03FF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-0400", "bus": "ppu", "range": "$0400-$07FF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-0800", "bus": "ppu", "range": "$0800-$0BFF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-0c00", "bus": "ppu", "range": "$0C00-$0FFF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-1000", "bus": "ppu", "range": "$1000-$13FF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-1400", "bus": "ppu", "range": "$1400-$17FF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-1800", "bus": "ppu", "range": "$1800-$1BFF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
-    { "id": "chr-1c00", "bus": "ppu", "range": "$1C00-$1FFF", "storage": "chr", "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-0000", "bus": "ppu", "range": "$0000-$03FF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-0400", "bus": "ppu", "range": "$0400-$07FF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-0800", "bus": "ppu", "range": "$0800-$0BFF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-0c00", "bus": "ppu", "range": "$0C00-$0FFF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-1000", "bus": "ppu", "range": "$1000-$13FF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-1400", "bus": "ppu", "range": "$1400-$17FF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-1800", "bus": "ppu", "range": "$1800-$1BFF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
+    { "id": "chr-1c00", "bus": "ppu", "range": "$1C00-$1FFF", "storage": ["chr", "chr-ram"], "size": 1024, "initial": 0, "access": "rw" },
     { "id": "prg-ram", "bus": "cpu", "range": "$6000-$7FFF", "storage": "prg-ram", "size": 8192, "initial": 0, "access": "rw" }
   ],
   "registers": [
@@ -44,6 +45,7 @@
     { "bus": "cpu", "range": "$8000-$FFFF", "write": true }
   ],
   "state": [
+    { "name": "speech", "bits": 1, "description": "清单声明了语音芯片（上电时查一次）" },
     { "name": "prgMode", "bits": 3, "description": "程序页的分页模式（$5000 位 2-0）" },
     { "name": "outerChrSize", "bits": 1, "description": "图案外层页的大小（$5000 位 4）" },
     { "name": "selectChrRam", "bits": 1, "description": "图案用 RAM（$5000 位 5）" },
@@ -54,6 +56,7 @@
     { "name": "extended", "bits": 1, "description": "扩展 MMC3 模式（$5003 位 1）" },
     { "name": "wramBank", "bits": 2, "description": "$6000-$7FFF 的工作 RAM 页（$A001 位 1-0）" },
     { "name": "allowSingle", "bits": 1, "description": "允许单屏镜像（$A001 位 3）" },
+    { "name": "chrRamFirst", "bits": 1, "description": "前 8 个 1K 图案页读图案 RAM（$A001 位 2，位 5 也为 1 时）" },
     { "name": "fk23Regs", "bits": 1, "description": "$5000 的外部寄存器是否有效（$A001 位 6）" },
     { "name": "wramConfig", "bits": 1, "description": "工作 RAM 分页设置有效（$A001 位 5）" },
     { "name": "wramEnabled", "bits": 1, "description": "工作 RAM 是否映射" },

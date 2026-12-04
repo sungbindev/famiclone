@@ -22,7 +22,9 @@
 #include <nlohmann/json.hpp>
 
 #include "../support/plugin-test-support.hpp"
+#include "contracts/hardware/cartridge-device.hpp"
 #include "contracts/hardware/cartridge-hardware.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
 #include "contracts/mappers/mapper-error.hpp"
 #include "infra/mappers/mapper-chip.hpp"
 #include "shared/errors/core-error.hpp"
@@ -62,7 +64,7 @@ class FakeDevice final : public hw::CartridgeDevice {
 };
 
 /** 假的主机：持有标识为 dev 的假设备。 */
-class DevicePads final : public hw::PadSink {
+class DevicePads final : public hw::CartridgeHost {
  public:
   [[nodiscard]] unsigned padPortCount() const override { return 2; }
   void setButtons(unsigned, std::uint8_t) override {}

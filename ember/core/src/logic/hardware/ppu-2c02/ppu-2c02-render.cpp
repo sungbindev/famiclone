@@ -85,9 +85,7 @@ void Ppu2c02::incrementY() {
 }
 
 std::uint16_t Ppu2c02::backgroundTableBase() const {
-  bool high = (ctrl_ & CTRL_BACKGROUND_TABLE) != 0;
-  if (!high && options_.backgroundTableOverride) high = options_.backgroundTableOverride(static_cast<unsigned>((v_ >> 10) & 3U));
-  return high ? 0x1000 : 0x0000;
+  return (ctrl_ & CTRL_BACKGROUND_TABLE) != 0 ? 0x1000 : 0x0000;
 }
 
 void Ppu2c02::fetchBackground(int dot) {

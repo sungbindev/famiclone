@@ -28,10 +28,12 @@
 #include <utility>
 #include <vector>
 
+#include "bootstrap/hardware/fdc-unit.hpp"
+#include "bootstrap/hardware/mouse-motion.hpp"
 #include "bootstrap/machines/bung/bung-board.hpp"
 #include "bootstrap/machines/common/cpu-debug-kit.hpp"
 #include "bootstrap/machines/common/pad-apu-port.hpp"
-#include "bootstrap/machines/common/voice-mixer.hpp"
+#include "bootstrap/hardware/speech-unit.hpp"
 #include "contracts/hardware/floppy-activity.hpp"
 #include "contracts/hardware/interrupt-sink.hpp"
 #include "contracts/hardware/machine.hpp"
@@ -40,7 +42,6 @@
 #include "logic/hardware/cartridge-slot/standard-cartridge-slot.hpp"
 #include "logic/hardware/cpu-6502/cpu-6502.hpp"
 #include "logic/hardware/dma-2a03/dma-2a03.hpp"
-#include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/joypad/joypad.hpp"
 #include "logic/hardware/keyboard-bung/keyboard-bung.hpp"
@@ -123,10 +124,10 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   [[nodiscard]] const BungBoard& board() const { return board_; }
   [[nodiscard]] logic::hardware::KeyboardBung& keyboard() { return keyboard_; }
   [[nodiscard]] logic::hardware::MouseBung& mouse() { return mouse_; }
-  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_; }
+  [[nodiscard]] logic::hardware::SpeechLpc& speech() { return speech_.chip(); }
   /** 现在是不是 NTSC 制式。 */
   [[nodiscard]] bool ntsc() const { return ntsc_; }
-  [[nodiscard]] logic::hardware::FdcUpd765& fdc() { return fdc_; }
+  [[nodiscard]] logic::hardware::FdcUpd765& fdc() { return fdc_.controller(); }
   /** 2K 内部 RAM。 */
   [[nodiscard]] const contracts::hardware::StorageRegion& internalRam() const { return ram_; }
   /** 不经 CPU 读 CPU 总线，读不改变状态。 */
@@ -201,9 +202,8 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   logic::hardware::MouseBung mouse_;
   IgnoredInterrupts ignoredInterrupts_;
   std::shared_ptr<logic::hardware::StandardFloppyDrive> floppy_;
-  logic::hardware::FdcUpd765 fdc_;
-  logic::hardware::SpeechLpc speech_;
-  VoiceMixer voiceMixer_;
+  hardware::FdcUnit fdc_;
+  hardware::SpeechUnit speech_;
   /** 软盘游戏里模拟的三个 mapper 芯片。 */
   logic::hardware::mapper_chips::Mmc1 mmc1_;
   logic::hardware::mapper_chips::Mmc2 mmc2_;
@@ -213,9 +213,8 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   /** 断点、记录、代码数据标记与反汇编。 */
   CpuDebugKit debug_;
 
-  /** 鼠标位移里还没有凑够 1 个单位的小数部分。 */
-  double mouseRemainderX_{0};
-  double mouseRemainderY_{0};
+  /** 鼠标事件到整数位移的换算（留着凑不够 1 个单位的小数）。 */
+  hardware::MouseMotion mouseMotion_;
   /** 现在是不是 NTSC 制式（软盘游戏开始运行后；复位回到 Dendy）。 */
   bool ntsc_{false};
   bool poweredOn_{false};

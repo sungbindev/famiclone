@@ -218,7 +218,11 @@ class ScriptRuntime {
   /** 调用 onCircuit(ctx, id)：清单声明的写寄存器把写入交给电路之后，脚本按电路的新状态重新设置窗口；脚本没有 onCircuit 时什么也不做。错误同 read。 */
   void circuit(std::string_view id);
 
-  /** 调用 onDevice(ctx, id, event)：清单声明的设备发生了事件（如软驱控制器请求中断），事件名由设备类型规定；脚本没有 onDevice 时什么也不做。错误同 read。 */
+  /**
+   * 调用 onDevice(ctx, id, event)：清单声明的设备发生了事件（如软驱控制器请求中断），事件名由设备类型规定；
+   * 脚本没有 onDevice 时什么也不做。在脚本回调执行期间发出的事件先排队，最外层回调返回前依次交付，
+   * 与那次回调共用同一个时长期限。错误同 read。
+   */
   void device(std::string_view id, std::string_view event);
 
   /** 调用 onA12(ctx)：PPU 地址线 A12 出现一次上升沿（先低过若干次显存访问，滤掉取图块时的短暂低电平）；脚本没有 onA12 时什么也不做。错误同 read。 */

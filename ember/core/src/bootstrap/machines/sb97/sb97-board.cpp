@@ -40,6 +40,8 @@ constexpr std::uint8_t PROGRAM_RAM_BIT = 0x80;
 /** 软驱控制器的写端口：$5501 写到寄存器 2（DOR），$5500 写到寄存器 7（数据率），其余取低 3 位。 */
 constexpr unsigned FDC_PORT_FROM_5501 = 2;
 constexpr unsigned FDC_PORT_FROM_5500 = 7;
+/** 逻辑名称表的个数（镜像之前）。 */
+constexpr unsigned NAMETABLE_COUNT = 4;
 
 }  // namespace
 
@@ -71,7 +73,18 @@ void Sb97Board::reset(bool power) {
   }
   programPage_ = 0;
   control_ = 0;
+  if (power) backgroundTables_.reset();
+  updateBackgroundTables();
   irq_.set(irqSource_, false);
+}
+
+/** 电路的开关位 n 对应名称表 n。 */
+void Sb97Board::updateBackgroundTables() {
+  std::uint8_t mask = 0;
+  for (unsigned nametable = 0; nametable < NAMETABLE_COUNT; ++nametable) {
+    if (backgroundUsesTableOne(nametable)) mask = static_cast<std::uint8_t>(mask | (1U << nametable));
+  }
+  backgroundTables_.writeRegister(0, mask);
 }
 
 void Sb97Board::refreshFdcInterrupt() { irq_.set(irqSource_, floppy_.irqRaised()); }
@@ -146,6 +159,7 @@ void Sb97Board::writeCpu(std::uint16_t address, std::uint8_t value) {
         programPage_ = value;
       } else if (address == REGISTER_CONTROL) {
         control_ = value;
+        updateBackgroundTables();
       } else if (address == REGISTER_SPEECH) {
         speech_.write(address, value);
       } else if (address >= FDC_WRITE_FIRST && address <= FDC_WRITE_LAST) {
@@ -174,13 +188,20 @@ std::size_t Sb97Board::locateVideo(std::uint16_t address, bool& isPattern) const
   return isPattern ? static_cast<std::size_t>(masked) : nametableOffset(masked);
 }
 
+/** PPU 的每次读先交给背景图案表电路，背景的图案读取按它改写后的地址译码。 */
 hw::BusRead Sb97Board::VideoSide::read(std::uint16_t address) {
+  const auto masked = static_cast<std::uint16_t>(address & 0x3FFFU);
+  board_.backgroundTables_.onVideoAddress(masked);
+  bool isPattern = false;
+  const std::size_t offset = board_.locateVideo(board_.backgroundTables_.remapVideoRead(masked), isPattern);
+  return hw::driveBus(isPattern ? board_.characterRam_[offset] : board_.nametable_[offset]);
+}
+
+hw::BusRead Sb97Board::VideoSide::peek(std::uint16_t address) {
   bool isPattern = false;
   const std::size_t offset = board_.locateVideo(address, isPattern);
   return hw::driveBus(isPattern ? board_.characterRam_[offset] : board_.nametable_[offset]);
 }
-
-hw::BusRead Sb97Board::VideoSide::peek(std::uint16_t address) { return read(address); }
 
 void Sb97Board::VideoSide::write(std::uint16_t address, std::uint8_t value) {
   bool isPattern = false;

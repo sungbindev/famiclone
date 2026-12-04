@@ -22,7 +22,7 @@
  *           MMC3 模式：窗口由 MMC3 电路给页（程序页号取低 6 位，落在程序 RAM 的前 512K），写入全部交给 MMC3 电路；reg5500 位 2 为 1 时 $6000-$7FFF 是电路自己的 8K 工作 RAM（与程序 RAM 无关），位 2 为 0 时 $6000 窗口与 ROM 窗口照常；
  *       型号：按 ROM 的 CRC-32 认型号，决定程序 RAM 掩码（16K 页号的掩码）与字符页掩码（8K 页号的掩码）：V7.0、V8.0-C、V8.2-D、V8.3-D 是 $07 与 $03（程序 RAM 128K、字符 RAM 32K），V9.0-98 与不认识的 ROM 是 $3F 与 $0F（程序 RAM 1MB、字符 RAM 128K）；
  *       PPU 地址：$0000-$1FFF 是字符 RAM（非 MMC3 模式整体 8K 一页，MMC3 模式按电路的 1K 页），$2000-$2FFF 是名称表显存（2K，水平或垂直镜像）；
- *       汉字单色模式（不在 MMC3 模式、分屏且 reg5500 位 7 为 0）由 yuxing-text 电路改写背景取字模的地址，同时精灵取色整体后移 2 项（spritePaletteShifted）；4 分屏（不在 MMC3 模式、分屏且 reg5500 位 7 为 1）时，背景与精灵读 $1000-$1FFF 的 4K 页取自 8K 页
+ *       汉字单色模式（不在 MMC3 模式、分屏且 reg5500 位 7 为 0）由位图文字电路（mapper-chips/bitmap-text）改写背景取字模的地址，同时精灵取色整体后移 2 项（spritePaletteShifted）；4 分屏（不在 MMC3 模式、分屏且 reg5500 位 7 为 1）时，背景与精灵读 $1000-$1FFF 的 4K 页取自 8K 页
  *       ((最近名称表字节地址的位 9、8) << 2 | (reg5501 & 3)) 的上半，其余情况 $1000-$1FFF 照常取 reg5501 所选页；
  *       上电后寄存器为 $00（$5002 读 $02），存储清零，窗口是 ROM 的第 0 个 32K。
  * ------------------------------------------------------------------------
@@ -35,12 +35,12 @@
 #include <cstdint>
 #include <vector>
 
+#include "bootstrap/machines/common/fdc-port-bridge.hpp"
 #include "contracts/hardware/bus-device.hpp"
 #include "contracts/hardware/mapper-circuit.hpp"
-#include "bootstrap/machines/common/fdc-port-bridge.hpp"
 #include "logic/hardware/fdc-upd765/fdc-upd765.hpp"
 #include "logic/hardware/keyboard-yuxing/keyboard-yuxing.hpp"
-#include "logic/hardware/yuxing-text/yuxing-text.hpp"
+#include "logic/hardware/mapper-chips/bitmap-text/bitmap-text.hpp"
 #include "logic/hardware/speech-lpc/speech-lpc.hpp"
 
 namespace ember::bootstrap {
@@ -193,7 +193,8 @@ class YuxingBoard final {
   logic::hardware::SpeechLpc& speech_;
   logic::hardware::KeyboardYuxing& keyboard_;
   contracts::hardware::MapperCircuit& mmc3_;
-  logic::hardware::YuxingText text_;
+  /** 汉字单色模式的显示电路（位图文字）。 */
+  logic::hardware::mapper_chips::BitmapText text_;
 
   CpuSide cpuSide_{*this};
   VideoSide videoSide_{*this};

@@ -26,11 +26,12 @@
 #include "contracts/hardware/ppu.hpp"
 #include "contracts/hardware/printer-output.hpp"
 #include "contracts/hardware/tape-deck.hpp"
+#include "contracts/hardware/cartridge-host.hpp"
 
 namespace ember::contracts::hardware {
 
-/** 主机；手柄口的集合（PadSink）由主机提供，供卡带的脚本设置按键。 */
-class Machine : public PadSink {
+/** 主机；手柄口的集合（CartridgeHost）由主机提供，供卡带的脚本设置按键。 */
+class Machine : public CartridgeHost {
  public:
   virtual ~Machine() = default;
 

@@ -17,7 +17,8 @@
 /** 程序 RAM 的容量，存档 RAM 紧跟在它后面。 */
 const PROGRAM_RAM = 0x80000;
 const SAVE_RAM = PROGRAM_RAM;
-const KW3000_CRC = 'cff8f964';
+/** KW3000 内置 ROM 的校验值（宿主给的校验值是数字）。 */
+const KW3000_CRC = 0xcff8f964;
 const WINDOWS = ['w8', 'w9', 'wa', 'wb', 'wc', 'wd', 'we', 'wf'];
 const CHR_WINDOWS = ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'];
 
@@ -25,9 +26,9 @@ function reg(ctx, number) {
   return ctx.storage('regs').read(number);
 }
 
+/** 是不是 KW3000：复位时按内置 ROM 的校验值记进状态 kw3000。 */
 function isKw3000(ctx) {
-  const crc = ctx.header.crc32Prg;
-  return (typeof crc === 'number' ? crc.toString(16).padStart(8, '0') : String(crc).toLowerCase()) === KW3000_CRC;
+  return ctx.state.kw3000 !== 0;
 }
 
 function programMask(ctx) {
@@ -211,7 +212,7 @@ export default {
   reset(ctx) {
     for (let number = 0; number < 0x40; number += 1) ctx.storage('regs').write(number, 0);
     ctx.state.loadMode = 1;
-    ctx.state.kw3000 = isKw3000(ctx) ? 1 : 0;
+    ctx.state.kw3000 = ctx.header.crc32Prg === KW3000_CRC ? 1 : 0;
     ctx.state.arrangement = 0;
     update(ctx);
   },

@@ -59,14 +59,21 @@ const MAPPER_CHIP_DIRECTORY = 'mapper-chips';
 /** 标准库头文件：没有扩展名与目录的名字（如 <cstdint>、<span>）。 */
 const STANDARD_HEADER = /^[a-z][a-z0-9_]*$/;
 /**
- * 主机型号的装配：bootstrap/machines/<机型>/ 一个机型一个目录，多个机型共用的放 bootstrap/machines/common/；
+ * 主机型号的装配：bootstrap/machines/<机型>/ 一个机型一个目录，多个机型共用的转接设备放 bootstrap/machines/common/；
+ * 与机型无关、机型与插件共用的硬件装配放 bootstrap/hardware/；
  * machines 目录下直接放的只有按型号名创建主机的 machine-catalog。
  */
 const MACHINES_PREFIX = 'bootstrap/machines/';
 const MACHINES_COMMON = 'common';
 const MACHINE_CATALOG = /^machine-catalog\.(cpp|hpp)$/;
-/** 机型文件可以包含的前缀：硬件契约、硬件模块与 shared。 */
-const MACHINE_ALLOWED_PREFIXES = [HARDWARE_CONTRACTS_PREFIX, HARDWARE_LOGIC_PREFIX, 'shared/'];
+/** 机型文件可以包含的前缀：硬件契约、硬件模块、shared 与机型和插件共用的硬件装配。 */
+const MACHINE_ALLOWED_PREFIXES = [HARDWARE_CONTRACTS_PREFIX, HARDWARE_LOGIC_PREFIX, 'shared/', 'bootstrap/hardware/'];
+/**
+ * 按类型名创建硬件的目录（设备目录、电路目录）与机型和插件共用的硬件装配：bootstrap/hardware/；
+ * 与机型无关，只能包含硬件契约、硬件模块、shared、platform 的两个抽象与自己目录里的文件。
+ */
+const HARDWARE_ASSEMBLY_PREFIX = 'bootstrap/hardware/';
+const HARDWARE_ASSEMBLY_ALLOWED_PREFIXES = [HARDWARE_CONTRACTS_PREFIX, HARDWARE_LOGIC_PREFIX, 'shared/', HARDWARE_ASSEMBLY_PREFIX];
 
 /** 递归列出文件。 */
 function listFiles(directory, pattern) {
@@ -171,7 +178,7 @@ function machineIncludeProblem(machine, include) {
     return undefined;
   }
   if (HARDWARE_PLATFORM_ABSTRACTIONS.has(include) || MACHINE_ALLOWED_PREFIXES.some((prefix) => include.startsWith(prefix))) return undefined;
-  return `机型 ${machine.name} 只能包含硬件契约、硬件模块、shared 与 platform 的抽象，不能包含 ${include}`;
+  return `机型 ${machine.name} 只能包含硬件契约、硬件模块、shared、bootstrap/hardware 与 platform 的抽象，不能包含 ${include}`;
 }
 
 /** 检查 C++ 的 #include，并收集模块之间的依赖。 */
@@ -205,6 +212,9 @@ function checkCpp(root, errors, edges) {
         continue;
       }
       const to = cppLocation(include);
+      if (path.startsWith(HARDWARE_ASSEMBLY_PREFIX) && !HARDWARE_PLATFORM_ABSTRACTIONS.has(include) && !HARDWARE_ASSEMBLY_ALLOWED_PREFIXES.some((prefix) => include.startsWith(prefix))) {
+        errors.push(`core/src/${path}：bootstrap/hardware 只能包含硬件契约、硬件模块、shared、platform 的抽象与自己目录里的文件，不能包含 ${include}`);
+      }
       if (machine !== undefined && machine.name !== undefined) {
         const problem = machineIncludeProblem(machine, include);
         if (problem !== undefined) errors.push(`core/src/${path}：${problem}`);

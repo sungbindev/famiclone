@@ -649,8 +649,8 @@ TEST(MediaPrinter, PrintingThenFlushingSavesAPngAndReportsIt) {
   const std::uint8_t signature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
   EXPECT_TRUE(std::equal(signature, signature + 8, png.begin()));
   const auto bigEndian = [&](std::size_t at) { return (png[at] << 24) | (png[at + 1] << 16) | (png[at + 2] << 8) | png[at + 3]; };
-  EXPECT_EQ(bigEndian(16), 1660) << "IHDR 的宽";
-  EXPECT_EQ(bigEndian(20), 2340) << "IHDR 的高";
+  EXPECT_EQ(bigEndian(16), 5952) << "IHDR 的宽";
+  EXPECT_EQ(bigEndian(20), 8416) << "IHDR 的高";
   EXPECT_EQ(png[24], 1) << "位深 1";
   EXPECT_EQ(png[25], 0) << "灰度";
 }

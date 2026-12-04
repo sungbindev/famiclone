@@ -187,7 +187,8 @@ TEST(PrinterText, CarriageReturnSendsTheLineAsAnEscBitmap) {
   EXPECT_EQ(port.data[3], 8);
   EXPECT_EQ(port.data[4], 0);
   EXPECT_EQ(port.data[5], 0x3E);
-  EXPECT_EQ(port.data.size(), 5U + 8U);
+  ASSERT_EQ(port.data.size(), 5U + 8U + 1U);
+  EXPECT_EQ(port.data.back(), 0x0D) << "位图之后补一个回车，打印头回到左端";
 }
 
 TEST(PrinterText, LineFeedAndFormFeedFlushThenSendTheControlByte) {

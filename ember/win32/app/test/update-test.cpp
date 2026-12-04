@@ -220,6 +220,18 @@ TEST(HttpClient, UnreachableServerGivesAnError) {
   EXPECT_FALSE(result.error.empty());
 }
 
+TEST(HttpClient, SecureFailureNamesTheRealCause) {
+  constexpr std::uint32_t kSecureFailure = 12175;
+  const auto missingRoot = platform::describeNetworkError(kSecureFailure, 0x8);
+  EXPECT_NE(missingRoot.find("ISRG Root X1"), std::string::npos);
+  EXPECT_EQ(missingRoot.find("KB3140245"), std::string::npos);
+  EXPECT_NE(platform::describeNetworkError(kSecureFailure, 0x20).find("日期和时间"), std::string::npos);
+  EXPECT_NE(platform::describeNetworkError(kSecureFailure, 0x10).find("域名"), std::string::npos);
+  EXPECT_NE(platform::describeNetworkError(kSecureFailure, 0x80000000).find("KB3140245"), std::string::npos);
+  EXPECT_NE(platform::describeNetworkError(kSecureFailure, 0).find("KB3140245"), std::string::npos);
+  EXPECT_EQ(platform::describeNetworkError(12007).find("KB3140245"), std::string::npos);
+}
+
 // ---- 升级引擎 ----
 
 /** 假的网络传输：清单与文件内容可设，记下下载次数。 */

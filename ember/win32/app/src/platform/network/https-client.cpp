@@ -40,21 +40,10 @@ struct HandleCloser {
 };
 using Handle = std::unique_ptr<void, HandleCloser>;
 
-/** 错误码转成中文说明。 */
-std::string describeError(DWORD code) {
-  std::string text;
-  switch (code) {
-    case ERROR_WINHTTP_TIMEOUT: text = "连接超时"; break;
-    case ERROR_WINHTTP_NAME_NOT_RESOLVED: text = "找不到服务器，请检查网络"; break;
-    case ERROR_WINHTTP_CANNOT_CONNECT: text = "无法连接服务器，请检查网络"; break;
-    case ERROR_WINHTTP_CONNECTION_ERROR: text = "与服务器的连接出错"; break;
-    case ERROR_WINHTTP_SECURE_FAILURE: text = "安全连接失败"; break;
-    default: text = "网络出错"; break;
-  }
-  text += "（错误码 " + std::to_string(code) + "）";
-  // 干净的 Windows 7 没有 TLS 1.2：安全连接失败或连接被重置时给出提示
-  if (code == ERROR_WINHTTP_SECURE_FAILURE || code == ERROR_WINHTTP_CONNECTION_ERROR) text += "。Windows 7 需要安装 KB3140245 更新才能使用 TLS 1.2";
-  return text;
+/** 安全连接失败的回调：把 WinHTTP 报告的失败标志累加到请求的上下文里（同步调用时在调用线程里回调）。 */
+void CALLBACK onSecureFailure(HINTERNET, DWORD_PTR context, DWORD status, LPVOID information, DWORD informationLength) {
+  if (status != WINHTTP_CALLBACK_STATUS_SECURE_FAILURE || context == 0 || information == nullptr || informationLength < sizeof(DWORD)) return;
+  *reinterpret_cast<DWORD*>(context) |= *static_cast<const DWORD*>(information);
 }
 
 /** 系统的代理开关是否打开（注册表 HKCU 的 Internet Settings\ProxyEnable）。
@@ -69,6 +58,8 @@ bool proxyEnabled() {
 
 /** 一次请求：连接、发出、收到响应头；成功时 request 可以读正文。 */
 struct Request {
+  /** 安全连接失败的标志；放在句柄之前，句柄关闭时回调不会再访问已释放的内存。 */
+  std::shared_ptr<DWORD> secureFailure{std::make_shared<DWORD>(0)};
   Handle session;
   Handle connection;
   Handle request;
@@ -106,30 +97,32 @@ Request open(const std::string& url) {
   if (!proxy.empty()) result.session.reset(WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_NAMED_PROXY, proxy.c_str(), WINHTTP_NO_PROXY_BYPASS, 0));
   else result.session.reset(WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
   if (!result.session) {
-    result.error = describeError(GetLastError());
+    result.error = describeNetworkError(GetLastError());
     return result;
   }
   WinHttpSetTimeouts(result.session.get(), kResolveTimeout, kConnectTimeout, kSendTimeout, kReceiveTimeout);
   DWORD protocols = kSecureProtocols;
   WinHttpSetOption(result.session.get(), WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols, sizeof(protocols));
+  WinHttpSetStatusCallback(result.session.get(), onSecureFailure, WINHTTP_CALLBACK_FLAG_SECURE_FAILURE, 0);
 
   result.connection.reset(WinHttpConnect(result.session.get(), host.c_str(), parts.nPort, 0));
   if (!result.connection) {
-    result.error = describeError(GetLastError());
+    result.error = describeNetworkError(GetLastError());
     return result;
   }
   result.request.reset(WinHttpOpenRequest(result.connection.get(), L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0));
   if (!result.request) {
-    result.error = describeError(GetLastError());
+    result.error = describeNetworkError(GetLastError());
     return result;
   }
-  if (WinHttpSendRequest(result.request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) == FALSE || WinHttpReceiveResponse(result.request.get(), nullptr) == FALSE) {
-    result.error = describeError(GetLastError());
+  if (WinHttpSendRequest(result.request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, reinterpret_cast<DWORD_PTR>(result.secureFailure.get())) == FALSE || WinHttpReceiveResponse(result.request.get(), nullptr) == FALSE) {
+    const DWORD code = GetLastError();
+    result.error = describeNetworkError(code, *result.secureFailure);
     return result;
   }
   DWORD size = sizeof(result.status);
   if (WinHttpQueryHeaders(result.request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &result.status, &size, WINHTTP_NO_HEADER_INDEX) == FALSE) {
-    result.error = describeError(GetLastError());
+    result.error = describeNetworkError(GetLastError());
     return result;
   }
   return result;
@@ -146,6 +139,31 @@ std::uint64_t contentLength(void* request) {
 std::string statusError(DWORD status) { return "服务器返回 " + std::to_string(status); }
 
 }  // namespace
+
+std::string describeNetworkError(std::uint32_t code, std::uint32_t secureFailureFlags) {
+  std::string text;
+  switch (code) {
+    case ERROR_WINHTTP_TIMEOUT: text = "连接超时"; break;
+    case ERROR_WINHTTP_NAME_NOT_RESOLVED: text = "找不到服务器，请检查网络"; break;
+    case ERROR_WINHTTP_CANNOT_CONNECT: text = "无法连接服务器，请检查网络"; break;
+    case ERROR_WINHTTP_CONNECTION_ERROR: text = "与服务器的连接出错"; break;
+    case ERROR_WINHTTP_SECURE_FAILURE: text = "安全连接失败"; break;
+    default: text = "网络出错"; break;
+  }
+  text += "（错误码 " + std::to_string(code) + "）";
+  if (code == ERROR_WINHTTP_SECURE_FAILURE) {
+    // 有具体的失败标志时说明确切原因，按严重程度取第一项
+    if ((secureFailureFlags & WINHTTP_CALLBACK_STATUS_FLAG_CERT_REVOKED) != 0) return text + "。服务器证书已被吊销";
+    if ((secureFailureFlags & WINHTTP_CALLBACK_STATUS_FLAG_CERT_DATE_INVALID) != 0) return text + "。服务器证书已过期或尚未生效，请检查系统的日期和时间";
+    if ((secureFailureFlags & WINHTTP_CALLBACK_STATUS_FLAG_CERT_CN_INVALID) != 0) return text + "。服务器证书与网址的域名不符";
+    if ((secureFailureFlags & (WINHTTP_CALLBACK_STATUS_FLAG_INVALID_CA | WINHTTP_CALLBACK_STATUS_FLAG_INVALID_CERT)) != 0) return text + "。系统不信任服务器证书的颁发机构，缺少根证书，Windows 7 请安装 ISRG Root X1 根证书";
+    if ((secureFailureFlags & WINHTTP_CALLBACK_STATUS_FLAG_CERT_REV_FAILED) != 0) return text + "。无法确认服务器证书有没有被吊销，请检查网络";
+    if ((secureFailureFlags & WINHTTP_CALLBACK_STATUS_FLAG_SECURITY_CHANNEL_ERROR) != 0) return text + "。安全通道协商失败，Windows 7 需要安装 KB3140245 更新才能使用 TLS 1.2";
+  }
+  // 没有失败标志：干净的 Windows 7 没有 TLS 1.2 时，连接会被直接重置
+  if (code == ERROR_WINHTTP_SECURE_FAILURE || code == ERROR_WINHTTP_CONNECTION_ERROR) text += "。Windows 7 需要安装 KB3140245 更新才能使用 TLS 1.2";
+  return text;
+}
 
 bool isAllowedHttpUrl(std::string_view url) { return url.rfind("https://", 0) == 0 || url.rfind("http://127.0.0.1:", 0) == 0 || url.rfind("http://127.0.0.1/", 0) == 0; }
 
@@ -172,7 +190,7 @@ HttpGetResult httpGet(const std::string& url, std::size_t maxBytes) {
   for (;;) {
     DWORD available = 0;
     if (WinHttpQueryDataAvailable(request.request.get(), &available) == FALSE) {
-      result.error = describeError(GetLastError());
+      result.error = describeNetworkError(GetLastError());
       return result;
     }
     if (available == 0) break;
@@ -185,7 +203,7 @@ HttpGetResult httpGet(const std::string& url, std::size_t maxBytes) {
     result.body.resize(offset + available);
     DWORD read = 0;
     if (WinHttpReadData(request.request.get(), result.body.data() + offset, available, &read) == FALSE) {
-      result.error = describeError(GetLastError());
+      result.error = describeNetworkError(GetLastError());
       result.body.clear();
       return result;
     }
@@ -228,7 +246,7 @@ HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::p
     }
     DWORD read = 0;
     if (WinHttpReadData(request.request.get(), buffer.data(), static_cast<DWORD>(buffer.size()), &read) == FALSE) {
-      result.error = describeError(GetLastError());
+      result.error = describeNetworkError(GetLastError());
       return result;
     }
     if (read == 0) break;

@@ -5,7 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
- * 备注：只允许 https 网址，以及指向本机回环地址 127.0.0.1 的 http（本地演练升级流程用）；Windows 7 默认不启用 TLS 1.2，这里显式启用，系统没装对应更新时连接失败，错误说明里提示；
+ * 备注：只允许 https 网址，以及指向本机回环地址 127.0.0.1 的 http（本地演练升级流程用）；Windows 7 默认不启用 TLS 1.2，这里显式启用，系统没装对应更新时连接失败；安全连接失败时读取 WinHTTP 的失败标志，错误说明里区分缺根证书、证书过期、域名不符与缺 TLS 1.2；
  *       使用系统（IE）的代理设置，代理开关关着时忽略残留的代理地址直连；有大小上限，超过上限视为失败；下载到临时文件，调用方校验后再改名。
  * ------------------------------------------------------------------------
  */
@@ -39,6 +39,13 @@ struct HttpDownloadResult {
 
 /** 是不是允许访问的网址：https，或指向 127.0.0.1 的 http。 */
 [[nodiscard]] bool isAllowedHttpUrl(std::string_view url);
+
+/**
+ * WinHTTP 错误转成中文说明；安全连接失败时按失败标志区分原因（根证书缺失、证书过期、域名不符等）。
+ * @param code WinHTTP 错误码。
+ * @param secureFailureFlags 安全连接失败时 WinHTTP 报告的失败标志（WINHTTP_CALLBACK_STATUS_FLAG_*），没有时为 0。
+ */
+[[nodiscard]] std::string describeNetworkError(std::uint32_t code, std::uint32_t secureFailureFlags = 0);
 
 /**
  * 取一个网址的内容到内存。

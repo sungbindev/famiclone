@@ -14,6 +14,7 @@
 #include "bootstrap/machines/bung/bung-board.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <span>
 #include <string>
 #include <utility>
@@ -81,12 +82,13 @@ bool containsText(const std::vector<std::uint8_t>& image, std::size_t start, std
 /* ---------------------------------------------------------------- 创建与复位 */
 
 BungBoard::BungBoard(std::vector<std::uint8_t> rom, hw::Scheduler& scheduler, hw::IrqLine& irq, logic::hardware::Ppu2c02& ppu, logic::hardware::FdcUpd765& fdc, hw::FloppyDrive& drive,
-                     logic::hardware::SpeechLpc& speech, logic::hardware::KeyboardBung& keyboard, logic::hardware::MouseBung& mouse, GameChips chips,
+                     logic::hardware::SpeechLpc& speech, logic::hardware::KeyboardBung& keyboard, logic::hardware::MouseBung& mouse, GameChips chips, hw::ParallelPort* printer,
                      std::function<std::uint8_t(std::uint16_t)> readInternalRam, hw::MasterTime lineTicks, hw::MasterTime cpuCycleTicks)
     : scheduler_(scheduler),
       irq_(irq),
       counterSource_(irq.addSource()),
       keyboardSource_(irq.addSource()),
+      mouseSource_(irq.addSource()),
       ppu_(ppu),
       floppy_(fdc),
       drive_(drive),
@@ -94,6 +96,7 @@ BungBoard::BungBoard(std::vector<std::uint8_t> rom, hw::Scheduler& scheduler, hw
       keyboard_(keyboard),
       mouse_(mouse),
       chips_(chips),
+      printer_(printer),
       readInternalRam_(std::move(readInternalRam)),
       lineTicks_(lineTicks),
       cpuCycleTicks_(cpuCycleTicks),
@@ -108,8 +111,10 @@ BungBoard::BungBoard(std::vector<std::uint8_t> rom, hw::Scheduler& scheduler, hw
     throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "邦谷的 BIOS 必须是 " + std::to_string(ROM_SIZE) + " 或 " + std::to_string(KW_ROM_SIZE) + " 字节，收到 " + std::to_string(rom_.size()) + " 字节");
   }
   bios_ = identify(rom_);
+  voiceBitTicks_ = static_cast<double>(cpuCycleTicks_) * VOICE_CPU_CYCLES_PER_BIT;
   if (lineTicks_ < 1 || cpuCycleTicks_ < 1) throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "邦谷主板的行与 CPU 周期占的主时钟周期数必须大于 0");
   keyboard_.requestChanged = [this](bool) { updateIrq(); };
+  keyboard_.fakeShiftWanted = [this](std::uint8_t key) { return numLockFakeShiftWanted(key); };
   reset(true);
 }
 
@@ -161,6 +166,22 @@ void BungBoard::reset(bool power) {
   counterDown_ = false;
   if (counterEvent_ != hw::NO_EVENT) scheduler_.cancel(counterEvent_);
   counterEvent_ = hw::NO_EVENT;
+  lineCounter_ = 0;
+  lastIrqScanline_ = -2;
+  lineIrqPending_ = false;
+  if (lineEvent_ != hw::NO_EVENT) scheduler_.cancel(lineEvent_);
+  lineEvent_ = hw::NO_EVENT;
+  mouseLineIrq_ = false;
+  lastMouseButtons_ = 0;
+  lptData_ = 0;
+  lptControl_ = 0;
+  voiceMixer_.reset();
+  voiceMode_ = 0;
+  voiceClock_ = false;
+  voiceInBit_ = 0;
+  voiceOutBit_ = 0;
+  voiceLevel_ = voiceLowPass1_ = voiceLowPass2_ = voiceDcLevel_ = 0;
+  voiceLastOutput_ = 0;
 
   chips_.mmc1.reset();
   chips_.mmc2.reset();
@@ -223,16 +244,29 @@ std::uint8_t BungBoard::readLow(std::uint16_t address, bool sideEffects) {
         return floppy_.readRegister(2, sideEffects);
       case 0x418E:
         return sideEffects ? keyboard_.readStatus() : keyboard_.status();
-      case 0x418F:
-        /* 状态里没有可读的位；读它只是清掉键盘的中断请求。 */
-        if (sideEffects) keyboard_.clearRequest();
-        return 0;
+      case 0x418F: {
+        /* 中断来源：位 4 键盘，位 5 计数器（周期计数器与行计数器共用），位 3 鼠标；读它应答键盘与周期计数器。 */
+        const std::uint8_t status = static_cast<std::uint8_t>((keyboard_.requesting() ? 0x10U : 0U) | ((counterIrqPending_ || lineIrqPending_) ? 0x20U : 0U) | (mouseLineIrq_ ? 0x08U : 0U));
+        if (sideEffects) {
+          keyboard_.clearRequest();
+          counterIrqPending_ = false;
+          updateIrq();
+        }
+        return status;
+      }
       case 0x41A1:
         return static_cast<std::uint8_t>(counterValue() & 0xFFU);
       case 0x41A2:
         return static_cast<std::uint8_t>(counterValue() >> 8);
-      case 0x41AB:
-        return haveDisk_ ? static_cast<std::uint8_t>(regs_[0x2B] | 0x10U) : regs_[0x2B];
+      case 0x41AB: {
+        std::uint8_t value = haveDisk_ ? static_cast<std::uint8_t>(regs_[0x2B] | 0x10U) : regs_[0x2B];
+        if (bios_ != Bios::Standard) {
+          voiceAdvance(scheduler_.now());
+          /* 录放器工作时：位 1 是它的时钟，位 0 录音时是它给的位（放音时保持写入值）。 */
+          if (voiceMode_ != 0) value = static_cast<std::uint8_t>((value & ~0x03U) | (voiceClock_ ? 0x02U : 0U) | (voiceMode_ == 2 ? voiceInBit_ : (value & 0x01U)));
+        }
+        return value;
+      }
       case 0x41AC:
         return speech_.peek(address).value;
       case 0x41AE:
@@ -266,6 +300,17 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
     case 0x4182:
       mirrorSync();
       rearmCounter();
+      rearmLineClock();
+      break;
+    case 0x4184:
+      lptData_ = value;
+      boardRam_[address & 0x1FFFU] = value;
+      break;
+    case 0x4186:
+      /* 选通的上升沿把 $4184 的字节送给打印机。 */
+      if (printer_ != nullptr && (value & 0x01U) != 0 && (lptControl_ & 0x01U) == 0) printer_->writeData(lptData_);
+      lptControl_ = value;
+      boardRam_[address & 0x1FFFU] = value;
       break;
     case 0x4188:
       floppy_.writeRegister(7, value);
@@ -295,6 +340,7 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
       writeCharacterRegister(address, value);
       break;
     case 0x41A0:
+      lineCounter_ = value;
       break;
     case 0x41A1:
       materializeCounter();
@@ -310,7 +356,14 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
       materializeCounter();
       irqEnabled_ = (value & 1U) != 0;
       counterIrqPending_ = false;
+      if (!irqEnabled_) {
+        lineIrqPending_ = false;
+      } else {
+        /* 开始数从下一条扫描线起，不算现在这一条。 */
+        lastIrqScanline_ = scanlineAt(scheduler_.now());
+      }
       rearmCounter();
+      rearmLineClock();
       updateIrq();
       break;
     case 0x41A4:
@@ -335,8 +388,16 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
       /* KW3000 的 $41B5 位 5 就是装载模式本身，可以回去。 */
       if (bios_ == Bios::Kw3000) loadMode_ = (value & 0x20U) != 0;
       break;
+    case 0x41B6:
+      /* 鼠标线的中断屏蔽字：写它就是应答鼠标的中断。 */
+      mouseLineIrq_ = false;
+      updateIrq();
+      break;
     case 0x41AC:
       speech_.writeNibbleCommand(value);
+      break;
+    case 0x41AB:
+      if (bios_ != Bios::Standard) voiceWrite(value);
       break;
     case 0x41AE:
       if (bios_ != Bios::Standard) cdWrite(value);
@@ -960,8 +1021,9 @@ std::uint8_t BungBoard::readTile(std::uint16_t address) {
 /* ---------------------------------------------------------------- IRQ */
 
 void BungBoard::updateIrq() {
-  irq_.set(counterSource_, counterIrqPending_);
+  irq_.set(counterSource_, counterIrqPending_ || lineIrqPending_);
   irq_.set(keyboardSource_, keyboard_.requesting() && keyboardConnected());
+  irq_.set(mouseSource_, mouseLineIrq_ && mouseLineArmed());
 }
 
 std::uint16_t BungBoard::counterAt(hw::MasterTime now) const {
@@ -984,8 +1046,8 @@ void BungBoard::rearmCounter() {
   if (counterEvent_ != hw::NO_EVENT) scheduler_.cancel(counterEvent_);
   counterEvent_ = hw::NO_EVENT;
   counterRunning_ = false;
-  /* 只有模式 2 向上数、模式 3 向下数；其余模式计数器不走。 */
-  const bool up = counterMode() == 2;
+  /* 模式 0 与模式 2 都向上数、模式 3 向下数；模式 1 数扫描线（rearmLineClock），周期计数器不走。 */
+  const bool up = counterMode() == 2 || counterMode() == 0;
   const bool down = counterMode() == 3;
   if (!irqEnabled_ || (!up && !down)) return;
   counterRunning_ = true;
@@ -1003,8 +1065,52 @@ void BungBoard::startFrameClock() {
   stopFrameClock();
   nextFrameTime_ = scheduler_.now() + static_cast<hw::MasterTime>(VISIBLE_LINES) * lineTicks_;
   frameEvent_ = scheduler_.scheduleAt(nextFrameTime_, *this, TAG_FRAME);
-  /* 周期计数器与 CPU 一起复位后重新开始。 */
+  /* 周期计数器与行计数器与 CPU 一起复位后重新开始。 */
   rearmCounter();
+  rearmLineClock();
+}
+
+hw::MasterTime BungBoard::frameStartAt(hw::MasterTime now) const {
+  /* 下一个帧事件在其帧的第 240 行开始时触发；现在还没到那一帧的起点就属于上一帧。 */
+  const hw::MasterTime start = nextFrameTime_ - static_cast<hw::MasterTime>(VISIBLE_LINES) * lineTicks_;
+  return now < start ? start - static_cast<hw::MasterTime>(linesPerFrame_) * lineTicks_ : start;
+}
+
+int BungBoard::scanlineAt(hw::MasterTime now) const { return static_cast<int>((now - frameStartAt(now)) / lineTicks_); }
+
+void BungBoard::rearmLineClock() {
+  if (lineEvent_ != hw::NO_EVENT) scheduler_.cancel(lineEvent_);
+  lineEvent_ = hw::NO_EVENT;
+  if (!irqEnabled_ || counterMode() != 1) return;
+  const hw::MasterTime now = scheduler_.now();
+  const hw::MasterTime start = frameStartAt(now);
+  const hw::MasterTime nextLine = start + static_cast<hw::MasterTime>(scanlineAt(now) + 1) * lineTicks_;
+  lineEvent_ = scheduler_.scheduleAt(nextLine, *this, TAG_LINE);
+}
+
+bool BungBoard::mouseLineArmed() const {
+  if (bios_ == Bios::Standard || (regs_[0x36] & 0x0AU) == 0) return false;
+  /* $FF83 是跳到处理程序的 JMP；BIOS 自己的处理程序在 $E000 以上的页里。 */
+  const unsigned target = readSystemBank(0xFF84) | (static_cast<unsigned>(readSystemBank(0xFF85)) << 8);
+  return target < 0xE000U;
+}
+
+bool BungBoard::numLockFakeShiftWanted(std::uint8_t key) const {
+  /* 码集 1 的 $47-$53 且是扩展键：Home、方向键、PageUp/PageDown、End、Insert、Delete。 */
+  const unsigned base = key & 0x7FU;
+  if ((key & 0x80U) == 0 || base < 0x47U || base > 0x53U || loadMode_) return false;
+  /* 系统程序的控制台式解码器（NMI 入口在 $FE18）把假 Shift 当成按住 Shift，方向键会变成数字。 */
+  if (readSystemBank(0xFF81) == 0x18 && readSystemBank(0xFF82) == 0xFE) return false;
+  return (readSystemBank(0xFFED) & 0x20U) != 0;
+}
+
+void BungBoard::mouseLineClock() {
+  if (!mouseLineArmed()) {
+    mouseLineIrq_ = false;
+  } else if (!mouseLineIrq_) {
+    mouseLineIrq_ = mouse_.hasActivity(lastMouseButtons_);
+  }
+  updateIrq();
 }
 
 void BungBoard::stopFrameClock() {
@@ -1013,9 +1119,24 @@ void BungBoard::stopFrameClock() {
   if (counterEvent_ != hw::NO_EVENT) scheduler_.cancel(counterEvent_);
   counterEvent_ = hw::NO_EVENT;
   counterRunning_ = false;
+  if (lineEvent_ != hw::NO_EVENT) scheduler_.cancel(lineEvent_);
+  lineEvent_ = hw::NO_EVENT;
 }
 
-void BungBoard::onEvent(hw::MasterTime /*when*/, std::uint32_t tag) {
+void BungBoard::onEvent(hw::MasterTime when, std::uint32_t tag) {
+  if (tag == TAG_LINE) {
+    lineEvent_ = hw::NO_EVENT;
+    const int line = scanlineAt(when);
+    if (line >= 0 && line < VISIBLE_LINES && line != lastIrqScanline_) {
+      lastIrqScanline_ = line;
+      if (++lineCounter_ == 0) {
+        lineIrqPending_ = true;
+        updateIrq();
+      }
+    }
+    if (irqEnabled_ && counterMode() == 1) lineEvent_ = scheduler_.scheduleAt(when + lineTicks_, *this, TAG_LINE);
+    return;
+  }
   if (tag == TAG_COUNTER) {
     counterEvent_ = hw::NO_EVENT;
     /* 数到头：发一次 IRQ 并关掉允许位，计数器停在尽头。 */
@@ -1048,6 +1169,7 @@ void BungBoard::frameSync() {
       if (videoModeChanged_) videoModeChanged_(true);
     }
   }
+  mouseLineClock();
   depositMouseReport();
 }
 
@@ -1113,12 +1235,73 @@ void BungBoard::releaseFloppyReset() {
 
 void BungBoard::depositMouseReport() {
   const logic::hardware::MouseBung::Report report = mouse_.take();
+  lastMouseButtons_ = report.buttons;
   /* 只在系统模式里放：别的模式里 $FFAB-$FFAD 是游戏自己的内容。 */
   if (loadMode_ || !systemMode()) return;
   const auto bytes = logic::hardware::MouseBung::encode(report);
   for (std::size_t index = 0; index < bytes.size(); ++index) {
     writeSystemBank(static_cast<std::uint16_t>(MOUSE_REPORT_ADDRESS + index), bytes[index]);
   }
+}
+
+/* ---------------------------------------------------------------- KW 的语音录放器 */
+
+void BungBoard::voiceWrite(std::uint8_t value) {
+  const hw::MasterTime now = scheduler_.now();
+  voiceAdvance(now);
+  const std::uint8_t previous = voiceMode_;
+  voiceOutBit_ = value & 0x01U;
+  voiceMode_ = (value & 0x04U) != 0 ? 2 : ((value & 0x02U) != 0 ? 1 : 0);
+  if (voiceMode_ == 0) {
+    voiceClock_ = false;
+    voiceNextDecay_ = static_cast<double>(now) + voiceBitTicks_;
+  } else if (previous == 0) {
+    voiceNextEdge_ = static_cast<double>(now) + voiceBitTicks_ / 2.0;
+  }
+}
+
+void BungBoard::voiceAdvance(hw::MasterTime now) {
+  const double end = static_cast<double>(now);
+  if (voiceMode_ != 0) {
+    /* 程序等时钟升起再落下才送一位：落下沿翻转收到的位，升起沿送出放音的一步。 */
+    while (voiceNextEdge_ <= end) {
+      voiceClock_ = !voiceClock_;
+      if (!voiceClock_) {
+        voiceInBit_ ^= 1U;
+      } else {
+        voiceStep(voiceMode_ == 1 ? (voiceOutBit_ != 0 ? 1 : -1) : 0, voiceNextEdge_);
+      }
+      voiceNextEdge_ += voiceBitTicks_ / 2.0;
+    }
+  } else {
+    while ((voiceLevel_ != 0 || voiceLastOutput_ != 0) && voiceNextDecay_ <= end) {
+      voiceStep(0, voiceNextDecay_);
+      voiceNextDecay_ += voiceBitTicks_;
+    }
+  }
+}
+
+void BungBoard::voiceStep(std::int32_t direction, double when) {
+  /* 增量调制：每一位让输出走固定的一步；两个单极低通代替输出滤波，一个高通去掉积分的漂移。 */
+  voiceLevel_ += direction * VOICE_STEP - (voiceLevel_ >> 9);
+  voiceLowPass1_ += ((voiceLevel_ - voiceLowPass1_) * 159) >> 8;
+  voiceLowPass2_ += ((voiceLowPass1_ - voiceLowPass2_) * 159) >> 8;
+  voiceDcLevel_ += (voiceLowPass2_ - voiceDcLevel_) >> 6;
+  const auto out = static_cast<std::int16_t>(std::clamp(voiceLowPass2_ - voiceDcLevel_, -VOICE_LIMIT, VOICE_LIMIT));
+  if (direction == 0 && out == 0 && std::abs(voiceLevel_) < 512) {
+    /* 移位永远到不了零，落到这个范围就当作已经静下来。 */
+    voiceLevel_ = voiceLowPass1_ = voiceLowPass2_ = voiceDcLevel_ = 0;
+  }
+  if (out != voiceLastOutput_) {
+    voiceLastOutput_ = out;
+    voiceMixer_.note(static_cast<hw::MasterTime>(when), static_cast<double>(out) / 32768.0);
+  }
+}
+
+void BungBoard::mixVoiceInto(std::vector<float>& samples) {
+  const hw::MasterTime now = scheduler_.now();
+  voiceAdvance(now);
+  voiceMixer_.mixInto(samples, now);
 }
 
 }  /* namespace ember::bootstrap */

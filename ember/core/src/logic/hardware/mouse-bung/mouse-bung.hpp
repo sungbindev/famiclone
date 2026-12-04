@@ -44,6 +44,8 @@ class MouseBung final {
   void move(int dx, int dy, std::uint8_t buttons);
   /** 取走累积的位移（限在 -128 到 127，余下的留着）与现在的按键。 */
   Report take();
+  /** 有没有还没取走的位移，或按键与 lastButtons 不同。 */
+  [[nodiscard]] bool hasActivity(std::uint8_t lastButtons) const;
 
   /**
    * 把一份位移与按键编成系统程序读的 3 个字节。

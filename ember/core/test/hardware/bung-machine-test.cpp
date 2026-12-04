@@ -702,6 +702,79 @@ TEST(BungMachine, TheFrameRateIsFiftyHertz) {
   EXPECT_NEAR(rig.machine.framesPerSecond(), 50.0, 0.1);
 }
 
+// ---------------------------------------------------------------- 并口打印机
+
+/** 记下收到的页的输出口。 */
+class RecordingOutput final : public hw::PrinterOutput {
+ public:
+  void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
+  [[nodiscard]] hw::PrinterModel model() const override { return hw::PrinterModel::NinePin; }
+  std::vector<hw::PrintedPage> pages;
+};
+
+/** 经 $4184 与 $4186 送出一个字节：先放数据，再把选通拉高、放低。 */
+void sendToPrinter(BungMachine& machine, std::uint8_t byte) {
+  poke(machine, 0x4184, byte);
+  poke(machine, 0x4186, 0x00);
+  poke(machine, 0x4186, 0x01);
+  poke(machine, 0x4186, 0x00);
+}
+
+/** 依次经选通送出一串字节。 */
+void sendBytesToPrinter(BungMachine& machine, std::initializer_list<std::uint8_t> bytes) {
+  for (const std::uint8_t byte : bytes) sendToPrinter(machine, byte);
+}
+
+TEST(BungMachine, TheStrobeRisingEdgeOnTheParallelPortSendsTheDataByteToThePrinter) {
+  RecordingOutput output;
+  BungMachine machine(syntheticBios(), nullptr, nullptr, &output);
+  machine.powerOn();
+  ASSERT_NE(machine.printer(), nullptr);
+  sendBytesToPrinter(machine, {0x1B, 0x40, 0x1B, 0x2A, 0x00, 0x01, 0x00, 0x80});
+  EXPECT_TRUE(machine.printer()->pageHasContent()) << "ESC * 0 的位图数据已到打印机";
+  sendToPrinter(machine, 0x0C);
+  EXPECT_EQ(output.pages.size(), 1U);
+}
+
+/** 数一页里黑点的个数。 */
+int inkOf(const hw::PrintedPage& page) {
+  int ink = 0;
+  for (const std::uint8_t row : page.rows) {
+    for (int bit = 0; bit < 8; ++bit) ink += (row >> bit) & 1;
+  }
+  return ink;
+}
+
+TEST(BungMachine, AHeldStrobeSendsTheByteOnlyOnce) {
+  const auto printWith = [](bool heldStrobe) {
+    RecordingOutput output;
+    BungMachine machine(syntheticBios(), nullptr, nullptr, &output);
+    machine.powerOn();
+    sendBytesToPrinter(machine, {0x1B, 0x40, 0x1B, 0x2A, 0x00, 0x01, 0x00});
+    if (heldStrobe) {
+      poke(machine, 0x4184, 0x80);
+      poke(machine, 0x4186, 0x01);
+      poke(machine, 0x4186, 0x01);
+      poke(machine, 0x4184, 0xFF);
+      poke(machine, 0x4186, 0x01);
+    } else {
+      sendToPrinter(machine, 0x80);
+    }
+    sendToPrinter(machine, 0x0C);
+    return output.pages.empty() ? -1 : inkOf(output.pages.front());
+  };
+  const int single = printWith(false);
+  ASSERT_GT(single, 0);
+  EXPECT_EQ(printWith(true), single) << "电平一直高的第二次与改了数据的第三次都不再送出";
+}
+
+TEST(BungMachine, WithoutAnOutputThereIsNoPrinter) {
+  Rig rig;
+  EXPECT_EQ(rig.machine.printer(), nullptr);
+  sendToPrinter(rig.machine, 0x41);
+  EXPECT_EQ(peek(rig.machine, 0x4184), 0x41) << "数据寄存器照常记住写入值";
+}
+
 // ---------------------------------------------------------------- KW2000、KW3000
 
 std::vector<std::uint8_t> syntheticKw3000Bios() {
@@ -832,6 +905,199 @@ TEST(BungMachineKw, PanelKeysAndTheNoOpByteGetNoAnswer) {
   const std::vector<std::uint8_t> result = runCdProgram({0x12, 0xFF});
   EXPECT_EQ(result[0x10], 0) << "低于 $A0 的字节是面板按键，$FF 是空操作，都不应答";
   EXPECT_EQ(result[0x00], 0);
+}
+
+// ---------------------------------------------------------------- 行计数器、模式 0 与中断来源
+
+TEST(BungMachine, TheLineCounterCountsVisibleLinesAndRaisesAnIrqWhenTheEightBitCountWraps) {
+  Rig rig;
+  const hw::MasterTime line = 341 * BungMachine::PPU_TICKS_PER_DOT;
+  poke(rig.machine, 0x4182, 0x01);
+  poke(rig.machine, 0x41A0, 0xFD);
+  poke(rig.machine, 0x41A3, 0x01);
+  /* 每次走一条线的时间正好越过一条线的边界；开始数的那一条线不算，越过三条边界后才回零。 */
+  int crossed = 0;
+  while (!rig.machine.board().lineIrqPending() && crossed < 10) {
+    rig.machine.run(line);
+    ++crossed;
+  }
+  EXPECT_EQ(crossed, 3);
+  EXPECT_FALSE(rig.machine.board().counterIrqPending()) << "行计数器不动周期计数器";
+  poke(rig.machine, 0x41A3, 0x00);
+  EXPECT_FALSE(rig.machine.board().lineIrqPending()) << "写 $41A3 为 0 撤销请求";
+}
+
+TEST(BungMachine, TheLineCounterDoesNotCountWhileTheCounterIsNotInModeOne) {
+  Rig rig;
+  const hw::MasterTime line = 341 * BungMachine::PPU_TICKS_PER_DOT;
+  poke(rig.machine, 0x4182, 0x20);
+  poke(rig.machine, 0x41A0, 0xFF);
+  poke(rig.machine, 0x41A3, 0x01);
+  rig.machine.run(line * 5);
+  EXPECT_FALSE(rig.machine.board().lineIrqPending());
+}
+
+TEST(BungMachine, ModeZeroOfTheCounterCountsUpLikeModeTwo) {
+  Rig rig;
+  poke(rig.machine, 0x4182, 0x00);
+  poke(rig.machine, 0x41A1, 0xF0);
+  poke(rig.machine, 0x41A2, 0xFF);
+  poke(rig.machine, 0x41A3, 0x01);
+  rig.machine.run(BungMachine::CPU_TICKS_PER_CYCLE * 100);
+  EXPECT_TRUE(rig.machine.board().counterIrqPending());
+  EXPECT_EQ(rig.machine.board().counterValue(), 0xFFFF);
+}
+
+TEST(BungMachine, ReadingTheInterruptSourceRegisterNamesTheCounterAndAnswersIt) {
+  /* 程序等 $418F 非零，把它存进 $0200，再读一次存进 $0201。 */
+  const std::vector<std::uint8_t> program = {0xAD, 0x8F, 0x41, 0xF0, 0xFB, 0x8D, 0x00, 0x02, 0xAD, 0x8F, 0x41, 0x8D, 0x01, 0x02, 0x4C, 0x0E, 0xF1};
+  BungMachine machine(syntheticKwBios(program));
+  machine.powerOn();
+  poke(machine, 0x4182, 0x03);
+  poke(machine, 0x41A1, 0x01);
+  poke(machine, 0x41A2, 0x00);
+  poke(machine, 0x41A3, 0x01);
+  machine.runFrame();
+  EXPECT_EQ(peek(machine, 0x0200), 0x20) << "位 5 是计数器";
+  EXPECT_EQ(peek(machine, 0x0201), 0) << "读过一次就应答了";
+  EXPECT_FALSE(machine.board().counterIrqPending());
+}
+
+// ---------------------------------------------------------------- KW 的鼠标行中断
+
+/** KW2000 进系统模式，$FF84 起放系统程序的 IRQ 入口地址。 */
+struct KwSystemRig {
+  explicit KwSystemRig(std::uint16_t irqTarget) : machine(syntheticKwBios()) {
+    machine.powerOn();
+    poke(machine, 0x4183, 0xFF);
+    for (unsigned reg = 0; reg < 4; ++reg) poke(machine, static_cast<std::uint16_t>(0x4190 + reg), static_cast<std::uint8_t>(reg));
+    poke(machine, 0x4181, 0x10);
+    poke(machine, 0x41A5, 0x01);
+    poke(machine, 0xFF84, static_cast<std::uint8_t>(irqTarget & 0xFFU));
+    poke(machine, 0xFF85, static_cast<std::uint8_t>(irqTarget >> 8));
+  }
+  BungMachine machine;
+};
+
+TEST(BungMachineKw, TheMouseRaisesItsLineInterruptWhileAProgramOwnsTheIrqEntryAndTheLineMaskIsSet) {
+  KwSystemRig rig(0x9000);
+  BungMachine& machine = rig.machine;
+  poke(machine, 0x41B6, 0x08);
+  moveMouse(machine, 3, 0, 0);
+  machine.runFrame();
+  EXPECT_TRUE(machine.board().mouseLineIrq());
+  EXPECT_EQ(peek(machine, 0x418F) & 0x08, 0x08) << "位 3 是鼠标";
+  machine.runFrame();
+  EXPECT_TRUE(machine.board().mouseLineIrq()) << "保持到程序写 $41B6";
+  poke(machine, 0x41B6, 0x08);
+  EXPECT_FALSE(machine.board().mouseLineIrq());
+  machine.runFrame();
+  EXPECT_FALSE(machine.board().mouseLineIrq()) << "没有新的位移或按键变化";
+  moveMouse(machine, 0, 0, 1);
+  machine.runFrame();
+  EXPECT_TRUE(machine.board().mouseLineIrq()) << "按键变化也算";
+}
+
+TEST(BungMachineKw, TheMouseLineInterruptStaysOffWhileTheBiosOwnsTheIrqEntryOrTheMaskIsZero) {
+  KwSystemRig biosRig(0xE123);
+  BungMachine& bios = biosRig.machine;
+  poke(bios, 0x41B6, 0x08);
+  moveMouse(bios, 3, 0, 0);
+  bios.runFrame();
+  EXPECT_FALSE(bios.board().mouseLineIrq()) << "入口在 $E000 以上是 BIOS 自己的处理程序";
+  KwSystemRig maskedRig(0x9000);
+  BungMachine& masked = maskedRig.machine;
+  moveMouse(masked, 3, 0, 0);
+  masked.runFrame();
+  EXPECT_FALSE(masked.board().mouseLineIrq()) << "$41B6 没有开鼠标线";
+  Rig standard;
+  poke(standard.machine, 0x41B6, 0x08);
+  moveMouse(standard.machine, 3, 0, 0);
+  standard.machine.runFrame();
+  EXPECT_FALSE(standard.machine.board().mouseLineIrq()) << "邦谷博士 PC Jr. 没有这条线";
+}
+
+// ---------------------------------------------------------------- KW 的语音录放器
+
+/** 半个编码位多一点的 CPU 周期数（一个编码位约 72.2 个 CPU 周期）。 */
+constexpr hw::MasterTime VOICE_HALF_BIT_TICKS = BungMachine::CPU_TICKS_PER_CYCLE * 37;
+
+TEST(BungMachineKw, TheVoiceRecorderClockRisesAndFallsOncePerBitAndIsReadOnBitOne) {
+  BungMachine machine(syntheticKwBios());
+  machine.powerOn();
+  poke(machine, 0x41AB, 0x02);
+  EXPECT_EQ(peek(machine, 0x41AB) & 0x02, 0) << "刚开始时钟是低的";
+  machine.run(VOICE_HALF_BIT_TICKS);
+  EXPECT_EQ(peek(machine, 0x41AB) & 0x02, 0x02) << "半个位周期后升起";
+  machine.run(VOICE_HALF_BIT_TICKS);
+  EXPECT_EQ(peek(machine, 0x41AB) & 0x02, 0) << "一个位周期后落下";
+}
+
+TEST(BungMachineKw, RecordingReadsAnAlternatingBitOnBitZeroThatFlipsWhenTheClockFalls) {
+  BungMachine machine(syntheticKwBios());
+  machine.powerOn();
+  poke(machine, 0x41AB, 0x04);
+  machine.run(VOICE_HALF_BIT_TICKS);
+  EXPECT_EQ(peek(machine, 0x41AB) & 0x01, 0);
+  machine.run(VOICE_HALF_BIT_TICKS);
+  EXPECT_EQ(peek(machine, 0x41AB) & 0x01, 0x01) << "时钟落下时翻转：没有麦克风，录到的是交替的位";
+  machine.run(VOICE_HALF_BIT_TICKS * 2);
+  EXPECT_EQ(peek(machine, 0x41AB) & 0x01, 0);
+}
+
+TEST(BungMachineKw, PlaybackPutsASoundOnTheOutputAndItDiesAwayAfterTheModeIsCleared) {
+  BungMachine machine(syntheticKwBios());
+  machine.powerOn();
+  poke(machine, 0x41AB, 0x03);
+  machine.run(BungMachine::CPU_TICKS_PER_CYCLE * 3000);
+  std::vector<float> samples;
+  machine.takeAudio(samples);
+  ASSERT_FALSE(samples.empty());
+  EXPECT_GT(*std::max_element(samples.begin(), samples.end()), 0.01F) << "放音的位全是 1，输出一路上升";
+  poke(machine, 0x41AB, 0x00);
+  machine.run(BungMachine::CPU_TICKS_PER_CYCLE * 200000);
+  samples.clear();
+  machine.takeAudio(samples);
+  ASSERT_FALSE(samples.empty());
+  EXPECT_EQ(samples.back(), 0.0F) << "停止后输出回到静音";
+}
+
+TEST(BungMachineKw, TheOriginalBiosHasNoVoiceRecorder) {
+  Rig rig;
+  poke(rig.machine, 0x41AB, 0x03);
+  rig.machine.run(BungMachine::CPU_TICKS_PER_CYCLE * 3000);
+  EXPECT_EQ(peek(rig.machine, 0x41AB) & 0x02, 0x02) << "读回的是写入值，时钟不动";
+  std::vector<float> samples;
+  rig.machine.takeAudio(samples);
+  ASSERT_FALSE(samples.empty());
+  EXPECT_LE(*std::max_element(samples.begin(), samples.end()), 0.0F);
+}
+
+// ---------------------------------------------------------------- NumLock 与假 Shift
+
+/** 在 NumLock 状态为 numLock 时按下 ArrowUp（可同时按着 Shift），返回键盘队列里排了几个字节。 */
+std::size_t queuedBytesForArrowUp(bool numLock, bool shiftHeld, bool consoleDecoder) {
+  KwSystemRig rig(0x9000);
+  BungMachine& machine = rig.machine;
+  poke(machine, 0xFFED, numLock ? 0x20 : 0x00);
+  if (consoleDecoder) {
+    poke(machine, 0xFF81, 0x18);
+    poke(machine, 0xFF82, 0xFE);
+  }
+  if (shiftHeld) machine.input(hw::KeyInput{"ShiftLeft", true});
+  machine.input(hw::KeyInput{"ArrowUp", true});
+  machine.runFrame();
+  return machine.keyboard().queued();
+}
+
+TEST(BungMachineKw, WithNumLockOnACursorKeyIsSentBetweenAFakeShiftPressAndRelease) {
+  EXPECT_EQ(queuedBytesForArrowUp(true, false, false), 4U) << "Shift 按下、方向键、$F0、Shift 松开";
+}
+
+TEST(BungMachineKw, ACursorKeyIsSentAloneWhenNumLockIsOffShiftIsHeldOrTheConsoleDecoderIsReading) {
+  EXPECT_EQ(queuedBytesForArrowUp(false, false, false), 1U);
+  EXPECT_EQ(queuedBytesForArrowUp(true, true, false), 2U) << "用户自己按着 Shift：Shift 按下加方向键";
+  EXPECT_EQ(queuedBytesForArrowUp(true, false, true), 1U) << "控制台式解码器把假 Shift 当成按住 Shift";
 }
 
 // ---------------------------------------------------------------- 字符页表的窗口

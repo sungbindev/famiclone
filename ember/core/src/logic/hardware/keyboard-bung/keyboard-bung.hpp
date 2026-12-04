@@ -93,6 +93,11 @@ class KeyboardBung final : public contracts::hardware::EventListener {
 
   /** 中断请求变化时调用，参数是新的请求状态。 */
   std::function<void(bool)> requestChanged;
+  /**
+   * 按下或重复一个键时调用，参数是这个键的码集 1 按下码（扩展键加 $80）；返回真且没有 Shift 按着时，
+   * 在这个键前后各发一个左 Shift 的按下与松开码（系统程序开着 NumLock 时光标键要带着 Shift 才是光标键）。
+   */
+  std::function<bool(std::uint8_t)> fakeShiftWanted;
 
   /* 测试与调试用 */
   [[nodiscard]] std::size_t queued() const { return sendQueue_.size(); }

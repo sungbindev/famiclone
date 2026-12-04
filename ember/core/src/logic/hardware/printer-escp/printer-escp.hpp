@@ -102,6 +102,8 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
 
   /** 是否有一页正在画（收到过数据或 ESC @ 而没有输出）。 */
   [[nodiscard]] bool pageOpen() const { return pageOpen_; }
+  /** 打开后回车同时下移一个行距（有的驱动程序不发换行，靠回车让纸前进），复位不改它。 */
+  void setAutoLineFeed(bool on) { autoLineFeed_ = on; }
 
  private:
   /** 数据流的状态。 */
@@ -167,6 +169,7 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
   bool resetLine_{false};
 
   bool pageOpen_{false};
+  bool autoLineFeed_{false};
   bool hasInk_{false};
   std::uint64_t pagesOutput_{0};
   /** 页面位图：每行 PAGE_WIDTH / 8 字节，高位在左，1 表示黑点；没有页时为空。 */

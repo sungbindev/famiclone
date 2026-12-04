@@ -132,6 +132,30 @@ TEST(PrinterEscp, ANinePinPrinterCountsLineSpacingInTwoHundredSixteenthsOfAnInch
   EXPECT_TRUE(ink(page, LEFT, TOP + 80));
 }
 
+TEST(PrinterEscp, WithAutoLineFeedTheCarriageReturnAlsoMovesThePaperUpOneLine) {
+  Bench bench;
+  bench.printer.setAutoLineFeed(true);
+  bench.reset();
+  bench.send({0x1B, '3', 24});  /* 行距 24/216 英寸 = 80 像素 */
+  bench.dot();
+  bench.send({0x0D});
+  bench.dot();
+  const hw::PrintedPage& page = bench.firstPage();
+  EXPECT_TRUE(ink(page, LEFT, TOP));
+  EXPECT_TRUE(ink(page, LEFT, TOP + 80));
+}
+
+TEST(PrinterEscp, WithoutAutoLineFeedTheCarriageReturnOnlyMovesThePrintHeadBack) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, '3', 24});
+  bench.dot();
+  bench.send({0x0D});
+  bench.dot();
+  const hw::PrintedPage& page = bench.firstPage();
+  EXPECT_FALSE(ink(page, LEFT, TOP + 80));
+}
+
 TEST(PrinterEscp, ABlankPageIsNotOutput) {
   Bench bench;
   bench.reset();

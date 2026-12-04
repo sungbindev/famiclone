@@ -263,6 +263,7 @@ void PrinterEscp::processControl(std::uint8_t value) {
       closePage();
       break;
     case CHAR_CR:
+      if (autoLineFeed_) advance(pen_.lineSpace);
       pen_.x = 0;
       break;
     case CHAR_ESC:

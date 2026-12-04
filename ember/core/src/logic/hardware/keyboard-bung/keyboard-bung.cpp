@@ -266,9 +266,15 @@ void KeyboardBung::onEvent(hw::MasterTime /*when*/, std::uint32_t /*tag*/) {
 void KeyboardBung::reportKey(std::uint8_t keyCode, KeyEvent event) {
   const std::uint8_t code = SET1_TO_SET2[keyCode & 0x7FU];
   if (code == 0) return;
+  const bool fakeShift = event != KeyEvent::Up && fakeShiftWanted && fakeShiftWanted(keyCode) && !current_[KEY_LEFT_SHIFT] && !current_[KEY_RIGHT_SHIFT];
+  if (fakeShift) push(SET1_TO_SET2[KEY_LEFT_SHIFT]);
   if (event == KeyEvent::Hold) push(code);
   if (event != KeyEvent::Down) push(RELEASE_PREFIX);
   push(code);
+  if (fakeShift) {
+    push(RELEASE_PREFIX);
+    push(SET1_TO_SET2[KEY_LEFT_SHIFT]);
+  }
   setRequest(true);
   if (event != KeyEvent::Hold) holdTime_[keyCode] = 0;
   settle();

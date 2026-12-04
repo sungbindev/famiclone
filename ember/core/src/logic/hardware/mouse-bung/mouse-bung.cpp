@@ -42,6 +42,8 @@ MouseBung::Report MouseBung::take() {
   return Report{static_cast<std::int8_t>(taken.dx), static_cast<std::int8_t>(taken.dy), buttons_};
 }
 
+bool MouseBung::hasActivity(std::uint8_t lastButtons) const { return motion_.x() != 0 || motion_.y() != 0 || buttons_ != lastButtons; }
+
 /* 第 0 个字节放左右键与两个位移的高两位，后两个字节放位移的低 6 位。 */
 std::array<std::uint8_t, MouseBung::REPORT_BYTES> MouseBung::encode(const Report& report) {
   const auto dx = static_cast<std::uint8_t>(report.dx);

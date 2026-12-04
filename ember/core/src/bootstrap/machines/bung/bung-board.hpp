@@ -66,9 +66,11 @@
 #include <functional>
 #include <vector>
 
+#include "bootstrap/hardware/voice-mixer.hpp"
 #include "bootstrap/machines/common/fdc-port-bridge.hpp"
 #include "contracts/hardware/bus-device.hpp"
 #include "contracts/hardware/floppy-drive.hpp"
+#include "contracts/hardware/parallel-port.hpp"
 #include "contracts/hardware/irq-line.hpp"
 #include "contracts/hardware/mapper-circuit.hpp"
 #include "contracts/hardware/scheduler.hpp"
@@ -134,6 +136,7 @@ class BungBoard final : public contracts::hardware::EventListener {
    * @param keyboard AT 键盘接口。
    * @param mouse 鼠标。
    * @param chips 软盘游戏用的 mapper 芯片。
+   * @param printer 并口上的打印机，为空时并口没有接打印机。
    * @param readInternalRam 读 CPU 内部 RAM（$0000-$07FF）
    *   的一个字节：软盘游戏的装载程序在那里留下标记。
    * @param lineTicks 一个 PPU 行占的主时钟周期数。
@@ -142,7 +145,7 @@ class BungBoard final : public contracts::hardware::EventListener {
    */
   BungBoard(std::vector<std::uint8_t> rom, contracts::hardware::Scheduler& scheduler, contracts::hardware::IrqLine& irq, logic::hardware::Ppu2c02& ppu,
             logic::hardware::FdcUpd765& fdc, contracts::hardware::FloppyDrive& drive, logic::hardware::SpeechLpc& speech, logic::hardware::KeyboardBung& keyboard,
-            logic::hardware::MouseBung& mouse, GameChips chips, std::function<std::uint8_t(std::uint16_t)> readInternalRam, contracts::hardware::MasterTime lineTicks,
+            logic::hardware::MouseBung& mouse, GameChips chips, contracts::hardware::ParallelPort* printer, std::function<std::uint8_t(std::uint16_t)> readInternalRam, contracts::hardware::MasterTime lineTicks,
             contracts::hardware::MasterTime cpuCycleTicks);
 
   BungBoard(const BungBoard&) = delete;
@@ -203,6 +206,10 @@ class BungBoard final : public contracts::hardware::EventListener {
   /** 周期计数器现在的值。 */
   [[nodiscard]] std::uint16_t counterValue() const;
   [[nodiscard]] bool counterIrqPending() const { return counterIrqPending_; }
+  [[nodiscard]] bool lineIrqPending() const { return lineIrqPending_; }
+  [[nodiscard]] bool mouseLineIrq() const { return mouseLineIrq_; }
+  /** 把录放器上次混音之后到现在的输出混进 samples（主机取声音时调用）。 */
+  void mixVoiceInto(std::vector<float>& samples);
   /** $8000-$FFFF 现在读到的字节（不产生副作用）。 */
   [[nodiscard]] std::uint8_t peekProgram(std::uint16_t address) const;
 
@@ -362,6 +369,29 @@ class BungBoard final : public contracts::hardware::EventListener {
   void materializeCounter();
   /** 计数器的状态变了（值、允许位或模式）：先把走过的时间折进计数，再重新登记到点的事件。 */
   void rearmCounter();
+  /** 现在这个时刻所在的帧的起点与扫描线序号（按帧时钟推算）。 */
+  [[nodiscard]] contracts::hardware::MasterTime frameStartAt(contracts::hardware::MasterTime now) const;
+  [[nodiscard]] int scanlineAt(contracts::hardware::MasterTime now) const;
+  /** 行计数器的状态变了（模式、允许位）：重新登记下一条扫描线的事件。 */
+  void rearmLineClock();
+  /** 鼠标的行中断是否开着：KW 的 $41B6 开了鼠标线，且系统程序把 IRQ 入口接到了自己的处理程序。 */
+  [[nodiscard]] bool mouseLineArmed() const;
+  /** 每帧一次，在取走鼠标位移之前：有位移或按键变化就置鼠标的行中断。 */
+  void mouseLineClock();
+  /** NumLock 开着（系统程序自己的 Shift 标志字节 $FFED 位 5）时，光标、编辑这一组扩展键要带假 Shift。 */
+  [[nodiscard]] bool numLockFakeShiftWanted(std::uint8_t key) const;
+
+  // ---- KW 的语音录放器（$41AB）
+  /** 一个编码位占的 CPU 周期数（24576 位/秒）与滤波的步长、限幅。 */
+  static constexpr double VOICE_CPU_CYCLES_PER_BIT = 72.1618;
+  static constexpr std::int32_t VOICE_STEP = 80;
+  static constexpr std::int32_t VOICE_LIMIT = 4000;
+  /** 写 $41AB：位 2 录音、位 1 放音，位 0 是放音时送出的位。 */
+  void voiceWrite(std::uint8_t value);
+  /** 按时间把时钟与输出推进到 now。 */
+  void voiceAdvance(contracts::hardware::MasterTime now);
+  /** 一个编码位：放音时按 direction 上下一步，停止后以 0 让输出慢慢回到静音；电平变化记进混音器。 */
+  void voiceStep(std::int32_t direction, double when);
 
   // ---- 帧时钟里做的事
   void frameSync();
@@ -395,11 +425,13 @@ class BungBoard final : public contracts::hardware::EventListener {
   static constexpr std::uint8_t MACHINE_MMC3 = 3;
   static constexpr std::uint32_t TAG_FRAME = 0;
   static constexpr std::uint32_t TAG_COUNTER = 1;
+  static constexpr std::uint32_t TAG_LINE = 2;
 
   contracts::hardware::Scheduler& scheduler_;
   contracts::hardware::IrqLine& irq_;
   contracts::hardware::SignalSource counterSource_;
   contracts::hardware::SignalSource keyboardSource_;
+  contracts::hardware::SignalSource mouseSource_;
   logic::hardware::Ppu2c02& ppu_;
   FdcPortBridge floppy_;
   contracts::hardware::FloppyDrive& drive_;
@@ -407,6 +439,10 @@ class BungBoard final : public contracts::hardware::EventListener {
   logic::hardware::KeyboardBung& keyboard_;
   logic::hardware::MouseBung& mouse_;
   GameChips chips_;
+  contracts::hardware::ParallelPort* printer_;
+  /** 并口的数据寄存器（$4184）与控制寄存器（$4186，位 0 是选通）。 */
+  std::uint8_t lptData_{0};
+  std::uint8_t lptControl_{0};
   std::function<std::uint8_t(std::uint16_t)> readInternalRam_;
   contracts::hardware::MasterTime lineTicks_;
   contracts::hardware::MasterTime cpuCycleTicks_;
@@ -475,6 +511,30 @@ class BungBoard final : public contracts::hardware::EventListener {
   bool counterDown_{false};
   contracts::hardware::EventId counterEvent_{contracts::hardware::NO_EVENT};
 
+  // 行计数器（$4182 位 1-0 为 1）：按可见行数，8 位计数回零时发 IRQ，保持到程序写 $41A3 为 0
+  std::uint8_t lineCounter_{0};
+  int lastIrqScanline_{-2};
+  bool lineIrqPending_{false};
+  contracts::hardware::EventId lineEvent_{contracts::hardware::NO_EVENT};
+
+  // 鼠标的行中断（$418F 位 3）：有位移或按键变化时置位，程序写 $41B6 应答
+  bool mouseLineIrq_{false};
+  std::uint8_t lastMouseButtons_{0};
+
+  // KW 的语音录放器：0 空闲、1 放音、2 录音；时钟每半个位周期翻转一次
+  hardware::VoiceMixer voiceMixer_;
+  std::uint8_t voiceMode_{0};
+  bool voiceClock_{false};
+  std::uint8_t voiceInBit_{0};
+  std::uint8_t voiceOutBit_{0};
+  double voiceBitTicks_{0};
+  double voiceNextEdge_{0};
+  double voiceNextDecay_{0};
+  std::int32_t voiceLevel_{0};
+  std::int32_t voiceLowPass1_{0};
+  std::int32_t voiceLowPass2_{0};
+  std::int32_t voiceDcLevel_{0};
+  std::int16_t voiceLastOutput_{0};
   contracts::hardware::EventId frameEvent_{contracts::hardware::NO_EVENT};
   contracts::hardware::MasterTime nextFrameTime_{0};
 };

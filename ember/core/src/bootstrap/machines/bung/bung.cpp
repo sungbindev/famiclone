@@ -22,6 +22,7 @@
 #include <variant>
 
 #include "contracts/hardware/hardware-error.hpp"
+#include "bootstrap/hardware/peripheral-timing.hpp"
 #include "shared/errors/core-error.hpp"
 
 namespace ember::bootstrap {
@@ -51,7 +52,7 @@ std::size_t paletteSlot(std::uint32_t address) {
 
 /* ---------------------------------------------------------------- 装配 */
 
-BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive)
+BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, hw::PrinterOutput* printerOutput)
     : cartridgeIrq_(irq_),
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
@@ -72,7 +73,8 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       mmc1_(scheduler_, CPU_TICKS_PER_CYCLE),
       mmc2_(logic::hardware::mapper_chips::Mmc2::Model::Mmc2),
       mmc3_(irq_),
-      board_(std::move(bios), scheduler_, irq_, ppu_, fdc_.controller(), *floppy_, speech_.chip(), keyboard_, mouse_, BungBoard::GameChips{mmc1_, mmc2_, mmc3_},
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, hardware::printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
+      board_(std::move(bios), scheduler_, irq_, ppu_, fdc_.controller(), *floppy_, speech_.chip(), keyboard_, mouse_, BungBoard::GameChips{mmc1_, mmc2_, mmc3_}, printer_.get(),
              [this](std::uint16_t address) { return ram_.read(address); }, static_cast<hw::MasterTime>(logic::hardware::Ppu2c02::DOTS_PER_SCANLINE) * PPU_TICKS_PER_DOT, CPU_TICKS_PER_CYCLE),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
@@ -89,6 +91,8 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
   ppuBus_.mount(0x0000, 0x3EFF, board_.videoSide());
 
   pad_.port(0).plug(&joypad_);
+  /* 驱动程序不发换行，把行距调成一行点阵，靠回车让纸前进。 */
+  if (printer_ != nullptr) printer_->setAutoLineFeed(true);
   floppy_->attach(this, floppyActivity == nullptr ? std::function<void(bool)>() : [floppyActivity](bool on) { floppyActivity->motorChanged(0, on); });
 }
 
@@ -107,6 +111,7 @@ void BungMachine::powerOn() {
   mouseMotion_.reset();
   fdc_.reset(true);
   speech_.reset(true);
+  if (printer_ != nullptr) printer_->reset();
   apu_.reset(true);
   dma_.reset(true);
   ppu_.reset(true);
@@ -134,6 +139,7 @@ void BungMachine::softReset() {
   dma_.reset(false);
   ppu_.reset(false);
   board_.reset(false);
+  if (printer_ != nullptr) printer_->reset();
   board_.startFrameClock();
   cpu_.reset(false);
   debug_.clearStopState();
@@ -171,6 +177,7 @@ void BungMachine::takeAudio(std::vector<float>& samples) {
   if (poweredOn_) apu_.catchUp(scheduler_.now());
   apu_.takeAudio(samples);
   speech_.mixInto(samples);
+  board_.mixVoiceInto(samples);
 }
 
 void BungMachine::setButtons(unsigned port, std::uint8_t buttons) {

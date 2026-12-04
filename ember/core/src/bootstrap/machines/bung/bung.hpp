@@ -53,6 +53,7 @@
 #include "logic/hardware/mouse-bung/mouse-bung.hpp"
 #include "logic/hardware/pad-2a03/pad-2a03.hpp"
 #include "logic/hardware/ppu-2c02/ppu-2c02.hpp"
+#include "logic/hardware/printer-escp/printer-escp.hpp"
 #include "logic/hardware/ram/ram-block.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
 #include "logic/hardware/speech-lpc/speech-lpc.hpp"
@@ -80,10 +81,11 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
    * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，
    *   主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
+   * @param printerOutput 打印机输出的页交给它，必须活到主机销毁；为空时并口不接打印机。
    * @throws shared::CoreError hardware.invalidArgument：BIOS 大小不对。
    */
   explicit BungMachine(std::vector<std::uint8_t> bios, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
-                       std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr);
+                       std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::PrinterOutput* printerOutput = nullptr);
   ~BungMachine() override;
 
   BungMachine(const BungMachine&) = delete;
@@ -115,6 +117,7 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   contracts::hardware::MachineDebugger* debugger() override { return this; }
   [[nodiscard]] unsigned floppyDriveCount() const override { return 1; }
   contracts::hardware::FloppyDrive* floppyDrive(unsigned index) override { return index == 0 ? floppy_.get() : nullptr; }
+  contracts::hardware::PrinterControl* printer() override { return printer_.get(); }
 
   /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
@@ -211,6 +214,8 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   logic::hardware::mapper_chips::Mmc1 mmc1_;
   logic::hardware::mapper_chips::Mmc2 mmc2_;
   logic::hardware::mapper_chips::Mmc3 mmc3_;
+  /** 并口打印机（有输出口时才有），必须在主板之前创建。 */
+  std::unique_ptr<logic::hardware::PrinterEscp> printer_;
   BungBoard board_;
   logic::hardware::Cpu6502 cpu_;
   /** 断点、记录、代码数据标记与反汇编。 */

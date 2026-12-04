@@ -73,6 +73,7 @@ TEST(MediaRules, ParsesStatusesAndIgnoresBadShapes) {
   EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "done"}}}}), PrinterMode::Done);
   EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "printing"}}}}), PrinterMode::Printing);
   EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "idle"}}}}), PrinterMode::Idle);
+  EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "idle"}, {"model", "none"}}}}), PrinterMode::Detached);
 }
 
 TEST(MediaRules, FloppyTexts) {
@@ -94,6 +95,13 @@ TEST(MediaRules, TapeAndPrinterTexts) {
   EXPECT_EQ(logic::printerStateText(std::nullopt), "空闲");
   EXPECT_EQ(logic::printerStateText(PrinterMode::Printing), "打印中");
   EXPECT_EQ(logic::printerStateText(PrinterMode::Done), "打印完成");
+  EXPECT_EQ(logic::printerStateText(PrinterMode::Detached), "未接");
+  EXPECT_EQ(logic::printerChoiceText("none"), "不接打印机");
+  EXPECT_EQ(logic::printerChoiceText("pins9"), "9 针打印机");
+  EXPECT_EQ(logic::printerChoiceText("pins24"), "24 针打印机");
+  EXPECT_EQ(logic::printerTitleText("none", PrinterMode::Detached), "打印机：未接");
+  EXPECT_EQ(logic::printerTitleText("pins9", PrinterMode::Idle), "打印机：9 针（空闲）");
+  EXPECT_EQ(logic::printerTitleText("pins24", PrinterMode::Printing), "打印机：24 针（打印中）");
   EXPECT_EQ(logic::tapeNameText(std::nullopt), "空");
   EXPECT_EQ(logic::tapeStateText(std::nullopt), "无磁带");
   EXPECT_EQ(logic::tapePositionText(std::nullopt), "—");
@@ -297,6 +305,27 @@ TEST(MediaController, FailedOperationsAreReportedByNotification) {
   f.fail("media.floppyEject", "写回失败");
   f.controller.ejectFloppy(0);
   EXPECT_EQ(f.shell.notices.back().first, "取出软盘失败：写回失败");
+}
+
+TEST(MediaController, ChoosingAPrinterSavesItAndTellsTheCore) {
+  MediaFixture f;
+  f.attach();
+  EXPECT_EQ(f.controller.printerModel(), "none");
+  f.controller.setPrinterModel("pins24");
+  EXPECT_EQ(f.state.get().layout.printerModel, "pins24") << "保存到界面状态，下次启动沿用";
+  ASSERT_NE(f.last("media.printerSetModel"), nullptr);
+  EXPECT_EQ(f.last("media.printerSetModel")->params, (json{{"model", "pins24"}}));
+}
+
+TEST(MediaController, TheSavedPrinterIsSentWhenTheCoreStartsRunning) {
+  MediaFixture f;
+  shared::ShellLayout layout = f.state.get().layout;
+  layout.printerModel = "pins9";
+  f.state.updateLayout(layout);
+  f.attach();
+  f.core.setState(contracts::CoreState::Running);
+  ASSERT_NE(f.last("media.printerSetModel"), nullptr);
+  EXPECT_EQ(f.last("media.printerSetModel")->params, (json{{"model", "pins9"}}));
 }
 
 TEST(MediaController, TapeOperationsSendTheirRequests) {

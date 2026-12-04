@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "contracts/shell/shell-model.hpp"
+#include "rujian/ui/context-menu.hpp"
 #include "rujian/ui/notification.hpp"
 #include "rujian/ui/root.hpp"
 #include "rujian/ui/status-bar.hpp"
@@ -81,6 +82,8 @@ class ShellView final : public contracts::ShellNotifier {
   void scheduleRefresh();
   void rebuildMenus();
   void rebuildStatusBar();
+  /** 状态项弹出菜单（如打印机图标）：在状态项上方弹出，选中的项交给模型。 */
+  void openStatusMenu(const std::string& itemId, const rujian::ui::Rect& anchor);
   /** 状态项动画换帧：定时器到点时调用。 */
   void advanceStatusAnim();
   void rebuildTitleBarItems();
@@ -94,6 +97,8 @@ class ShellView final : public contracts::ShellNotifier {
   std::unique_ptr<rujian::ui::NotificationCenter> center_;
   std::unique_ptr<rujian::ui::Tooltip> tooltip_;
   rujian::ui::MenuBar* menuBar_{nullptr};
+  /** 状态项的弹出菜单（看不见的控件，挂在主窗口内容上）。 */
+  rujian::ui::ContextMenu* statusMenu_{nullptr};
   std::map<std::string, WidgetFactory> panelFactories_;
   std::function<void()> focusScreen_;
   /** 系统栏左侧的面板按钮（点它们不算点在面板之外）。 */

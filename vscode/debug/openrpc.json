@@ -6780,6 +6780,49 @@
       ]
     },
     {
+      "name": "media.printerSetModel",
+      "summary": "选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效",
+      "description": "选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效；不接时主机的并口上没有打印机，插在手柄插座上的打印机状态线也不占用手柄口。选择由外壳保存，启动时再送来；核心默认不接。",
+      "tags": [
+        {
+          "name": "media"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "model",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "none 不接，pins9 9 针，pins24 24 针",
+            "enum": [
+              "none",
+              "pins9",
+              "pins24"
+            ]
+          },
+          "description": "none 不接，pins9 9 针，pins24 24 针"
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "$ref": "#/components/schemas/media.PrinterStatus"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": []
+    },
+    {
       "name": "media.tapeLoad",
       "summary": "把声音文件放进磁带机当磁带（解码由核心内置的 FFmpeg 库完成，m4a、mp3、wav 等都可以），位置回到开头，替换已有的磁带",
       "description": "把声音文件放进磁带机当磁带（解码由核心内置的 FFmpeg 库完成，m4a、mp3、wav 等都可以），位置回到开头，替换已有的磁带；磁带机与主机无关，没有主机、没有通电时也可以载入；磁带机播放或录音时不能载入。播放时磁带的声音（立体声取左声道，单声道取唯一的声道）经主机的声音输出播放；单声道文件整路是数据线，立体声文件右声道是数据线。",
@@ -7615,6 +7658,13 @@
             "colorSwitchOn": {
               "type": "boolean",
               "description": "彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true"
+            },
+            "padOccupants": {
+              "type": "array",
+              "description": "现在被设备占用的手柄口（这些口的手柄不起作用），变化时发 stateChanged（reason 为 inputChanged）；没有主机时为空",
+              "items": {
+                "$ref": "#/components/schemas/runtime.PadOccupant"
+              }
             }
           },
           "required": [
@@ -7626,7 +7676,8 @@
             "maxSpeed",
             "mouse",
             "colorSwitch",
-            "colorSwitchOn"
+            "colorSwitchOn",
+            "padOccupants"
           ],
           "additionalProperties": false
         }
@@ -9855,13 +9906,23 @@
           "directory": {
             "type": "string",
             "description": "图片保存的目录（首选项“打印机”里设置的位置，留空时是用户数据目录下的 printer-output）"
+          },
+          "model": {
+            "type": "string",
+            "description": "用户选的打印机：none 不接打印机（默认），pins9 9 针打印机，pins24 24 针打印机；所有机型共用",
+            "enum": [
+              "none",
+              "pins9",
+              "pins24"
+            ]
           }
         },
         "required": [
           "state",
           "hasContent",
           "pages",
-          "directory"
+          "directory",
+          "model"
         ],
         "additionalProperties": false
       },
@@ -10295,6 +10356,31 @@
         "required": [
           "power",
           "mode"
+        ],
+        "additionalProperties": false
+      },
+      "runtime.PadOccupant": {
+        "type": "object",
+        "description": "一个被设备占用的手柄口：设备插在这个手柄插座上并且接通，读数取代了手柄。",
+        "properties": {
+          "pad": {
+            "type": "integer",
+            "description": "手柄口编号：0 是手柄 1，1 是手柄 2",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "device": {
+            "type": "string",
+            "description": "占用它的设备：printer 打印机，mouse 鼠标",
+            "enum": [
+              "printer",
+              "mouse"
+            ]
+          }
+        },
+        "required": [
+          "pad",
+          "device"
         ],
         "additionalProperties": false
       },

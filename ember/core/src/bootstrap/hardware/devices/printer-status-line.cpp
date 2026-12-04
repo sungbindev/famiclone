@@ -11,6 +11,7 @@
 
 #include "bootstrap/hardware/devices/printer-status-line.hpp"
 
+#include <optional>
 #include <string_view>
 
 #include "bootstrap/hardware/devices/declaration.hpp"
@@ -83,6 +84,11 @@ class PrinterStatusLineDevice final : public hw::PortDevice {
   hw::BusRead read(std::uint16_t address) override {
     if (address != address_) return hw::releaseBus();
     return (level(port_, signal_) != invert_) ? hw::driveBus(mask_, mask_) : hw::releaseBus();
+  }
+
+  /** 状态线插在手柄插座上：接了打印机时占用这个插座，不接时插座上的手柄照常工作。 */
+  [[nodiscard]] std::optional<hw::PadSocket> padSocket() const override {
+    return hw::PadSocket{address_ == PORT_4017_ADDRESS ? 1U : 0U, hw::PadOccupant::Printer, port_.attached()};
   }
 
  private:

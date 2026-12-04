@@ -265,7 +265,7 @@ std::vector<contracts::ShellStatusItemModel> ShellController::statusItems(bool a
     if (item.alignEnd != alignEnd || !item.view) continue;
     const auto view = item.view();
     if (!view) continue;
-    result.push_back({item.id, view->text, view->title, view->tone, static_cast<bool>(item.click), view->secondary, view->icons});
+    result.push_back({item.id, view->text, view->title, view->tone, static_cast<bool>(item.click) || static_cast<bool>(item.menu), view->secondary, view->icons, static_cast<bool>(item.menu)});
   }
   return result;
 }
@@ -283,6 +283,38 @@ std::vector<contracts::ShellTitleBarItemModel> ShellController::titleBarItems() 
 void ShellController::clickStatusItem(const std::string& itemId) {
   for (const auto& item : registry_.statusItems) {
     if (item.id == itemId && item.click) item.click(*this);
+  }
+}
+
+std::vector<contracts::ShellMenuEntry> ShellController::statusItemMenu(const std::string& itemId) {
+  std::vector<contracts::ShellMenuEntry> result;
+  for (const auto& item : registry_.statusItems) {
+    if (item.id != itemId || !item.menu) continue;
+    for (const auto& sub : item.menu()) {
+      contracts::ShellMenuEntry entry;
+      entry.id = sub.id;
+      entry.label = sub.label;
+      entry.hint = sub.hint;
+      entry.disabled = sub.disabled;
+      entry.separatorBefore = sub.separatorBefore;
+      if (sub.checked.has_value()) {
+        entry.checked = *sub.checked;
+        entry.radio = true;
+      }
+      result.push_back(std::move(entry));
+    }
+  }
+  return result;
+}
+
+void ShellController::selectStatusMenuItem(const std::string& itemId, const std::string& entryId) {
+  for (const auto& item : registry_.statusItems) {
+    if (item.id != itemId || !item.menu) continue;
+    for (const auto& entry : item.menu()) {
+      if (entry.id != entryId) continue;
+      if (!entry.disabled && entry.run) entry.run(*this);
+      return;
+    }
   }
 }
 

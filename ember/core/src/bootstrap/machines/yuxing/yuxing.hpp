@@ -106,6 +106,7 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
   [[nodiscard]] bool keyboardIsMachineInput() const override { return true; }
   /** 裕兴的鼠标接在手柄口的信号线上，属于机器。 */
   [[nodiscard]] bool hasMouse() const override { return true; }
+  [[nodiscard]] std::vector<contracts::hardware::PadOccupancy> padOccupancies() const override { return inputPort_.occupancies(); }
   [[nodiscard]] contracts::hardware::CpuRegisters cpuRegisters() const override { return cpu_.registers(); }
   [[nodiscard]] const contracts::hardware::Clock& clock() const override { return scheduler_; }
   contracts::hardware::CartridgeSlot& cartridgeSlot() override { return slot_; }

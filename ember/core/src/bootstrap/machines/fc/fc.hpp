@@ -113,6 +113,7 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   [[nodiscard]] bool keyboardIsMachineInput() const override { return familyKeyboardConnected_ || declaredKeyboard_; }
   /** 卡带声明了鼠标时主机带鼠标。 */
   [[nodiscard]] bool hasMouse() const override { return declaredMouse_; }
+  [[nodiscard]] std::vector<contracts::hardware::PadOccupancy> padOccupancies() const override { return inputPort_.occupancies(); }
   /** 卡带声明的设备用到的打印机的控制；没有声明这类设备时为空。 */
   contracts::hardware::PrinterControl* printer() override;
   void applyCartridgeHardware(const contracts::hardware::CartridgeHardware& hardware) override;
@@ -224,8 +225,6 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   bool declaredKeyboard_{false};
   bool declaredMouse_{false};
   std::vector<std::unique_ptr<contracts::hardware::PortDevice>> portDevices_;
-  /** 卡带声明的输入口设备接到输入口时的合并方式，与 portDevices_ 一一对应。 */
-  std::vector<hardware::InputPortLayer> declaredLayers_;
   std::vector<std::unique_ptr<contracts::hardware::CartridgeDevice>> busDevices_;
   std::vector<std::pair<std::string, contracts::hardware::CartridgeDevice*>> deviceIds_;
 };

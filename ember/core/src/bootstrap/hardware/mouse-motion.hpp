@@ -53,4 +53,16 @@ class MouseMotion {
   double remainderY_{0};
 };
 
+/**
+ * 按鼠标事件记下插在手柄插座上的鼠标是否接通：界面捕获鼠标后才送移动与按键，放开时送 Leave；
+ * 滚轮不改变接通状态。
+ */
+inline void noteConnection(const contracts::hardware::MouseInput& input, bool& connected) {
+  if (input.kind == contracts::hardware::MouseKind::Leave) {
+    connected = false;
+  } else if (input.kind != contracts::hardware::MouseKind::Wheel) {
+    connected = true;
+  }
+}
+
 }  // namespace ember::bootstrap::hardware

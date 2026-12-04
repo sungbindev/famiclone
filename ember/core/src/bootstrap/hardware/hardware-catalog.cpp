@@ -33,12 +33,11 @@ namespace hw = contracts::hardware;
 
 namespace {
 
-/** 设备的特性：键盘、插在手柄插座上的鼠标与打印机状态线、用到打印机的并口设备、其他。 */
-constexpr hw::DeviceTraits KEYBOARD{true, false, false, false};
-constexpr hw::DeviceTraits MOUSE{false, true, false, true};
-constexpr hw::DeviceTraits PRINTER_STATUS{false, false, true, true};
-constexpr hw::DeviceTraits PRINTER{false, false, true, false};
-constexpr hw::DeviceTraits PLAIN{false, false, false, false};
+/** 设备的特性：键盘、鼠标、用到打印机的设备（并口与状态线）、其他；插在手柄插座上的设备由它自己的 padSocket() 给出。 */
+constexpr hw::DeviceTraits KEYBOARD{true, false, false};
+constexpr hw::DeviceTraits MOUSE{false, true, false};
+constexpr hw::DeviceTraits PRINTER{false, false, true};
+constexpr hw::DeviceTraits PLAIN{false, false, false};
 
 /** 输入口设备的登记表项：类型名、特性、声明检查、创建。 */
 struct PortEntry {
@@ -64,7 +63,7 @@ constexpr PortEntry PORT_ENTRIES[] = {
     {"keyboard-xt", KEYBOARD, checkKeyboardXt, createKeyboardXt},
     {"mouse-subor24", MOUSE, checkMouseSubor24, createMouseSubor24},
     {"mouse-ps2", MOUSE, checkMousePs2, createMousePs2},
-    {"printer-status-line", PRINTER_STATUS, checkPrinterStatusLine, createPrinterStatusLine},
+    {"printer-status-line", PRINTER, checkPrinterStatusLine, createPrinterStatusLine},
 };
 
 /** 卡带地址范围内的设备登记表。 */

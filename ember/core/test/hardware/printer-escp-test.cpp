@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：printer-escp-test.cpp
- * 说明：虚拟针式打印机的测试：ESC @ 开始一页、9 针与 24 针位图的画点位置、ESC L、行距与进纸、回车与打印头回左端、各种输出时机（FF、复位线、复位、超时、写满一页、立即输出）、空白页不输出、未知命令被忽略、状态线。
+ * 说明：虚拟针式打印机的测试：ESC @ 开始一页、9 针与 24 针位图的画点位置、ESC L、行距与进纸、回车与打印头回左端、各种输出时机（FF、复位线、复位、超时、写满一页、立即输出）、空白页不输出、未知命令被忽略、状态线、不接打印机、9 针机不认 24 针密度、24 针机的行距单位。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
@@ -28,7 +28,10 @@ constexpr hw::MasterTime TIMEOUT = 1000000;
 class RecordingOutput final : public hw::PrinterOutput {
  public:
   void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
+  [[nodiscard]] hw::PrinterModel model() const override { return chosen; }
   std::vector<hw::PrintedPage> pages;
+  /** 用户选的打印机；多数用例用 9 针，行距以 1/216 英寸计。 */
+  hw::PrinterModel chosen{hw::PrinterModel::NinePin};
 };
 
 /** 页上的一个点是不是黑的。 */
@@ -72,6 +75,40 @@ TEST(PrinterEscp, StatusLinesShowAnOnlinePrinterWithPaper) {
   EXPECT_TRUE(bench.printer.busyN());
 }
 
+TEST(PrinterEscp, WithoutAPrinterTheStatusLinesShowNoPaperAndDataIsIgnored) {
+  Bench bench;
+  bench.output.chosen = hw::PrinterModel::None;
+  EXPECT_FALSE(bench.printer.attached());
+  EXPECT_TRUE(bench.printer.paperOut());
+  EXPECT_FALSE(bench.printer.busyN());
+  bench.send({0x1B, '*', 0, 1, 0, 0x80});
+  bench.printer.setReset(true);
+  EXPECT_FALSE(bench.printer.pageOpen());
+  EXPECT_FALSE(bench.printer.pageHasContent());
+  EXPECT_TRUE(bench.output.pages.empty());
+}
+
+TEST(PrinterEscp, ANinePinPrinterIgnoresTwentyFourPinDensities) {
+  Bench bench;
+  bench.reset();
+  /* ESC * 32 被忽略，后面的字节当作普通数据，不画点。 */
+  bench.send({0x1B, '*', 32, 1, 0, 0x80, 0x01, 0x80});
+  EXPECT_FALSE(bench.printer.pageHasContent());
+}
+
+TEST(PrinterEscp, ATwentyFourPinPrinterCountsLineSpacingInOneHundredEightiethsOfAnInch) {
+  Bench bench;
+  bench.output.chosen = hw::PrinterModel::TwentyFourPin;
+  bench.reset();
+  bench.send({0x1B, '*', 0, 1, 0, 0x80});  // 密度 0：纵向 72 点/英寸
+  bench.send({0x1B, '3', 30});             // 行距 30/180 英寸 = 12 个点
+  bench.send({0x0A});
+  bench.send({0x1B, '*', 0, 1, 0, 0x80});
+  bench.send({0x0C});
+  const hw::PrintedPage& page = bench.output.pages.at(0);
+  EXPECT_TRUE(ink(page, LEFT, TOP + 12));
+}
+
 TEST(PrinterEscp, ABlankPageIsNotOutput) {
   Bench bench;
   bench.reset();
@@ -104,6 +141,7 @@ TEST(PrinterEscp, NineNeedleBitmapDrawsColumnsAtTheMarginsAndIsOutputOnFormFeed)
 
 TEST(PrinterEscp, TwentyFourNeedleBitmapUsesThreeBytesPerColumn) {
   Bench bench;
+  bench.output.chosen = hw::PrinterModel::TwentyFourPin;
   bench.reset();
   // ESC * 32 n=1：一列 3 个字节，从上到下 24 个点。
   bench.send({0x1B, '*', 32, 1, 0, 0x80, 0x01, 0x80});

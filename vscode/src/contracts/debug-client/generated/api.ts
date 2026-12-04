@@ -559,6 +559,8 @@ export interface MediaPrinterStatus {
   lastFile?: string;
   /** 图片保存的目录（首选项“打印机”里设置的位置，留空时是用户数据目录下的 printer-output） */
   directory: string;
+  /** 用户选的打印机：none 不接打印机（默认），pins9 9 针打印机，pins24 24 针打印机；所有机型共用 */
+  model: "none" | "pins9" | "pins24";
 }
 
 /** 磁带机的状态。 */
@@ -705,6 +707,14 @@ export interface RuntimeState {
   power: "off" | "on";
   /** 运行模式：paused 暂停，running 连续运行 */
   mode: "paused" | "running";
+}
+
+/** 一个被设备占用的手柄口：设备插在这个手柄插座上并且接通，读数取代了手柄。 */
+export interface RuntimePadOccupant {
+  /** 手柄口编号：0 是手柄 1，1 是手柄 2 */
+  pad: number;
+  /** 占用它的设备：printer 打印机，mouse 鼠标 */
+  device: "printer" | "mouse";
 }
 
 /** 应用升级的状态；只由外壳维护。 */
@@ -1871,6 +1881,17 @@ export interface MediaPrinterFlushResult {
   status: MediaPrinterStatus;
 }
 
+/** media.printerSetModel 的参数。 */
+export interface MediaPrinterSetModelParams {
+  /** none 不接，pins9 9 针，pins24 24 针 */
+  model: "none" | "pins9" | "pins24";
+}
+
+/** media.printerSetModel 的结果。 */
+export interface MediaPrinterSetModelResult {
+  status: MediaPrinterStatus;
+}
+
 /** media.tapeLoad 的参数。 */
 export interface MediaTapeLoadParams {
   /** 声音文件的路径 */
@@ -2066,6 +2087,8 @@ export interface RuntimeStatusResult {
   colorSwitch: boolean;
   /** 彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true */
   colorSwitchOn: boolean;
+  /** 现在被设备占用的手柄口（这些口的手柄不起作用），变化时发 stateChanged（reason 为 inputChanged）；没有主机时为空 */
+  padOccupants: RuntimePadOccupant[];
 }
 
 /** runtime.powerOn 的参数。 */
@@ -2487,6 +2510,7 @@ export interface RequestMap {
   "media.floppyFault": { params: MediaFloppyFaultParams; result: MediaFloppyFaultResult };
   "media.printerStatus": { params: MediaPrinterStatusParams; result: MediaPrinterStatusResult };
   "media.printerFlush": { params: MediaPrinterFlushParams; result: MediaPrinterFlushResult };
+  "media.printerSetModel": { params: MediaPrinterSetModelParams; result: MediaPrinterSetModelResult };
   "media.tapeLoad": { params: MediaTapeLoadParams; result: MediaTapeLoadResult };
   "media.tapeEject": { params: MediaTapeEjectParams; result: MediaTapeEjectResult };
   "media.tapePlay": { params: MediaTapePlayParams; result: MediaTapePlayResult };
@@ -2755,6 +2779,8 @@ export interface EmberApi {
     printerStatus(): Promise<MediaPrinterStatusResult>;
     /** 立即输出当前页，等同打印机收到换页；页上的内容画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed。 */
     printerFlush(): Promise<MediaPrinterFlushResult>;
+    /** 选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效；不接时主机的并口上没有打印机，插在手柄插座上的打印机状态线也不占用手柄口。选择由外壳保存，启动时再送来；核心默认不接。 */
+    printerSetModel(params: MediaPrinterSetModelParams): Promise<MediaPrinterSetModelResult>;
     /** 把声音文件放进磁带机当磁带（解码由核心内置的 FFmpeg 库完成，m4a、mp3、wav 等都可以），位置回到开头，替换已有的磁带；磁带机与主机无关，没有主机、没有通电时也可以载入；磁带机播放或录音时不能载入。播放时磁带的声音（立体声取左声道，单声道取唯一的声道）经主机的声音输出播放；单声道文件整路是数据线，立体声文件右声道是数据线。 */
     tapeLoad(params: MediaTapeLoadParams): Promise<MediaTapeLoadResult>;
     /** 取出磁带；没有磁带时没有效果；播放或录音时先停止再取出（录音的文件先写完）。 */

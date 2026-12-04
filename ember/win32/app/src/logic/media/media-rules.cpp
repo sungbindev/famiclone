@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "shared/shell-state/shell-state.hpp"
+
 namespace ember::win32::logic {
 
 namespace {
@@ -114,6 +116,7 @@ std::optional<PrinterMode> parsePrinter(const nlohmann::json& result) {
   const auto status = result.is_object() ? result.find("status") : result.end();
   if (!result.is_object() || status == result.end() || !status->is_object()) return std::nullopt;
   const std::string state = stringOf(*status, "state");
+  if (stringOf(*status, "model") == shared::kNoPrinter) return PrinterMode::Detached;
   if (state == "printing") return PrinterMode::Printing;
   if (state == "done") return PrinterMode::Done;
   return PrinterMode::Idle;
@@ -135,9 +138,22 @@ std::string printerStateText(const std::optional<PrinterMode>& printer) {
   switch (printer.value_or(PrinterMode::Idle)) {
     case PrinterMode::Printing: return "打印中";
     case PrinterMode::Done: return "打印完成";
+    case PrinterMode::Detached: return "未接";
     case PrinterMode::Idle: break;
   }
   return "空闲";
+}
+
+std::string printerChoiceText(const std::string& model) {
+  if (model == shared::kNinePinPrinter) return "9 针打印机";
+  if (model == shared::kTwentyFourPinPrinter) return "24 针打印机";
+  return "不接打印机";
+}
+
+std::string printerTitleText(const std::string& model, const std::optional<PrinterMode>& printer) {
+  if (printer == PrinterMode::Detached || model == shared::kNoPrinter) return "打印机：未接";
+  const std::string pins = model == shared::kNinePinPrinter ? "9 针" : "24 针";
+  return "打印机：" + pins + "（" + printerStateText(printer) + "）";
 }
 
 std::string tapeNameText(const std::optional<TapeState>& tape) { return tape && tape->loaded ? tape->fileName : std::string("空"); }

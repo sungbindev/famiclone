@@ -43,6 +43,15 @@
         "mode": { "type": "string", "enum": ["paused", "running"], "description": "运行模式：paused 暂停，running 连续运行" }
       },
       "required": ["power", "mode"]
+    },
+    "PadOccupant": {
+      "type": "object",
+      "description": "一个被设备占用的手柄口：设备插在这个手柄插座上并且接通，读数取代了手柄。",
+      "properties": {
+        "pad": { "type": "integer", "minimum": 0, "maximum": 1, "description": "手柄口编号：0 是手柄 1，1 是手柄 2" },
+        "device": { "type": "string", "enum": ["printer", "mouse"], "description": "占用它的设备：printer 打印机，mouse 鼠标" }
+      },
+      "required": ["pad", "device"]
     }
   },
   "requests": {
@@ -63,9 +72,10 @@
           "maxSpeed": { "type": "boolean", "description": "是否不限速（最快）" },
           "mouse": { "type": "boolean", "description": "机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false" },
           "colorSwitch": { "type": "boolean", "description": "机器上是否有彩色/单色拨动开关：中华学习机 CEC-I 有；没有主机时为 false" },
-          "colorSwitchOn": { "type": "boolean", "description": "彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true" }
+          "colorSwitchOn": { "type": "boolean", "description": "彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true" },
+          "padOccupants": { "type": "array", "items": { "$ref": "#/types/PadOccupant" }, "description": "现在被设备占用的手柄口（这些口的手柄不起作用），变化时发 stateChanged（reason 为 inputChanged）；没有主机时为空" }
         },
-        "required": ["power", "mode", "frame", "cycles", "speed", "maxSpeed", "mouse", "colorSwitch", "colorSwitchOn"]
+        "required": ["power", "mode", "frame", "cycles", "speed", "maxSpeed", "mouse", "colorSwitch", "colorSwitchOn", "padOccupants"]
       }
     },
     "powerOn": {

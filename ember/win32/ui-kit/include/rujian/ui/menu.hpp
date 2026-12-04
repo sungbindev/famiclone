@@ -76,6 +76,8 @@ class MenuPopup final : public Widget {
   void setMinWidth(double minWidth);
   /** 作为顶层菜单显示在触发器下方左对齐，弹层可用范围内放不下时翻到上方；必须先 showLayer。 */
   void placeBelow(const Rect& anchor);
+  /** 作为顶层菜单显示在触发器上方、右边与触发器对齐（系统栏右侧的按钮用），放不下时翻到下方；必须先 showLayer。 */
+  void placeAbove(const Rect& anchor);
   /** 作为子菜单贴着父弹层外框的右侧显示（不盖住父弹层；右侧放不下改到左侧并缩窄到放得下，两侧都放不下才盖住父弹层的一部分）；必须先 showLayer。 */
   void placeBeside(const Rect& parentItem);
 

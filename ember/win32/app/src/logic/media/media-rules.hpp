@@ -69,8 +69,8 @@ struct TimelineState {
   bool operator==(const TimelineState&) const = default;
 };
 
-/** 打印机的状态。 */
-enum class PrinterMode { Idle, Printing, Done };
+/** 打印机的状态；Detached 是用户选了“不接打印机”。 */
+enum class PrinterMode { Idle, Printing, Done, Detached };
 
 /** 从 media.floppyStatus 的结果读出各软驱，按编号排列；格式不对时为空。 */
 [[nodiscard]] std::vector<FloppyState> parseFloppies(const nlohmann::json& result);
@@ -87,8 +87,12 @@ enum class PrinterMode { Idle, Printing, Done };
 [[nodiscard]] std::string diskText(const std::optional<FloppyState>& floppy);
 /** 软驱的状态文字：无盘片、空闲、读写中（带磁道）；软驱没有连接时按无盘片。 */
 [[nodiscard]] std::string floppyStateText(const std::optional<FloppyState>& floppy);
-/** 打印机的状态文字；还没读到时按空闲显示。 */
+/** 打印机的状态文字；还没读到时按空闲显示，不接打印机时为“未接”。 */
 [[nodiscard]] std::string printerStateText(const std::optional<PrinterMode>& printer);
+/** “机器→打印机”里一种选择的名称：不接打印机、9 针打印机、24 针打印机。 */
+[[nodiscard]] std::string printerChoiceText(const std::string& model);
+/** 系统栏打印机项的悬停提示：“打印机：未接”，或“打印机：9 针（空闲）”一类的型号加状态。 */
+[[nodiscard]] std::string printerTitleText(const std::string& model, const std::optional<PrinterMode>& printer);
 /** 磁带的显示文字：声音文件名；没有磁带或磁带机没有连接时为“空”。 */
 [[nodiscard]] std::string tapeNameText(const std::optional<TapeState>& tape);
 /** 磁带机的状态文字：无磁带、已停止、播放中、录音中；磁带机没有连接时按无磁带。 */

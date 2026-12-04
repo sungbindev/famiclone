@@ -167,11 +167,11 @@ void FcMachine::connectFamilyKeyboard(bool connected) {
   connectInputLayers();
 }
 
-/** 磁带与键盘接在单独的信号线上，按线或合并；卡带声明的设备按设备目录给出的特性合并。 */
+/** 磁带与键盘接在单独的信号线上；卡带声明的设备接在最后，是否占用手柄插座由设备自己给出。 */
 void FcMachine::connectInputLayers() {
-  std::vector<hardware::InputPortLayer> layers{{&tapePort_, hardware::InputMerge::Or}};
-  if (familyKeyboardConnected_) layers.push_back({&familyKeyboardLines_, hardware::InputMerge::Or});
-  layers.insert(layers.end(), declaredLayers_.begin(), declaredLayers_.end());
+  std::vector<hw::InputPortDevice*> layers{&tapePort_};
+  if (familyKeyboardConnected_) layers.push_back(&familyKeyboardLines_);
+  for (const auto& device : portDevices_) layers.push_back(device.get());
   inputPort_.setLayers(std::move(layers));
 }
 
@@ -242,8 +242,6 @@ void FcMachine::applyCartridgeHardware(const hw::CartridgeHardware& hardware) {
   /* 输入口设备与卡带地址范围内的设备 */
   for (const hw::HardwareDevice& spec : hardware.ports) {
     std::unique_ptr<hw::PortDevice> device = deviceCatalog_->createPort(spec, environment);
-    const bool padSocket = deviceCatalog_->traits(hw::DeviceRole::Port, spec.type).padSocket;
-    declaredLayers_.push_back({device.get(), padSocket ? hardware::InputMerge::Replace : hardware::InputMerge::Or});
     deviceIds_.emplace_back(spec.id, device.get());
     portDevices_.push_back(std::move(device));
   }

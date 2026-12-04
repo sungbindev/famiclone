@@ -287,8 +287,19 @@ void SimulationRuntime::publishSnapshot() {
   snapshot.mouse = mouse_;
   snapshot.colorSwitch = machine_ != nullptr && machine_->hasColorSwitch();
   snapshot.colorSwitchOn = colorSwitch_;
+  padOccupancies_ = machine_ != nullptr ? machine_->padOccupancies() : std::vector<hw::PadOccupancy>{};
+  for (const hw::PadOccupancy& occupancy : padOccupancies_) {
+    snapshot.padOccupants.push_back(rt::PadOccupant{static_cast<std::int64_t>(occupancy.pad), occupancy.occupant == hw::PadOccupant::Printer ? "printer" : "mouse"});
+  }
   std::lock_guard lock(snapshotMutex_);
   snapshot_ = std::move(snapshot);
+}
+
+void SimulationRuntime::refreshInputDevices() {
+  const bool mouseBefore = mouse_;
+  const std::vector<hw::PadOccupancy> occupanciesBefore = padOccupancies_;
+  publishSnapshot();
+  if (mouse_ != mouseBefore || padOccupancies_ != occupanciesBefore) publishState("inputChanged");
 }
 
 bool SimulationRuntime::mouseAvailable() const {
@@ -336,10 +347,8 @@ void SimulationRuntime::runFrame() {
   const hw::FrameBuffer picture = machine_->frame();
   if (picture.width > 0 && picture.height > 0) publishPicture(picture);
   if (!run_.has_value() && normalSpeed()) pushAudio();
-  const bool mouseBefore = mouse_;
-  publishSnapshot();
-  // 运行中机器的输入设备变了（学习机进入 FC 兼容模式后没有鼠标）：通知界面重新读取状态。
-  if (mouse_ != mouseBefore) publishState("inputChanged");
+  /* 运行中机器的输入设备变了（学习机进入 FC 兼容模式后没有鼠标、设备占用或让出手柄口）：通知界面重新读取状态。 */
+  refreshInputDevices();
   notifyObserver();
   const auto interval = frameEventInterval_.load(std::memory_order_relaxed);
   if (interval > 0 && frame_ % interval == 0) {
@@ -582,6 +591,8 @@ void SimulationRuntime::sendInput(hw::InputEvent event) {
     if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) noteMouseInput(*mouse);
     // 游戏手柄只给手柄绑定，不交给主机。
     if (!std::holds_alternative<hw::GamepadInput>(event)) machine_->input(event);
+    /* 鼠标的接通与断开会改变手柄口的占用，暂停时也要及时通知界面。 */
+    if (std::holds_alternative<hw::MouseInput>(event) && machine_->padOccupancies() != padOccupancies_) refreshInputDevices();
   });
 }
 
@@ -609,6 +620,12 @@ void SimulationRuntime::setColorSwitch(bool on) {
     colorSwitch_ = on;
     if (machine_ != nullptr) machine_->setColorSwitch(on);
     publishSnapshot();
+  });
+}
+
+void SimulationRuntime::inputDevicesChanged() {
+  submit([this] {
+    if (machine_ != nullptr) refreshInputDevices();
   });
 }
 

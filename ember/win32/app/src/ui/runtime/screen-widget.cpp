@@ -42,6 +42,8 @@ ScreenWidget::ScreenWidget(contracts::RuntimeModel& model, contracts::ScreenHost
   unsubscribe_ = model_.subscribe([this] { refresh(); });
   model_.setScreenFocus([this] { focusScreen(); });
   host_.setOnMouseReleased([this] {
+    /* 外壳自己放开了鼠标（双击右键等）：同样告诉核心。 */
+    if (mouseCaptured_) input_.mouseLeave(0);
     mouseCaptured_ = false;
     buttons_ = 0;
   });
@@ -184,20 +186,21 @@ void ScreenWidget::updateOverlay() {
   key.state = overlayStateOf(view_.state);
   key.mouseHint = mouseHintShown_;
   key.keyboardHint = keyboardHintShown_;
+  key.padHints = view_.padHints;
   key.width = deviceRect_.width;
   key.height = deviceRect_.height;
   key.scale = host()->scale();
   if (overlayDrawn_ && key == overlayKey_) return;
   overlayKey_ = key;
   overlayDrawn_ = true;
-  if ((key.state == OverlayState::Hidden && !key.mouseHint && !key.keyboardHint) || key.width <= 0 || key.height <= 0) {
+  if ((key.state == OverlayState::Hidden && !key.mouseHint && !key.keyboardHint && key.padHints.empty()) || key.width <= 0 || key.height <= 0) {
     host_.setOverlay(nullptr, 0, 0, {}, 0);
     return;
   }
   const double scale = key.scale;
   const rujian::ui::Size logical{key.width / scale, key.height / scale};
   rujian::ui::Root root(rujian::ui::ThemeName::Dark, scale);
-  auto view = std::make_unique<ScreenOverlayView>(key.state, key.mouseHint, key.keyboardHint);
+  auto view = std::make_unique<ScreenOverlayView>(key.state, key.mouseHint, key.keyboardHint, key.padHints);
   const ScreenOverlayView* viewPointer = view.get();
   root.setContent(std::move(view));
   root.layout(logical);
@@ -242,6 +245,8 @@ void ScreenWidget::onStateChanged() {
 
 void ScreenWidget::releaseMouse() {
   host_.setMouseCaptured(false);
+  /* 告诉核心鼠标已经放开：插在手柄插座上的鼠标让出插座，手柄恢复工作。 */
+  if (mouseCaptured_) input_.mouseLeave(0);
   mouseCaptured_ = false;
   buttons_ = 0;
 }
@@ -267,6 +272,8 @@ bool ScreenWidget::onMouseDown(const rujian::ui::MouseEvent& event) {
   if (view_.capturesMouse) {
     // 第一次点击只用来捕获，不把这次按下送给机器
     mouseCaptured_ = host_.setMouseCaptured(true);
+    /* 送一次没有位移的移动，告诉核心鼠标已经接通（插在手柄插座上的鼠标从这时起占用插座）。 */
+    if (mouseCaptured_) input_.mouseMoveBy(contracts::MouseKind::Move, 0, 0, 0, 0);
     return true;
   }
   const int bit = buttonBit(event.button);

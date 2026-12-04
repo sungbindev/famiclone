@@ -15,6 +15,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "shared/screen/screen-layout.hpp"
 
@@ -61,6 +62,8 @@ struct RuntimeView {
   bool capturesMouse{false};
   /** 键盘是否整个交给机器（独占）：学习机整机机型，或接入了 Family BASIC 键盘；经典 FC 的普通游戏不独占，快捷键照常生效。 */
   bool exclusiveKeyboard{false};
+  /** 画面右下角常驻的手柄口占用提示（如“手柄 1 已被打印机占用”），占用解除时消失。 */
+  std::vector<std::string> padHints;
   /** 机器复位的次数，每复位一次加一：画面据此重新显示提示。 */
   unsigned resetCount{0};
   ScreenSettings screen;

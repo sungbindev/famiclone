@@ -37,6 +37,8 @@ class ContextMenu final : public Widget, public MenuPopupOwner {
    * @param highlightFirst 是否高亮第一项（用键盘打开时为真，鼠标右键打开时为假）。
    */
   void open(Point position, std::vector<MenuItem> items, Handler onChoose, bool highlightFirst = false);
+  /** 在触发器（窗口坐标）上方弹出菜单，右边与触发器对齐，放不下时翻到下方；用于点击系统栏的按钮打开的菜单。 */
+  void openAbove(const Rect& anchor, std::vector<MenuItem> items, Handler onChoose, bool highlightFirst = false);
   /** 关闭菜单；焦点还在本控件上时回到打开前的控件。 */
   void close();
   [[nodiscard]] bool isOpen() const { return popup_ != nullptr; }
@@ -57,6 +59,9 @@ class ContextMenu final : public Widget, public MenuPopupOwner {
   void menuOutsidePress(Widget* hit) override;
 
  private:
+  /** 记下菜单项与回调、取得焦点并显示弹层（还没摆放）；没有宿主或没有项时返回假。 */
+  bool show(std::vector<MenuItem> items, Handler onChoose);
+
   std::vector<MenuItem> items_;
   std::unique_ptr<MenuPopup> popup_;
   Handler handler_;

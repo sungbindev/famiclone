@@ -38,9 +38,10 @@
         "hasContent": { "type": "boolean", "description": "当前页上是否已经有内容" },
         "pages": { "type": "integer", "minimum": 0, "description": "本次运行以来已输出的页数" },
         "lastFile": { "type": "string", "description": "最近一页的文件名，不含路径；还没有输出过时没有这一项" },
-        "directory": { "type": "string", "description": "图片保存的目录（首选项“打印机”里设置的位置，留空时是用户数据目录下的 printer-output）" }
+        "directory": { "type": "string", "description": "图片保存的目录（首选项“打印机”里设置的位置，留空时是用户数据目录下的 printer-output）" },
+        "model": { "type": "string", "enum": ["none", "pins9", "pins24"], "description": "用户选的打印机：none 不接打印机（默认），pins9 9 针打印机，pins24 24 针打印机；所有机型共用" }
       },
-      "required": ["state", "hasContent", "pages", "directory"]
+      "required": ["state", "hasContent", "pages", "directory", "model"]
     },
     "TapeStatus": {
       "type": "object",
@@ -195,6 +196,20 @@
         "required": ["status"]
       },
       "errors": ["media.noMachine", "media.noPrinter", "media.printerEmpty"]
+    },
+    "printerSetModel": {
+      "description": "选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效；不接时主机的并口上没有打印机，插在手柄插座上的打印机状态线也不占用手柄口。选择由外壳保存，启动时再送来；核心默认不接。",
+      "params": {
+        "type": "object",
+        "properties": { "model": { "type": "string", "enum": ["none", "pins9", "pins24"], "description": "none 不接，pins9 9 针，pins24 24 针" } },
+        "required": ["model"]
+      },
+      "result": {
+        "type": "object",
+        "properties": { "status": { "$ref": "#/types/PrinterStatus" } },
+        "required": ["status"]
+      },
+      "errors": []
     },
     "tapeLoad": {
       "description": "把声音文件放进磁带机当磁带（解码由核心内置的 FFmpeg 库完成，m4a、mp3、wav 等都可以），位置回到开头，替换已有的磁带；磁带机与主机无关，没有主机、没有通电时也可以载入；磁带机播放或录音时不能载入。播放时磁带的声音（立体声取左声道，单声道取唯一的声道）经主机的声音输出播放；单声道文件整路是数据线，立体声文件右声道是数据线。",

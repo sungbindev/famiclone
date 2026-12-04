@@ -159,6 +159,18 @@ TEST(RuntimeRules, MouseIsCapturedOnlyWhenEnabledAndTheMachineHasOne) {
   EXPECT_FALSE(logic::capturesMouse(true, std::nullopt));
 }
 
+TEST(RuntimeRules, EachOccupiedPadGetsOneHintWhilePoweredOn) {
+  auto result = statusJson("on", "running", "fc");
+  result["padOccupants"] = json::array({{{"pad", 0}, {"device", "printer"}}, {{"pad", 1}, {"device", "mouse"}}, {{"pad", 1}, {"device", "printer"}}, {{"pad", 0}, {"device", "lamp"}}});
+  const auto hints = logic::padOccupancyHints(logic::parseRuntimeStatus(result));
+  ASSERT_EQ(hints.size(), 2U) << "同一个口只写一次，不认识的设备不算";
+  EXPECT_EQ(hints[0], "手柄 1 已被打印机占用");
+  EXPECT_EQ(hints[1], "手柄 2 已被鼠标占用");
+  result["power"] = "off";
+  EXPECT_TRUE(logic::padOccupancyHints(logic::parseRuntimeStatus(result)).empty()) << "断电时不提示";
+  EXPECT_TRUE(logic::padOccupancyHints(std::nullopt).empty());
+}
+
 TEST(RuntimeRules, KeyboardIsExclusiveForHandheldMachinesAndWithTheFamilyKeyboard) {
   const auto status = [](const char* machine) { return logic::parseRuntimeStatus(statusJson("on", "running", machine, false)); };
   // 学习机整机机型独占，经典 FC 的普通游戏不独占

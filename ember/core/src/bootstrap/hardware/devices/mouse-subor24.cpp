@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：包里是 1 的位把位 0 驱动为 1，是 0 的位不驱动，使鼠标与手柄口的位 0 按线或叠加。
+ * 备注：包里是 1 的位把位 0 驱动为 1，是 0 的位不驱动；鼠标插在手柄插座上，界面捕获鼠标期间占用插座，
+ *       这个口的手柄位读作 0。
  * ------------------------------------------------------------------------
  */
 
@@ -74,10 +75,16 @@ class MouseSubor24Device final : public hw::PortDevice {
   }
 
   bool mouse(const hw::MouseInput& input) override {
+    noteConnection(input, connected_);
     const std::optional<MouseStep> step = motion_.take(input);
     if (!step) return false;
     mouse_.move(step->dx, step->dy, mouseButtons(*step));
     return true;
+  }
+
+  /** 鼠标插在手柄插座上：界面捕获鼠标期间接通并占用插座，没有捕获时不驱动任何位。 */
+  [[nodiscard]] std::optional<hw::PadSocket> padSocket() const override {
+    return hw::PadSocket{readAddress_ == PORT_4017_ADDRESS ? 1U : 0U, hw::PadOccupant::Mouse, connected_};
   }
 
  private:
@@ -86,6 +93,8 @@ class MouseSubor24Device final : public hw::PortDevice {
   std::uint16_t readAddress_;
   /** 界面的鼠标事件到整数位移的换算。 */
   MouseMotion motion_;
+  /** 界面是否正捕获着鼠标。 */
+  bool connected_{false};
 };
 
 }  // namespace

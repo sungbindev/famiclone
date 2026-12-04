@@ -81,6 +81,8 @@ class ShellController final : public contracts::ShellApi, public contracts::Shel
   [[nodiscard]] std::vector<contracts::ShellStatusItemModel> statusItems(bool alignEnd) override;
   [[nodiscard]] std::vector<contracts::ShellTitleBarItemModel> titleBarItems() override;
   void clickStatusItem(const std::string& itemId) override;
+  [[nodiscard]] std::vector<contracts::ShellMenuEntry> statusItemMenu(const std::string& itemId) override;
+  void selectStatusMenuItem(const std::string& itemId, const std::string& entryId) override;
   void clickTitleBarItem(const std::string& itemId) override;
   [[nodiscard]] std::optional<contracts::ShellOpenPanel> openPanel() const override;
   void closePanel() override;

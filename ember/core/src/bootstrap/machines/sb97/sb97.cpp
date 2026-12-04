@@ -80,7 +80,7 @@ Sb97Machine::Sb97Machine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
   cpuBus_.mount(0x4000, 0x4013, apu_);
   cpuBus_.mount(0x4014, 0x4014, dma_);
   cpuBus_.mount(0x4015, 0x4015, apu_);
-  inputPort_.setLayers({{&keyboardLines_, hardware::InputMerge::Or}});
+  inputPort_.setLayers({&keyboardLines_});
   cpuBus_.mount(0x4016, 0x4017, inputPort_);
   cpuBus_.mount(0x4020, 0xFFFF, board_.cpuSide());
 

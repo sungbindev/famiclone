@@ -234,6 +234,12 @@ class RuntimeService {
   virtual void setColorSwitch(bool on) = 0;
 
   /**
+   * 主机外接设备的接通情况变了（如换了打印机型号）：重新读取手柄口的占用，变化时发 stateChanged（reason 为 inputChanged）。
+   * 没有主机时什么也不做。
+   */
+  virtual void inputDevicesChanged() = 0;
+
+  /**
    * 设置开机与复位后是否把最初的几帧显示为黑色：只影响交给帧输出（界面显示）的帧，机器的帧缓冲、截图与调试事件仍是真实内容；
    * 在下一次上电或复位时起作用。
    */

@@ -123,6 +123,17 @@ void MenuPopup::placeBelow(const Rect& anchor) {
   arrange(Rect{left, placeBelow ? anchor.bottom() + kPopupGap : anchor.y - kPopupGap - height, size.width, height});
 }
 
+void MenuPopup::placeAbove(const Rect& anchor) {
+  const Rect viewport = host()->layerViewport();
+  const Size size = measure(Size{});
+  const double below = viewport.bottom() - anchor.bottom() - kViewportMargin;
+  const double above = anchor.y - viewport.y - kViewportMargin;
+  const bool placeAbove = above >= size.height || above >= below;
+  const double height = std::min(size.height, std::max(placeAbove ? above : below, 0.0));
+  const double left = std::max(viewport.x + kViewportMargin, std::min(anchor.right() - size.width, viewport.right() - kViewportMargin - size.width));
+  arrange(Rect{left, placeAbove ? anchor.y - kPopupGap - height : anchor.bottom() + kPopupGap, size.width, height});
+}
+
 void MenuPopup::placeBeside(const Rect& parentItem) {
   const Rect viewport = host()->layerViewport();
   const Size size = measure(Size{});

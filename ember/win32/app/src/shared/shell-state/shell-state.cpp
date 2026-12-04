@@ -108,6 +108,10 @@ ShellState parseShellState(const nlohmann::json& raw) {
     }
     if (layout.contains("fileManagerOpen") && layout["fileManagerOpen"].is_boolean()) state.layout.fileManagerOpen = layout["fileManagerOpen"].get<bool>();
     if (layout.contains("keybindings")) state.layout.keybindings = parseKeybindings(layout["keybindings"]);
+    if (layout.contains("printerModel") && layout["printerModel"].is_string()) {
+      const std::string model = layout["printerModel"].get<std::string>();
+      if (model == kNinePinPrinter || model == kTwentyFourPinPrinter) state.layout.printerModel = model;
+    }
   }
   if (raw.contains("releaseNotesVersion") && raw["releaseNotesVersion"].is_string() && isVersion(raw["releaseNotesVersion"].get<std::string>())) {
     state.releaseNotesVersion = raw["releaseNotesVersion"].get<std::string>();
@@ -123,7 +127,8 @@ nlohmann::json toJson(const ShellState& state) {
                         {"screenColor", state.layout.screenColor == ScreenColor::Green ? "green" : "color"},
                         {"screenSize", state.layout.screenSize ? nlohmann::json(*state.layout.screenSize) : nlohmann::json(nullptr)},
                         {"fileManagerOpen", state.layout.fileManagerOpen},
-                        {"keybindings", state.layout.keybindings}};
+                        {"keybindings", state.layout.keybindings},
+                        {"printerModel", state.layout.printerModel}};
   return {{"layout", layout},
           {"releaseNotesVersion", state.releaseNotesVersion ? nlohmann::json(*state.releaseNotesVersion) : nlohmann::json(nullptr)},
           {"fileManagerRoot", state.fileManagerRoot ? nlohmann::json(*state.fileManagerRoot) : nlohmann::json(nullptr)}};

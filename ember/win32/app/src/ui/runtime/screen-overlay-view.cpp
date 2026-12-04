@@ -103,7 +103,7 @@ void ScreenOverlayView::paintState(rujian::ui::Canvas& canvas) const {
 }
 
 std::vector<ScreenOverlayView::PanelBox> ScreenOverlayView::layoutPanels() const {
-  std::vector<const char*> texts;
+  std::vector<std::string> texts = padHints_;
   if (keyboardHint_) texts.push_back(kKeyboardHint);
   if (mouseHint_) texts.push_back(kMouseHint);
   const Rect area = bounds();

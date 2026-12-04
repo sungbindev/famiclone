@@ -71,10 +71,16 @@ class MousePs2Device final : public hw::PortDevice {
   }
 
   bool mouse(const hw::MouseInput& input) override {
+    noteConnection(input, connected_);
     const std::optional<MouseStep> step = motion_.take(input);
     if (!step) return false;
     mouse_.move(step->dx, step->dy, mouseButtons(*step), cycles());
     return true;
+  }
+
+  /** 鼠标插在手柄 2 的插座上：界面捕获鼠标期间接通并占用插座，没有捕获时不驱动任何位。 */
+  [[nodiscard]] std::optional<hw::PadSocket> padSocket() const override {
+    return hw::PadSocket{1U, hw::PadOccupant::Mouse, connected_};
   }
 
  private:
@@ -86,6 +92,8 @@ class MousePs2Device final : public hw::PortDevice {
   logic::hardware::MousePs2 mouse_;
   /** 界面的鼠标事件到整数位移的换算。 */
   MouseMotion motion_;
+  /** 界面是否正捕获着鼠标。 */
+  bool connected_{false};
 };
 
 }  // namespace

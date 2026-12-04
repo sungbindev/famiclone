@@ -69,6 +69,8 @@ struct ShellStatusItemModel {
   bool secondary{false};
   /** 图标帧：空是没有图标；多帧是动画，界面层循环播放。 */
   std::vector<ShellIcon> icons;
+  /** 点击时弹出菜单（菜单项经 statusItemMenu 取），而不是调用 clickStatusItem。 */
+  bool hasMenu{false};
 };
 
 /** 标题栏项此刻的内容。 */
@@ -111,6 +113,10 @@ class ShellModel {
   [[nodiscard]] virtual std::vector<ShellStatusItemModel> statusItems(bool alignEnd) = 0;
   [[nodiscard]] virtual std::vector<ShellTitleBarItemModel> titleBarItems() = 0;
   virtual void clickStatusItem(const std::string& itemId) = 0;
+  /** 状态项弹出菜单的项（标识是项自己的标识）；状态项没有菜单时为空。 */
+  [[nodiscard]] virtual std::vector<ShellMenuEntry> statusItemMenu(const std::string& itemId) = 0;
+  /** 选中了状态项弹出菜单里的一项。 */
+  virtual void selectStatusMenuItem(const std::string& itemId, const std::string& entryId) = 0;
   virtual void clickTitleBarItem(const std::string& itemId) = 0;
 
   /** 展开着的面板；没有展开时没有值。 */

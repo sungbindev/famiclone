@@ -106,6 +106,7 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
   [[nodiscard]] bool keyboardIsMachineInput() const override { return true; }
   /** 步步高的鼠标接在键盘控制芯片上，属于机器。 */
   [[nodiscard]] bool hasMouse() const override { return true; }
+  [[nodiscard]] std::vector<contracts::hardware::PadOccupancy> padOccupancies() const override { return inputPort_.occupancies(); }
   [[nodiscard]] contracts::hardware::CpuRegisters cpuRegisters() const override { return cpu_.registers(); }
   [[nodiscard]] const contracts::hardware::Clock& clock() const override { return scheduler_; }
   contracts::hardware::CartridgeSlot& cartridgeSlot() override { return slot_; }

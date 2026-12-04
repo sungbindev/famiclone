@@ -78,6 +78,7 @@ class MediaManager final : public contracts::media::MediaService, public contrac
   contracts::media::MediaFloppyFaultResult floppyFault(const contracts::media::MediaFloppyFaultParams& params) override;
   [[nodiscard]] contracts::media::MediaPrinterStatusResult printerStatus() override;
   contracts::media::MediaPrinterFlushResult printerFlush() override;
+  contracts::media::MediaPrinterSetModelResult printerSetModel(const contracts::media::MediaPrinterSetModelParams& params) override;
   contracts::media::MediaTapeLoadResult tapeLoad(const contracts::media::MediaTapeLoadParams& params) override;
   contracts::media::MediaTapeEjectResult tapeEject() override;
   contracts::media::MediaTapePlayResult tapePlay() override;

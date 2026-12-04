@@ -412,6 +412,7 @@ api::MediaPrinterStatusResult MediaManager::printerStatus() {
   status.state = "idle";
   status.pages = record.pages;
   status.directory = record.directory;
+  status.model = record.model == hw::PrinterModel::NinePin ? "pins9" : record.model == hw::PrinterModel::TwentyFourPin ? "pins24" : "none";
   if (!record.lastFile.empty()) status.lastFile = record.lastFile;
   runtime_->useMachine([&](hw::Machine& machine) {
     const hw::PrinterControl* printer = machine.printer();
@@ -443,6 +444,14 @@ api::MediaPrinterFlushResult MediaManager::printerFlush() {
   if (missingPrinter) throw shared::CoreError(api::ERROR_NO_PRINTER, "这台主机没有打印机");
   if (empty) throw shared::CoreError(api::ERROR_PRINTER_EMPTY, "打印机当前页上没有内容");
   return api::MediaPrinterFlushResult{printerStatus().status};
+}
+
+/** 换型号后手柄口的占用可能变了（接在手柄插座上的状态线），让运行模块重新读取并通知界面。 */
+api::MediaPrinterSetModelResult MediaManager::printerSetModel(const api::MediaPrinterSetModelParams& params) {
+  const hw::PrinterModel model = params.model == "pins9" ? hw::PrinterModel::NinePin : params.model == "pins24" ? hw::PrinterModel::TwentyFourPin : hw::PrinterModel::None;
+  printerRecord_->setModel(model);
+  runtime_->inputDevicesChanged();
+  return api::MediaPrinterSetModelResult{printerStatus().status};
 }
 
 void MediaManager::motorChanged(unsigned drive, bool /*on*/) { publishChanged(static_cast<std::int64_t>(drive)); }

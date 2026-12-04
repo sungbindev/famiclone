@@ -37,8 +37,14 @@ class PrinterOutputRelay final : public contracts::hardware::PrinterOutput {
     if (target != nullptr) target->outputPage(std::move(page));
   }
 
+  /** 还没有绑定接收方时当作没接打印机。 */
+  [[nodiscard]] contracts::hardware::PrinterModel model() const override {
+    std::lock_guard lock(mutex_);
+    return target_ != nullptr ? target_->model() : contracts::hardware::PrinterModel::None;
+  }
+
  private:
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   std::shared_ptr<contracts::hardware::PrinterOutput> target_;
 };
 

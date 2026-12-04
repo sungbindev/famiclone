@@ -153,6 +153,19 @@ TEST(ScreenWidgetMouse, ClickingTheScreenCapturesTheMouseWithoutSendingTheClick)
   f.root.mouseDown(Point{150, 100}, MouseButton::Left, 0);
   EXPECT_TRUE(f.host.captured());
   EXPECT_EQ(f.input.count(contracts::MouseKind::Down), 0) << "第一次点击只用来捕获，不送给机器";
+  EXPECT_EQ(f.input.count(contracts::MouseKind::Move), 1) << "捕获时送一次没有位移的移动，核心据此知道鼠标接通了";
+}
+
+TEST(ScreenWidgetMouse, ReleasingTheCaptureTellsTheCoreTheMouseLeft) {
+  Fixture f(true);
+  f.moveInside();
+  f.root.mouseDown(Point{150, 100}, MouseButton::Left, 0);
+  f.host.releaseByUser();
+  EXPECT_EQ(f.input.count(contracts::MouseKind::Leave), 1) << "双击右键释放";
+  f.root.mouseDown(Point{150, 100}, MouseButton::Left, 0);
+  f.model.current.capturesMouse = false;
+  f.model.notify();
+  EXPECT_EQ(f.input.count(contracts::MouseKind::Leave), 2) << "机器不再带鼠标时释放";
 }
 
 TEST(ScreenWidgetMouse, WithoutClickingNothingGoesToTheMachine) {

@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -48,6 +49,8 @@ struct RuntimeStatus {
   bool colorSwitch{false};
   /** 开关是否拨在彩色。 */
   bool colorSwitchOn{true};
+  /** 被设备占用的手柄口：口编号（0 是手柄 1）与设备（printer、mouse），按核心给的顺序。 */
+  std::vector<std::pair<int, std::string>> padOccupants;
 };
 
 /** 机型清单里的一项。 */
@@ -109,6 +112,11 @@ enum class PowerToggleAction { PowerOff, PowerOn, Boot, None };
 
 /** 是否捕获鼠标：首选项“点击画面捕获鼠标”打开，并且机器现在带鼠标。 */
 [[nodiscard]] bool capturesMouse(bool enabled, const std::optional<RuntimeStatus>& status);
+/**
+ * 画面右下角常驻的手柄口占用提示，如“手柄 1 已被打印机占用”；每个被占用的口一条，同一个口只写一次。
+ * 状态还没读到或主机没有通电时为空。
+ */
+[[nodiscard]] std::vector<std::string> padOccupancyHints(const std::optional<RuntimeStatus>& status);
 
 /** 键盘是否独占：接入了 Family BASIC 键盘，或已开机的是学习机整机机型（不是经典 FC）。 */
 [[nodiscard]] bool exclusiveKeyboard(bool familyKeyboard, const std::optional<RuntimeStatus>& status);

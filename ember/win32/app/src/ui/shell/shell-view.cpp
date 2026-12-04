@@ -14,6 +14,7 @@
 #include <algorithm>
 
 #include "rujian/ui/button.hpp"
+#include "rujian/ui/context-menu.hpp"
 #include "rujian/ui/label.hpp"
 
 namespace ember::win32::ui {
@@ -179,6 +180,7 @@ ShellView::ShellView(Root& root, MainWindowView& view, contracts::ShellModel& mo
     });
   });
   model_.setOnChanged([this] { scheduleRefresh(); });
+  statusMenu_ = static_cast<ContextMenu*>(view_.addChild(std::make_unique<ContextMenu>()));
   const auto alive = alive_;
   view_.setOnTimer([this, alive](unsigned) {
     if (*alive) advanceStatusAnim();
@@ -297,7 +299,11 @@ void ShellView::rebuildStatusBar() {
       if (model.text.empty()) item->setIconOnly(true);
     }
     if (!model.title.empty()) item->setTooltip(model.title);
-    if (model.clickable) {
+    StatusBarItem* itemPointer = item.get();
+    if (model.hasMenu) {
+      const std::string id = model.id;
+      item->setOnClick([this, id, itemPointer] { openStatusMenu(id, itemPointer->bounds()); });
+    } else if (model.clickable) {
       const std::string id = model.id;
       item->setOnClick([this, id] { model_.clickStatusItem(id); });
     }
@@ -317,6 +323,12 @@ void ShellView::rebuildStatusBar() {
     view_.host()->stopTimer(statusAnimTimer_);
     statusAnimTimer_ = 0;
   }
+}
+
+void ShellView::openStatusMenu(const std::string& itemId, const Rect& anchor) {
+  std::vector<MenuItem> items;
+  for (const auto& entry : model_.statusItemMenu(itemId)) items.push_back(toMenuItem(entry));
+  statusMenu_->openAbove(anchor, std::move(items), [this, itemId](const std::string& entryId) { model_.selectStatusMenuItem(itemId, entryId); });
 }
 
 void ShellView::advanceStatusAnim() {
@@ -420,7 +432,7 @@ void ShellView::handleMouseUp() {
   const auto alive = alive_;
   // 延到点击处理之后，不影响点击本身的效果；菜单打开着时（要用键盘操作）不还，文字输入控件上不还
   post_([this, alive] {
-    if (!*alive || !focusScreen_ || !menuBar_->openMenuId().empty()) return;
+    if (!*alive || !focusScreen_ || !menuBar_->openMenuId().empty() || statusMenu_->isOpen()) return;
     const Widget* focused = root_.focusedWidget();
     if (focused != nullptr && focused->acceptsText()) return;
     focusScreen_();

@@ -52,6 +52,13 @@ std::optional<RuntimeStatus> parseRuntimeStatus(const nlohmann::json& result) {
   status.mouse = boolOf(result, "mouse");
   status.colorSwitch = boolOf(result, "colorSwitch");
   if (const auto found = result.find("colorSwitchOn"); found != result.end() && found->is_boolean()) status.colorSwitchOn = found->get<bool>();
+  if (const auto found = result.find("padOccupants"); found != result.end() && found->is_array()) {
+    for (const auto& item : *found) {
+      if (!item.is_object() || !item.contains("pad") || !item["pad"].is_number_integer()) continue;
+      const std::string device = stringOf(item, "device");
+      if (device == "printer" || device == "mouse") status.padOccupants.emplace_back(item["pad"].get<int>(), device);
+    }
+  }
   if (const auto label = stringOf(result, "romLabel"); !label.empty()) status.romLabel = label;
   return status;
 }
@@ -163,6 +170,18 @@ contracts::RuntimeControls controlAvailability(const std::optional<RuntimeStatus
 }
 
 bool capturesMouse(bool enabled, const std::optional<RuntimeStatus>& status) { return enabled && status && status->mouse; }
+
+std::vector<std::string> padOccupancyHints(const std::optional<RuntimeStatus>& status) {
+  std::vector<std::string> hints;
+  if (!status || !status->powerOn) return hints;
+  std::vector<int> seen;
+  for (const auto& [pad, device] : status->padOccupants) {
+    if (std::find(seen.begin(), seen.end(), pad) != seen.end()) continue;
+    seen.push_back(pad);
+    hints.push_back("手柄 " + std::to_string(pad + 1) + " 已被" + (device == "printer" ? "打印机" : "鼠标") + "占用");
+  }
+  return hints;
+}
 
 bool exclusiveKeyboard(bool familyKeyboard, const std::optional<RuntimeStatus>& status) {
   return familyKeyboard || (status && status->machine && *status->machine != kClassicMachine);

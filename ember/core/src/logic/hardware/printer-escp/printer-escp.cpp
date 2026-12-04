@@ -60,20 +60,27 @@ PrinterEscp::~PrinterEscp() { cancelTimeout(); }
 // ---------------------------------------------------------------- 并口
 
 void PrinterEscp::writeData(std::uint8_t value) {
+  if (!attached()) return;
   // 真实的针式打印机不需要 ESC @ 也能打印：收到数据时没有页就开一页。
   if (!pageOpen_) openPage();
   restartTimeout();
   process(value);
 }
 
-void PrinterEscp::setStrobeN(bool /*high*/) { restartTimeout(); }
+void PrinterEscp::setStrobeN(bool /*high*/) {
+  if (attached()) restartTimeout();
+}
 
-void PrinterEscp::setSelectPrinterN(bool /*high*/) { restartTimeout(); }
+void PrinterEscp::setSelectPrinterN(bool /*high*/) {
+  if (attached()) restartTimeout();
+}
 
-void PrinterEscp::setLineFeedN(bool /*high*/) { restartTimeout(); }
+void PrinterEscp::setLineFeedN(bool /*high*/) {
+  if (attached()) restartTimeout();
+}
 
 void PrinterEscp::setReset(bool high) {
-  if (high == resetLine_) return;
+  if (!attached() || high == resetLine_) return;
   resetLine_ = high;
   restartTimeout();
   if (!high) return;
@@ -131,8 +138,8 @@ void PrinterEscp::process(std::uint8_t value) {
     case State::Idle:
       switch (value) {
         case CHAR_LF:
-          // 行距的单位：24 针是 1/180 英寸，9 针是 1/216 英寸。
-          advance(pen_.lineSpace * pen_.dpiY / (pen_.mode24 ? 180 : 216));
+          // 行距的单位：24 针机是 1/180 英寸，9 针机是 1/216 英寸。
+          advance(pen_.lineSpace * pen_.dpiY / (twentyFourPin() ? 180 : 216));
           // 针式打印机打完一行换行后，打印头回到左端。
           pen_.x = 0;
           break;
@@ -209,6 +216,11 @@ void PrinterEscp::executeParams() {
           break;
         }
       }
+      if (found != nullptr && found->dots == 24 && !twentyFourPin()) found = nullptr;
+      if (found == nullptr && !twentyFourPin()) {
+        // 9 针机不认识的密度：命令忽略，后面的字节当作普通数据。
+        break;
+      }
       if (found == nullptr) {
         // 不认识的密度：按 24 针 180 点/英寸处理。
         pen_.dpiX = 180;
@@ -254,12 +266,12 @@ void PrinterEscp::executeParams() {
       break;
     }
     case ESC_ADVANCE:
-      advance(params_[0] * pen_.dpiY / (pen_.mode24 ? 180 : 216));
+      advance(params_[0] * pen_.dpiY / (twentyFourPin() ? 180 : 216));
       break;
     case ESC_GRAPHICS_120: {
       // 120 点/英寸的位图：24 针机是 120x60，9 针机是 120x72，纵向每点占两行。
       pen_.dpiX = 120;
-      pen_.dpiY = pen_.mode24 ? 60 : 72;
+      pen_.dpiY = twentyFourPin() ? 60 : 72;
       const std::size_t length = static_cast<std::size_t>(params_[1]) * 256 + params_[0];
       pen_.t = 0;
       pen_.pitchY = 2;

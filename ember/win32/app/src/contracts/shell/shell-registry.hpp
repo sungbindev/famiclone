@@ -236,6 +236,8 @@ struct ShellStatusItemDefinition {
   std::function<std::optional<ShellStatusItemView>()> view;
   /** 点击状态项；没有设置时状态项不是按钮。 */
   std::function<void(ShellApi&)> click;
+  /** 点击时在状态项上方弹出的菜单项（每次打开时重新取）；设置了就不再调用 click。 */
+  std::function<std::vector<ShellSubmenuEntry>()> menu;
 };
 
 /** 标题栏项此刻显示的内容。 */

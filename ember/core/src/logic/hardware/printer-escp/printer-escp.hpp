@@ -12,6 +12,9 @@
  *       页上没有任何点时不输出；
  *       数据在 writeData 时就被打印机收下：6576 的芯片写 $4025 时自动产生选通，选通线的电平只用来重新计时；
  *       状态线：始终联机、不忙、不缺纸、不出错，应答为高；
+ *       型号：每次访问都按输出方给出的用户选择（PrinterOutput::model）工作：“不接”时状态线与 NullParallelPort 相同、
+ *       收到的字节与控制线变化都不理会；9 针机不认 24 针的 ESC * 密度（命令忽略），行距以 1/216 英寸计、ESC A 以 1/72 英寸计；
+ *       24 针机两种密度都认，行距以 1/180 英寸计、ESC A 以 1/60 英寸计，不认识的 ESC * 密度按 180 点/英寸的 24 针画；
  *       其他：没有任何对话框；未知的 ESC 命令之后回到空闲；长度为 0 的位图命令什么也不画；写满一页先输出再开新页，不丢弃超出的点。
  * ------------------------------------------------------------------------
  */
@@ -61,11 +64,12 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
   void setLineFeedN(bool high) override;
   void setReset(bool high) override;
   [[nodiscard]] bool ack() const override { return true; }
-  [[nodiscard]] bool paperOut() const override { return false; }
+  [[nodiscard]] bool paperOut() const override { return !attached(); }
   [[nodiscard]] bool select() const override { return true; }
   [[nodiscard]] bool error() const override { return false; }
-  [[nodiscard]] bool busyN() const override { return true; }
+  [[nodiscard]] bool busyN() const override { return attached(); }
   void reset() override;
+  [[nodiscard]] bool attached() const override { return output_.model() != contracts::hardware::PrinterModel::None; }
 
   // PrinterControl
   [[nodiscard]] bool pageHasContent() const override { return pageOpen_ && hasInk_; }
@@ -111,6 +115,8 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
   void advance(int units);
   void restartTimeout();
   void cancelTimeout();
+  /** 用户选的是 24 针机。 */
+  [[nodiscard]] bool twentyFourPin() const { return output_.model() == contracts::hardware::PrinterModel::TwentyFourPin; }
 
   contracts::hardware::Scheduler& scheduler_;
   contracts::hardware::PrinterOutput& output_;

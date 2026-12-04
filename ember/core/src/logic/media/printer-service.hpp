@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -43,7 +44,9 @@ class PrinterService final : public contracts::hardware::PrinterOutput, public c
                  TimeSource now = [] { return std::chrono::system_clock::now(); });
 
   void outputPage(contracts::hardware::PrintedPage page) override;
+  [[nodiscard]] contracts::hardware::PrinterModel model() const override { return model_.load(std::memory_order_relaxed); }
   [[nodiscard]] contracts::media::PrinterRecordSnapshot snapshot() const override;
+  void setModel(contracts::hardware::PrinterModel model) override { model_.store(model, std::memory_order_relaxed); }
 
  private:
   /** 本机日期时间组成的文件名（不含扩展名）：printer-YYYYMMDD-HHMMSS。 */
@@ -57,6 +60,8 @@ class PrinterService final : public contracts::hardware::PrinterOutput, public c
 
   mutable std::mutex mutex_;
   contracts::media::PrinterRecordSnapshot record_;
+  /** 用户选的打印机：请求线程写、模拟线程读。 */
+  std::atomic<contracts::hardware::PrinterModel> model_{contracts::hardware::PrinterModel::None};
 };
 
 }  // namespace ember::logic::media

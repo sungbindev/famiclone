@@ -243,7 +243,7 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片，也能用�
 | 字段 | 说明 |
 | --- | --- |
 | `timing` | 制式：`region`（`ntsc` 或 `dendy`；Dendy 每帧 312 行、CPU 约 1.7734 MHz、没有奇数帧跳点），可选 `frameLines`（只用于 `dendy`，312 或 313）；缺省是 NTSC |
-| `ports` | 数组，最多 4 项，接在输入口 `$4016-$4017` 上的设备；每项 `id`、`device`、可选 `options` 与 `keymap`；手柄口保留，设备叠加在手柄口之上（驱动同一位时按线与处理） |
+| `ports` | 数组，最多 4 项，接在输入口 `$4016-$4017` 上的设备；每项 `id`、`device`、可选 `options` 与 `keymap`；手柄口保留，设备叠加在手柄口之上：接在单独信号线上的设备（键盘等）与手柄按线或合并；插在手柄插座上的设备（`mouse-subor24`、`mouse-ps2`、`printer-status-line`）接通时占用插座，这个口的手柄位读作 0，没接通时不驱动任何位（鼠标在界面捕获期间接通，状态线在用户选了打印机时接通）；占用情况由设备自己给出，经 `runtime.status` 的 `padOccupants` 交给界面提示 |
 | `bus` | 数组，最多 8 项，卡带地址范围内的设备；每项 `id`、`device`、可选 `options`；`range` 与 `map` 要么都写（设备占卡带地址），要么都不写（设备不占地址，只经脚本的 `ctx.device(id)` 访问） |
 
 - `id` 用小写字母、数字与 `-`，在同一份声明里不重复，不能是 `tape`；`options` 的键是字母开头的 camelCase，最多 16 项。

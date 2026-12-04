@@ -112,6 +112,16 @@ TEST(ShellState, ScreenSizeIsAMultipleFromOneToFiveAndAnythingElseMeansNone) {
   EXPECT_EQ(parseShellState(toJson(state)).layout.screenSize, 2);
 }
 
+TEST(ShellState, ThePrinterChoiceDefaultsToNoneAndOnlyKnownModelsAreKept) {
+  EXPECT_EQ(parseShellState(json::object()).layout.printerModel, kNoPrinter);
+  EXPECT_EQ(parseShellState({{"layout", {{"printerModel", "pins24"}}}}).layout.printerModel, kTwentyFourPinPrinter);
+  for (const json& broken : {json("pins12"), json(9), json(nullptr)}) EXPECT_EQ(parseShellState({{"layout", {{"printerModel", broken}}}}).layout.printerModel, kNoPrinter);
+  ShellState state;
+  state.layout.printerModel = kNinePinPrinter;
+  EXPECT_EQ(toJson(state)["layout"]["printerModel"], "pins9");
+  EXPECT_EQ(parseShellState(toJson(state)).layout.printerModel, kNinePinPrinter);
+}
+
 TEST(ShellState, SerialisesToTheSameFormat) {
   ShellState state;
   state.layout.selectedMachine = "fc";

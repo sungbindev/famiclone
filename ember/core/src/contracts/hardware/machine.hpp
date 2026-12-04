@@ -19,6 +19,7 @@
 #include "contracts/hardware/cartridge-slot.hpp"
 #include "contracts/hardware/clock.hpp"
 #include "contracts/hardware/input-event.hpp"
+#include "contracts/hardware/input-port-device.hpp"
 #include "contracts/hardware/cpu.hpp"
 #include "contracts/hardware/floppy-drive.hpp"
 #include "contracts/hardware/irq-output.hpp"
@@ -117,6 +118,12 @@ class Machine : public CartridgeHost {
 
   /** 并口打印机的控制；主机型号没有打印机时为空指针。只在模拟线程使用。 */
   virtual PrinterControl* printer() { return nullptr; }
+
+  /**
+   * 现在被设备占用的手柄插座（这些口的手柄不起作用，界面据此在画面上提示）；
+   * 用共用输入口的主机型号交给输入口回答。只在模拟线程使用。
+   */
+  [[nodiscard]] virtual std::vector<PadOccupancy> padOccupancies() const { return {}; }
 
   /** 主机上的磁带接口所接的磁带机；主机型号没有磁带接口时为空指针。磁带机是独立于主机的设备，主机只在通电时接上它：断电、换卡带都会让它停止，磁带留在里面。只在模拟线程使用。 */
   virtual TapeControl* tape() { return nullptr; }

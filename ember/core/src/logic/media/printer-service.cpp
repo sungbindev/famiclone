@@ -60,6 +60,7 @@ api::PrinterRecordSnapshot PrinterService::snapshot() const {
     copy = record_;
   }
   copy.directory = directory_();
+  copy.model = model();
   return copy;
 }
 

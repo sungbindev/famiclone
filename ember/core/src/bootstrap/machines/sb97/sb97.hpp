@@ -99,6 +99,7 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   [[nodiscard]] bool keyboardIsMachineInput() const override { return true; }
   /** 没有鼠标。 */
   [[nodiscard]] bool hasMouse() const override { return false; }
+  [[nodiscard]] std::vector<contracts::hardware::PadOccupancy> padOccupancies() const override { return inputPort_.occupancies(); }
   [[nodiscard]] contracts::hardware::CpuRegisters cpuRegisters() const override { return cpu_.registers(); }
   [[nodiscard]] const contracts::hardware::Clock& clock() const override { return scheduler_; }
   contracts::hardware::CartridgeSlot& cartridgeSlot() override { return slot_; }

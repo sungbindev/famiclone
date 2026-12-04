@@ -53,6 +53,9 @@ class ParallelPort {
 
   /** 复位（断电或硬复位）：丢弃还没有输出的内容。 */
   virtual void reset() = 0;
+
+  /** 并口上现在是否接着打印机；没接时状态线是悬空的电平，接在状态线上的设备不应驱动数据线。 */
+  [[nodiscard]] virtual bool attached() const { return true; }
 };
 
 /** 没有接打印机的并口：输入引脚被上拉或下拉，输出引脚的变化被忽略。 */
@@ -69,6 +72,7 @@ class NullParallelPort final : public ParallelPort {
   [[nodiscard]] bool error() const override { return false; }
   [[nodiscard]] bool busyN() const override { return false; }
   void reset() override {}
+  [[nodiscard]] bool attached() const override { return false; }
 };
 
 }  // namespace ember::contracts::hardware

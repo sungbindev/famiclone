@@ -59,8 +59,12 @@ class MediaController final : public contracts::MediaModel {
   [[nodiscard]] const std::optional<TapeState>& tape() const { return tape_; }
   /** 打印机的状态；主机没有打印机或还没读到时没有值。 */
   [[nodiscard]] const std::optional<PrinterMode>& printer() const { return printer_; }
+  /** 用户选的打印机（shared::kNoPrinter 等），取自界面状态。 */
+  [[nodiscard]] const std::string& printerModel() const;
 
   // ---- 操作 ----
+  /** 选打印机：保存到界面状态（下次启动沿用），并经 media.printerSetModel 告诉核心；失败时用通知提示。 */
+  void setPrinterModel(const std::string& model);
   /** 把拖入窗口的软盘镜像载入软驱（编号来自外壳登记的拖入文件），不弹文件选择窗口。 */
   void insertDroppedFloppy(int drive, std::int64_t droppedId);
   /** 把拖入窗口的声音文件载入磁带机（只载入，不自动播放）。 */
@@ -93,6 +97,8 @@ class MediaController final : public contracts::MediaModel {
   void refreshAll();
   void refreshFloppies();
   void refreshPrinter();
+  /** 把保存的打印机选择送给核心（核心每次启动都是不接），再读打印机状态。 */
+  void sendPrinterModel();
   /** 读当前主机的扩展槽能力与装卡状态（先 runtime.status 拿机型，还没有主机时取已记住的已选机型，再 machines.list）。 */
   void refreshExpansion();
   void refreshTape();

@@ -42,6 +42,9 @@ void addMediaRequests(platform::RequestRouter& router, std::shared_ptr<contract:
     static_cast<void>(contract::parseMediaPrinterFlushParams(params, "params"));
     return nlohmann::json(service->printerFlush());
   });
+  router.add("media", contract::MEDIA_PRINTER_SET_MODEL_REQUEST, [service](const nlohmann::json& params, const platform::CancellationToken&) {
+    return nlohmann::json(service->printerSetModel(contract::parseMediaPrinterSetModelParams(params, "params")));
+  });
   router.add("media", contract::MEDIA_TAPE_LOAD_REQUEST, [service](const nlohmann::json& params, const platform::CancellationToken&) {
     return nlohmann::json(service->tapeLoad(contract::parseMediaTapeLoadParams(params, "params")));
   });

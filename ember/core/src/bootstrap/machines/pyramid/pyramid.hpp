@@ -107,6 +107,7 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
   void input(const contracts::hardware::InputEvent& event) override;
   /** 金字塔学习机的键盘属于机器。 */
   [[nodiscard]] bool keyboardIsMachineInput() const override { return true; }
+  [[nodiscard]] std::vector<contracts::hardware::PadOccupancy> padOccupancies() const override { return inputPort_.occupancies(); }
   [[nodiscard]] contracts::hardware::CpuRegisters cpuRegisters() const override { return cpu_.registers(); }
   [[nodiscard]] const contracts::hardware::Clock& clock() const override { return scheduler_; }
   contracts::hardware::CartridgeSlot& cartridgeSlot() override { return slot_; }

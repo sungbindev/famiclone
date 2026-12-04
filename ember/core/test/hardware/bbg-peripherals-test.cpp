@@ -32,7 +32,6 @@ namespace hw = ember::contracts::hardware;
 using ember::bootstrap::BBG_INPUT_WIRING;
 using ember::bootstrap::BbgMouseLines;
 using ember::bootstrap::PadApuPort;
-using ember::bootstrap::hardware::InputMerge;
 using ember::bootstrap::hardware::InputPort;
 using ember::bootstrap::hardware::KeyboardLines;
 using ember::logic::hardware::Joypad;
@@ -178,7 +177,7 @@ struct Rig {
   InputPort port{padApu, BBG_INPUT_WIRING};
   Rig() {
     pad.port(0).plug(&joypad);
-    port.setLayers({{&keyboardLines, InputMerge::Or}, {&mouseLines, InputMerge::Or}});
+    port.setLayers({&keyboardLines, &mouseLines});
   }
 };
 

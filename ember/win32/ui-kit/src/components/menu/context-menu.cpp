@@ -42,7 +42,19 @@ ContextMenu::~ContextMenu() {
 }
 
 void ContextMenu::open(Point position, std::vector<MenuItem> items, Handler onChoose, bool highlightFirst) {
-  if (host() == nullptr || items.empty()) return;
+  if (!show(std::move(items), std::move(onChoose))) return;
+  popup_->placeBelow(Rect{position.x, position.y, 0, 0});
+  popup_->setActive(highlightFirst ? 0 : -1);
+}
+
+void ContextMenu::openAbove(const Rect& anchor, std::vector<MenuItem> items, Handler onChoose, bool highlightFirst) {
+  if (!show(std::move(items), std::move(onChoose))) return;
+  popup_->placeAbove(anchor);
+  popup_->setActive(highlightFirst ? 0 : -1);
+}
+
+bool ContextMenu::show(std::vector<MenuItem> items, Handler onChoose) {
+  if (host() == nullptr || items.empty()) return false;
   close();
   Widget* focused = host()->focusedWidget();
   previous_ = focused == this ? nullptr : focused;
@@ -52,8 +64,7 @@ void ContextMenu::open(Point position, std::vector<MenuItem> items, Handler onCh
   popup_ = std::make_unique<MenuPopup>(*this, items_);
   popup_->setMinWidth(kMinimumWidth);
   host()->showLayer(popup_.get(), [this](Widget* hit) { menuOutsidePress(hit); }, true);
-  popup_->placeBelow(Rect{position.x, position.y, 0, 0});
-  popup_->setActive(highlightFirst ? 0 : -1);
+  return true;
 }
 
 void ContextMenu::close() {

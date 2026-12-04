@@ -97,7 +97,7 @@ YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logi
   cpuBus_.mount(0x4014, 0x4014, dma_);
   cpuBus_.mount(0x4015, 0x4015, apu_);
   /* 鼠标与手柄同在位 0，磁带与打印机就绪同在 $4016 的位 1，都按线或合并。 */
-  inputPort_.setLayers({{&mouseLines_, hardware::InputMerge::Or}, {&tapePort_, hardware::InputMerge::Or}, {&printerPort_, hardware::InputMerge::Or}});
+  inputPort_.setLayers({&mouseLines_, &tapePort_, &printerPort_});
   cpuBus_.mount(0x4016, 0x4017, inputPort_);
   cpuBus_.mount(0x4020, 0xFFFF, board_.cpuSide());
 

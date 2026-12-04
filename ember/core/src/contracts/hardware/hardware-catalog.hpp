@@ -51,11 +51,6 @@ struct DeviceTraits {
   bool mouse{false};
   /** 用到主机的打印机。 */
   bool printer{false};
-  /**
-   * 插在手柄插座上（接输入口的设备才有意义）：它驱动的位取代这个口的手柄；
-   * 为 false 时接在单独的信号线上，与手柄和其他设备按线或合并。
-   */
-  bool padSocket{false};
 };
 
 /** 设备目录：按类型名创建主机里已有的设备，供插件清单的 hardware 引用。 */

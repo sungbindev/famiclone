@@ -95,6 +95,7 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   void setMachineRomSource(contracts::runtime::MachineRomSource source) override;
   void setFamilyKeyboard(bool connected) override;
   void setColorSwitch(bool on) override;
+  void inputDevicesChanged() override;
   void setHideStartupFrames(bool hide) override;
   void setFrameEventInterval(std::uint32_t frames) override;
   std::shared_future<contracts::runtime::RunOutcome> startRun(contracts::runtime::RunQuota quota) override;
@@ -147,6 +148,8 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   bool refreshMachineRom();
   void publishState(const char* reason);
   void publishSnapshot();
+  /** 发布快照；主机的输入设备（有没有鼠标、手柄口的占用）变了时发 stateChanged（inputChanged）。 */
+  void refreshInputDevices();
   /** 机器现在是否带鼠标：主机自带，或卡带的 mapper 插件声明了 mouse 外设；没有主机时为 false。 */
   [[nodiscard]] bool mouseAvailable() const;
   void reportFailure(const std::string& module, const std::string& code, const std::string& message);
@@ -209,6 +212,8 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   contracts::runtime::MachineRomSource machineRomSource_;
   /** 最近一次发布的快照里机器是否带鼠标，用来发现运行中的变化（如学习机进入 FC 兼容模式）。 */
   bool mouse_{false};
+  /** 最近一次发布的快照里被设备占用的手柄口，用来发现变化（换打印机型号、鼠标接通与断开）。 */
+  std::vector<contracts::hardware::PadOccupancy> padOccupancies_;
   bool running_{false};
   /** 运行速度（百分比）与是否不限速，只由模拟线程访问。 */
   std::int64_t speedPercent_{100};

@@ -61,6 +61,7 @@ contracts::RuntimeView RuntimeController::view() const {
   result.muted = muted_;
   result.capturesMouse = capturesMouse(screen_.captureMouse, status_);
   result.exclusiveKeyboard = exclusiveKeyboard(familyKeyboard_, status_);
+  result.padHints = padOccupancyHints(status_);
   result.resetCount = resetCount_;
   result.screen = screen_;
   result.screen.color = state_.get().layout.screenColor;

@@ -51,6 +51,8 @@ std::function<void()> MediaController::attach(contracts::ShellApi& shell) {
   shell_ = &shell;
   stops_.push_back(core_.onEvent([this](const std::string& name, const nlohmann::json& data) { handleEvent(name, data); }));
   stops_.push_back(core_.onStatusChange([this](const contracts::CoreStatus& status) { handleCoreStatus(status); }));
+  /* 接上时核心已经在运行：先送打印机选择，之后核心每次重新运行由 handleCoreStatus 再送。 */
+  if (core_.status().state == contracts::CoreState::Running) sendPrinterModel();
   refreshAll();
   return stopAll;
 }
@@ -161,11 +163,31 @@ void MediaController::handleEvent(const std::string& name, const nlohmann::json&
 
 void MediaController::handleCoreStatus(const contracts::CoreStatus& status) {
   if (status.state == contracts::CoreState::Running) {
+    sendPrinterModel();
     refreshAll();
     startPrinterPoll();
     return;
   }
   clear();
+}
+
+const std::string& MediaController::printerModel() const { return state_.get().layout.printerModel; }
+
+void MediaController::setPrinterModel(const std::string& model) {
+  if (model == printerModel()) return;
+  shared::ShellLayout layout = state_.get().layout;
+  layout.printerModel = model;
+  state_.updateLayout(layout);
+  sendPrinterModel();
+  changed();
+}
+
+void MediaController::sendPrinterModel() {
+  if (shell_ == nullptr) return;
+  ask("media.printerSetModel", {{"model", printerModel()}}, [this](const contracts::CoreReply& reply) {
+    if (!reply.ok) report("选择打印机", reply.error.message);
+    refreshPrinter();
+  });
 }
 
 void MediaController::startPrinterPoll() {

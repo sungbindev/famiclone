@@ -10,10 +10,12 @@
  *       点击画面捕获鼠标（首选项“点击画面捕获鼠标”，且机器带鼠标）：
  *       第一次点击只用来捕获，不把这次按下送给机器；没有捕获时鼠标不进画面；
  *       捕获期间核心确认机器没有鼠标光标（程序换成 DOS、游戏）就自动释放；
- *       双击右键释放；
+ *       双击右键释放；捕获时送一次没有位移的移动、释放时送“离开”，核心据此知道鼠标是否接通
+ *       （插在手柄插座上的鼠标只在接通期间占用插座）；
  *       开启且机器在运行或暂停时，画面右下角显示“点击捕获鼠标，双击右键释放”提示框；
  *       键盘独占时另有一个“键盘已被机器独占，仅 Ctrl、Alt 组合快捷键有效”提示框；
  *       两个提示 4 秒后一起消失，机器断电、重新开机或复位后再次显示；
+ *       手柄口被设备占用时，最上面另有常驻的提示框（如“手柄 1 已被打印机占用”），占用解除时消失；
  *       不画键盘焦点框（画面区持有焦点才能把按键转给机器）。
  * ------------------------------------------------------------------------
  */
@@ -22,6 +24,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
+#include <vector>
 
 #include "contracts/input/screen-input.hpp"
 #include "contracts/runtime/runtime-model.hpp"
@@ -112,6 +116,7 @@ class ScreenWidget final : public rujian::ui::Widget {
     OverlayState state{OverlayState::Hidden};
     bool mouseHint{false};
     bool keyboardHint{false};
+    std::vector<std::string> padHints;
     int width{0};
     int height{0};
     double scale{0};

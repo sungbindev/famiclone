@@ -118,6 +118,58 @@ TEST(HardwareCatalog, TheStatusLinePrinterTakesTheInputPortItIsWiredTo) {
   EXPECT_NE(catalog.check(hw::DeviceRole::Port, printer), "") << "只有 $4016、$4017 两个输入口";
 }
 
+/** 接着打印机的并口：状态线是在线、不忙。 */
+class ConnectedPort final : public hw::ParallelPort {
+ public:
+  void writeData(std::uint8_t /*value*/) override {}
+  void setStrobeN(bool /*high*/) override {}
+  void setSelectPrinterN(bool /*high*/) override {}
+  void setLineFeedN(bool /*high*/) override {}
+  void setReset(bool /*high*/) override {}
+  [[nodiscard]] bool ack() const override { return true; }
+  [[nodiscard]] bool paperOut() const override { return false; }
+  [[nodiscard]] bool select() const override { return true; }
+  [[nodiscard]] bool error() const override { return false; }
+  [[nodiscard]] bool busyN() const override { return true; }
+  void reset() override {}
+};
+
+TEST(HardwareCatalog, TheStatusLinePrinterOccupiesItsPadSocketOnlyWhileAPrinterIsAttached) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  hw::HardwareDevice spec = deviceSpec("printer", "printer-status-line");
+  spec.options["port"] = std::int64_t{2};
+  const hw::DeviceEnvironment without{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  const auto idle = catalog.createPort(spec, without)->padSocket();
+  ASSERT_TRUE(idle.has_value());
+  EXPECT_FALSE(idle->connected) << "不接打印机时不占用手柄插座";
+  ConnectedPort port;
+  const hw::DeviceEnvironment with{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, port};
+  const auto busy = catalog.createPort(spec, with)->padSocket();
+  ASSERT_TRUE(busy.has_value());
+  EXPECT_TRUE(busy->connected);
+  EXPECT_EQ(busy->pad, 1U) << "port 2 是手柄 2 的插座";
+  EXPECT_EQ(busy->occupant, hw::PadOccupant::Printer);
+}
+
+TEST(HardwareCatalog, AMouseInThePadSocketIsConnectedFromItsFirstEventUntilItLeaves) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  for (const char* type : {"mouse-subor24", "mouse-ps2"}) {
+    const std::unique_ptr<hw::PortDevice> mouse = catalog.createPort(deviceSpec("mouse", type), environment);
+    EXPECT_FALSE(mouse->padSocket()->connected) << type << "：界面没有捕获鼠标时不占用插座";
+    hw::MouseInput input{};
+    input.kind = hw::MouseKind::Move;
+    mouse->mouse(input);
+    EXPECT_TRUE(mouse->padSocket()->connected) << type;
+    EXPECT_EQ(mouse->padSocket()->occupant, hw::PadOccupant::Mouse);
+    input.kind = hw::MouseKind::Leave;
+    mouse->mouse(input);
+    EXPECT_FALSE(mouse->padSocket()->connected) << type << "：放开鼠标后让出插座";
+  }
+}
+
 TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
   const StandardHardwareCatalog catalog;
 

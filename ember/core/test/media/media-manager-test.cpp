@@ -574,8 +574,30 @@ TEST(MediaManagerAutoSave, AFailedWriteBackKeepsTheDiskAndTheChangesAndTellsTheU
   EXPECT_FALSE(rig.manager->floppyEject(eject).status.inserted);
 }
 
-/** 经 CPU 总线的 $4025 给打印机发一段字节：ESC @、一列 9 针位图。 */
-void printOneDot(Rig& rig) { rig.writeBus(0x4025, {0x1B, '@', 0x1B, '*', 0, 1, 0, 0x80}); }
+/** 选用户的打印机。 */
+api::PrinterStatus choosePrinter(Rig& rig, const std::string& model) {
+  api::MediaPrinterSetModelParams params;
+  params.model = model;
+  return rig.manager->printerSetModel(params).status;
+}
+
+/** 选 9 针打印机，再经 CPU 总线的 $4025 给打印机发一段字节：ESC @、一列 9 针位图。 */
+void printOneDot(Rig& rig) {
+  choosePrinter(rig, "pins9");
+  rig.writeBus(0x4025, {0x1B, '@', 0x1B, '*', 0, 1, 0, 0x80});
+}
+
+TEST(MediaPrinter, NoPrinterIsConnectedUntilTheUserChoosesOne) {
+  Rig rig;
+  EXPECT_EQ(rig.manager->printerStatus().status.model, "none");
+  rig.bootMachine();
+  rig.runtime->powerOn(false);
+  rig.writeBus(0x4025, {0x1B, '@', 0x1B, '*', 0, 1, 0, 0x80});
+  EXPECT_FALSE(rig.manager->printerStatus().status.hasContent) << "不接打印机时发来的字节没有人收";
+  EXPECT_EQ(choosePrinter(rig, "pins24").model, "pins24");
+  EXPECT_EQ(rig.manager->printerStatus().status.model, "pins24");
+  EXPECT_EQ(choosePrinter(rig, "none").model, "none");
+}
 
 TEST(MediaPrinter, StatusIsIdleWithoutAMachineOrWhilePoweredOff) {
   Rig rig;

@@ -26,13 +26,19 @@ struct PrintedPage {
   std::vector<std::uint8_t> rows;
 };
 
-/** 输出方：收到打印机输出的一页。 */
+/** 用户选的打印机：不接、9 针、24 针。 */
+enum class PrinterModel : std::uint8_t { None, NinePin, TwentyFourPin };
+
+/** 输出方：收到打印机输出的一页，并给出用户选的打印机。 */
 class PrinterOutput {
  public:
   virtual ~PrinterOutput() = default;
 
   /** 收到一页（页上至少有一个点）。 */
   virtual void outputPage(PrintedPage page) = 0;
+
+  /** 用户选的打印机；选“不接”时主机的并口上没有打印机。可在任意线程调用。 */
+  [[nodiscard]] virtual PrinterModel model() const = 0;
 };
 
 /** 打印机的控制：界面与调试服务经它查询和操作当前页。 */

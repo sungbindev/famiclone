@@ -101,7 +101,9 @@ TEST(FloppyActivityRelay, DropsBeforeBindAndForwardsAfter) {
 class RecordingPrinter final : public hw::PrinterOutput {
  public:
   std::vector<hw::PrintedPage> pages;
+  hw::PrinterModel chosen{hw::PrinterModel::TwentyFourPin};
   void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
+  [[nodiscard]] hw::PrinterModel model() const override { return chosen; }
 };
 
 TEST(PrinterOutputRelay, DropsBeforeBindAndForwardsAfter) {
@@ -116,6 +118,15 @@ TEST(PrinterOutputRelay, DropsBeforeBindAndForwardsAfter) {
   relay.outputPage(page);
   ASSERT_EQ(target->pages.size(), 1U);
   EXPECT_EQ(target->pages[0].width, 8U);
+}
+
+TEST(PrinterOutputRelay, ReportsNoPrinterUntilBoundThenForwardsTheModel) {
+  PrinterOutputRelay relay;
+  EXPECT_EQ(relay.model(), hw::PrinterModel::None);
+  auto target = std::make_shared<RecordingPrinter>();
+  target->chosen = hw::PrinterModel::NinePin;
+  relay.bind(target);
+  EXPECT_EQ(relay.model(), hw::PrinterModel::NinePin);
 }
 
 TEST(VoiceMixer, MixesLevelChangesIntoSamplesOverTime) {

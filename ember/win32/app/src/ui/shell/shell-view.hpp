@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "contracts/shell/shell-model.hpp"
-#include "rujian/ui/context-menu.hpp"
+#include "rujian/ui/flyout.hpp"
 #include "rujian/ui/notification.hpp"
 #include "rujian/ui/root.hpp"
 #include "rujian/ui/status-bar.hpp"
@@ -50,6 +50,8 @@ class ShellView final : public contracts::ShellNotifier {
   void setScreen(std::unique_ptr<rujian::ui::Widget> screen);
   /** 登记底部面板页签的内容工厂；面板收起时内容销毁，展开时重新创建。 */
   void setPanelContent(const std::string& panelId, WidgetFactory factory);
+  /** 登记状态项弹出面板的内容工厂；面板关闭后内容销毁，打开时重新创建。 */
+  void setStatusPopupContent(const std::string& itemId, WidgetFactory factory);
   /** 登记把焦点还给画面区的函数：主窗口里点完鼠标、菜单关闭后调用。 */
   void setFocusScreen(std::function<void()> focus) { focusScreen_ = std::move(focus); }
 
@@ -82,8 +84,10 @@ class ShellView final : public contracts::ShellNotifier {
   void scheduleRefresh();
   void rebuildMenus();
   void rebuildStatusBar();
-  /** 状态项弹出菜单（如打印机图标）：在状态项上方弹出，选中的项交给模型。 */
-  void openStatusMenu(const std::string& itemId, const rujian::ui::Rect& anchor);
+  /** 状态项的弹出面板（如打印机图标）：关着就在状态项上方打开，开着就关闭。 */
+  void toggleStatusPopup(const std::string& itemId, rujian::ui::Widget& item);
+  /** 关闭状态项的弹出面板并销毁它的内容。 */
+  void closeStatusPopup();
   /** 状态项动画换帧：定时器到点时调用。 */
   void advanceStatusAnim();
   void rebuildTitleBarItems();
@@ -97,8 +101,10 @@ class ShellView final : public contracts::ShellNotifier {
   std::unique_ptr<rujian::ui::NotificationCenter> center_;
   std::unique_ptr<rujian::ui::Tooltip> tooltip_;
   rujian::ui::MenuBar* menuBar_{nullptr};
-  /** 状态项的弹出菜单（看不见的控件，挂在主窗口内容上）。 */
-  rujian::ui::ContextMenu* statusMenu_{nullptr};
+  /** 状态项的弹出面板与它属于哪一项（没有打开时为空）。 */
+  std::unique_ptr<rujian::ui::Flyout> statusPopup_;
+  std::string statusPopupId_;
+  std::map<std::string, WidgetFactory> statusPopupFactories_;
   std::map<std::string, WidgetFactory> panelFactories_;
   std::function<void()> focusScreen_;
   /** 系统栏左侧的面板按钮（点它们不算点在面板之外）。 */

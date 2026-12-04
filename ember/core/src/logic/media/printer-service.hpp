@@ -2,7 +2,8 @@
  * ------------------------------------------------------------------------
  * 名称：printer-service.hpp
  * 说明：打印机输出的接收：虚拟打印机输出一页时，按首选项里的保存位置存成 PNG 文件，
- *       发 media.printed；保存失败时丢弃这一页，发 media.printFailed 并写错误日志。
+ *       发 media.printed；同一页再次输出时替换这一页的文件，页数不变；
+ *       保存失败时丢弃这一页，发 media.printFailed 并写错误日志。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
@@ -47,8 +48,10 @@ class PrinterService final : public contracts::hardware::PrinterOutput, public c
 
   void outputPage(contracts::hardware::PrintedPage page) override;
   [[nodiscard]] contracts::hardware::PrinterModel model() const override { return model_.load(std::memory_order_relaxed); }
+  [[nodiscard]] contracts::hardware::PrinterPaper paper() const override { return paper_.load(std::memory_order_relaxed); }
   [[nodiscard]] contracts::media::PrinterRecordSnapshot snapshot() const override;
   void setModel(contracts::hardware::PrinterModel model) override { model_.store(model, std::memory_order_relaxed); }
+  void setPaper(contracts::hardware::PrinterPaper paper) override { paper_.store(paper, std::memory_order_relaxed); }
 
  private:
   /** 本机日期时间组成的文件名（不含扩展名）：printer-YYYYMMDD-HHMMSS。 */
@@ -62,8 +65,11 @@ class PrinterService final : public contracts::hardware::PrinterOutput, public c
 
   mutable std::mutex mutex_;
   contracts::media::PrinterRecordSnapshot record_;
-  /** 用户选的打印机：请求线程写、模拟线程读。 */
+  /** 最近新开的一页的文件名：同一页再次输出时替换它；这一页没能保存时为空。只在模拟线程上使用。 */
+  std::string sheetFile_;
+  /** 用户选的打印机与纸：请求线程写、模拟线程读。 */
   std::atomic<contracts::hardware::PrinterModel> model_{contracts::hardware::PrinterModel::None};
+  std::atomic<contracts::hardware::PrinterPaper> paper_{contracts::hardware::PrinterPaper::Narrow};
 };
 
 }  /* namespace ember::logic::media */

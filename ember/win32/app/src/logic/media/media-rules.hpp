@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
- * 备注：规则见 docs/05-界面.md 第 4.3 节：没有盘片时取出与写保护置灰；软驱的状态分无盘片、空闲、读写中（带磁道）；打印机的状态分空闲、打印中、打印完成；
+ * 备注：规则见 docs/05-界面.md 第 4.3 节：没有盘片时取出与写保护置灰；软驱的状态分无盘片、
+ *       空闲、读写中（带磁道）；打印机的状态分空闲、打印中、停在撕纸位置、打印完成；
  *       磁带机的状态分无磁带、已停止、播放中、录音中；磁带机是独立设备，载入与取出随时可用：有磁带就能取出（播放或录音时先停止再取出），没有磁带时“播放”可点（用来选磁带），
  *       有磁带时只有磁带机接在通电的主机上才能播放，录音也要接上主机，播放或录音时只有停止可用。状态还没读到（没有值）时对应的按钮全部置灰。
  * ------------------------------------------------------------------------
@@ -69,8 +70,18 @@ struct TimelineState {
   bool operator==(const TimelineState&) const = default;
 };
 
-/** 打印机的状态；Detached 是用户选了“不接打印机”。 */
-enum class PrinterMode { Idle, Printing, Done, Detached };
+/** 打印机的工作状态；Detached 是用户选了“不接打印机”，Waiting 是纸停在撕纸位置。 */
+enum class PrinterMode { Idle, Printing, Waiting, Done, Detached };
+
+/** 打印机的状态（media.printerStatus 的结果）。 */
+struct PrinterState {
+  PrinterMode mode{PrinterMode::Idle};
+  /** 纸上有内容（可以退纸）。 */
+  bool hasContent{false};
+  std::int64_t pages{0};
+  std::string lastFile;
+  bool operator==(const PrinterState&) const = default;
+};
 
 /** 从 media.floppyStatus 的结果读出各软驱，按编号排列；格式不对时为空。 */
 [[nodiscard]] std::vector<FloppyState> parseFloppies(const nlohmann::json& result);
@@ -79,7 +90,7 @@ enum class PrinterMode { Idle, Printing, Done, Detached };
 /** 从 media.tapeTimeline 的结果读出时间轴；格式不对时没有值。 */
 [[nodiscard]] std::optional<TimelineState> parseTimeline(const nlohmann::json& result);
 /** 从 media.printerStatus 的结果读出打印机状态；格式不对时没有值。 */
-[[nodiscard]] std::optional<PrinterMode> parsePrinter(const nlohmann::json& result);
+[[nodiscard]] std::optional<PrinterState> parsePrinter(const nlohmann::json& result);
 
 /** 驱动器的显示名：0 为 A，1 为 B。 */
 [[nodiscard]] std::string driveLabel(int drive);
@@ -89,10 +100,15 @@ enum class PrinterMode { Idle, Printing, Done, Detached };
 [[nodiscard]] std::string floppyStateText(const std::optional<FloppyState>& floppy);
 /** 打印机的状态文字；还没读到时按空闲显示，不接打印机时为“未接”。 */
 [[nodiscard]] std::string printerStateText(const std::optional<PrinterMode>& printer);
-/** “机器→打印机”里一种选择的名称：不接打印机、9 针打印机、24 针打印机。 */
-[[nodiscard]] std::string printerChoiceText(const std::string& model);
 /** 系统栏打印机项的悬停提示：“打印机：未接”，或“打印机：9 针（空闲）”一类的型号加状态。 */
 [[nodiscard]] std::string printerTitleText(const std::string& model, const std::optional<PrinterMode>& printer);
+/**
+ * 打印机面板的内容。
+ * @param model 用户选的打印机（shared::kNoPrinter 等）。
+ * @param paper 用户选的纸（shared::kNarrowPaper 或 kWidePaper）。
+ * @param printer 读到的状态；还没读到时没有值。
+ */
+[[nodiscard]] contracts::MediaPrinterView buildPrinterView(const std::string& model, const std::string& paper, const std::optional<PrinterState>& printer);
 /** 磁带的显示文字：声音文件名；没有磁带或磁带机没有连接时为“空”。 */
 [[nodiscard]] std::string tapeNameText(const std::optional<TapeState>& tape);
 /** 磁带机的状态文字：无磁带、已停止、播放中、录音中；磁带机没有连接时按无磁带。 */
@@ -118,7 +134,7 @@ struct TapeAvailability {
 [[nodiscard]] TapeAvailability tapeAvailability(const std::optional<TapeState>& tape);
 
 /** 设备面板此刻的内容：软驱至少列出软驱 A，还没读到状态时按钮置灰。 */
-[[nodiscard]] contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const std::optional<PrinterMode>& printer,
+[[nodiscard]] contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const contracts::MediaPrinterView& printer,
                                                    const contracts::MediaExpansionRow& expansion = {});
 
 /** 时间轴需要（重新）读取吗：里面有磁带，而且还没读过、读到的不是这盘磁带的、或还在分析中（要更新进度）。 */

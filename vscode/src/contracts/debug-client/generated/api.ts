@@ -549,9 +549,9 @@ export interface MediaFloppyStatus {
 
 /** 并口打印机的状态。 */
 export interface MediaPrinterStatus {
-  /** 状态：idle 空闲（机器没有运行，或还没有内容），printing 打印中（当前页上有内容），done 打印完成（输出过一页且下一页还没有内容） */
-  state: "idle" | "printing" | "done";
-  /** 当前页上是否已经有内容 */
+  /** 状态：idle 空闲（机器没有运行，或还没有内容），printing 打印中（当前页上有还没输出的内容），waiting 停在撕纸位置（当前页的内容都已输出，再打印会接着写在这一页上，退纸后才结束），done 打印完成（退过纸且下一页还没有内容） */
+  state: "idle" | "printing" | "waiting" | "done";
+  /** 当前页上是否已经有内容（有内容时可以退纸） */
   hasContent: boolean;
   /** 本次运行以来已输出的页数 */
   pages: number;
@@ -561,6 +561,8 @@ export interface MediaPrinterStatus {
   directory: string;
   /** 用户选的打印机：none 不接打印机（默认），pins9 9 针打印机，pins24 24 针打印机；所有机型共用 */
   model: "none" | "pins9" | "pins24";
+  /** 用户选的纸：narrow 窄行连续纸（默认，可打印 8 英寸、80 列），wide 宽行连续纸（可打印 13.6 英寸、136 列，只有 24 针打印机认，9 针打印机仍用窄行纸） */
+  paper: "narrow" | "wide";
 }
 
 /** 磁带机的状态。 */
@@ -1892,6 +1894,17 @@ export interface MediaPrinterSetModelResult {
   status: MediaPrinterStatus;
 }
 
+/** media.printerSetPaper 的参数。 */
+export interface MediaPrinterSetPaperParams {
+  /** narrow 窄行，wide 宽行 */
+  paper: "narrow" | "wide";
+}
+
+/** media.printerSetPaper 的结果。 */
+export interface MediaPrinterSetPaperResult {
+  status: MediaPrinterStatus;
+}
+
 /** media.tapeLoad 的参数。 */
 export interface MediaTapeLoadParams {
   /** 声音文件的路径 */
@@ -2332,6 +2345,8 @@ export interface MediaPrintedData {
   fileName: string;
   /** 本次运行以来的页序号 */
   page: number;
+  /** 是否是同一页的再次输出（替换了之前保存的这一页的文件，页序号不变） */
+  updated: boolean;
 }
 
 /** media.printFailed 事件的数据。 */
@@ -2511,6 +2526,7 @@ export interface RequestMap {
   "media.printerStatus": { params: MediaPrinterStatusParams; result: MediaPrinterStatusResult };
   "media.printerFlush": { params: MediaPrinterFlushParams; result: MediaPrinterFlushResult };
   "media.printerSetModel": { params: MediaPrinterSetModelParams; result: MediaPrinterSetModelResult };
+  "media.printerSetPaper": { params: MediaPrinterSetPaperParams; result: MediaPrinterSetPaperResult };
   "media.tapeLoad": { params: MediaTapeLoadParams; result: MediaTapeLoadResult };
   "media.tapeEject": { params: MediaTapeEjectParams; result: MediaTapeEjectResult };
   "media.tapePlay": { params: MediaTapePlayParams; result: MediaTapePlayResult };
@@ -2566,7 +2582,7 @@ export interface EventMap {
   "media.changed": MediaChangedData;
   /** 磁带的时间轴分析结束（完成或失败）；用 media.tapeTimeline 读取结果。 */
   "media.tapeAnalyzed": MediaTapeAnalyzedData;
-  /** 打印机输出了一页：已经保存成 PNG 文件。 */
+  /** 打印机输出了一页：已经保存成 PNG 文件；纸停在撕纸位置后又在同一页上接着打印时，再次输出替换这一页的文件。 */
   "media.printed": MediaPrintedData;
   /** 打印机输出的一页无法保存（目录无法写入等），这一页已丢弃。 */
   "media.printFailed": MediaPrintFailedData;
@@ -2775,12 +2791,14 @@ export interface EmberApi {
     floppyStatus(): Promise<MediaFloppyStatusResult>;
     /** 故障注入：取盘、写保护、无索引脉冲、磁头卡住、控制器无响应、指定扇区校验错、全部清除；用来检查学习机程序对软驱故障的处理。 */
     floppyFault(params: MediaFloppyFaultParams): Promise<MediaFloppyFaultResult>;
-    /** 打印机的状态：空闲、打印中、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名；还没有主机或主机没有打印机时为空闲。 */
+    /** 打印机的状态：空闲、打印中、停在撕纸位置、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名，用户选的打印机与纸；还没有主机或主机没有打印机时为空闲。 */
     printerStatus(): Promise<MediaPrinterStatusResult>;
-    /** 立即输出当前页，等同打印机收到换页；页上的内容画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed。 */
+    /** 退纸：输出纸上的全部内容（含跨过撕纸孔、落在下一张纸上的部分），画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed；之后的打印从新的一张纸开始。停在撕纸位置、内容都已输出的页只结束，不再保存。 */
     printerFlush(): Promise<MediaPrinterFlushResult>;
     /** 选用户的打印机：不接、9 针或 24 针，所有机型共用，立即生效；不接时主机的并口上没有打印机，插在手柄插座上的打印机状态线也不占用手柄口。选择由外壳保存，启动时再送来；核心默认不接。 */
     printerSetModel(params: MediaPrinterSetModelParams): Promise<MediaPrinterSetModelResult>;
+    /** 选用户的纸：窄行或宽行连续纸，所有机型共用，从下一张纸起生效；宽行纸只有 24 针打印机认。选择由外壳保存，启动时再送来；核心默认窄行纸。 */
+    printerSetPaper(params: MediaPrinterSetPaperParams): Promise<MediaPrinterSetPaperResult>;
     /** 把声音文件放进磁带机当磁带（解码由核心内置的 FFmpeg 库完成，m4a、mp3、wav 等都可以），位置回到开头，替换已有的磁带；磁带机与主机无关，没有主机、没有通电时也可以载入；磁带机播放或录音时不能载入。播放时磁带的声音（立体声取左声道，单声道取唯一的声道）经主机的声音输出播放；单声道文件整路是数据线，立体声文件右声道是数据线。 */
     tapeLoad(params: MediaTapeLoadParams): Promise<MediaTapeLoadResult>;
     /** 取出磁带；没有磁带时没有效果；播放或录音时先停止再取出（录音的文件先写完）。 */

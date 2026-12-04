@@ -112,14 +112,19 @@ std::optional<TimelineState> parseTimeline(const nlohmann::json& result) {
   return state;
 }
 
-std::optional<PrinterMode> parsePrinter(const nlohmann::json& result) {
+std::optional<PrinterState> parsePrinter(const nlohmann::json& result) {
   const auto status = result.is_object() ? result.find("status") : result.end();
   if (!result.is_object() || status == result.end() || !status->is_object()) return std::nullopt;
+  PrinterState printer;
   const std::string state = stringOf(*status, "state");
-  if (stringOf(*status, "model") == shared::kNoPrinter) return PrinterMode::Detached;
-  if (state == "printing") return PrinterMode::Printing;
-  if (state == "done") return PrinterMode::Done;
-  return PrinterMode::Idle;
+  if (stringOf(*status, "model") == shared::kNoPrinter) printer.mode = PrinterMode::Detached;
+  else if (state == "printing") printer.mode = PrinterMode::Printing;
+  else if (state == "waiting") printer.mode = PrinterMode::Waiting;
+  else if (state == "done") printer.mode = PrinterMode::Done;
+  printer.hasContent = boolOf(*status, "hasContent");
+  printer.pages = static_cast<std::int64_t>(numberOf(*status, "pages"));
+  printer.lastFile = stringOf(*status, "lastFile");
+  return printer;
 }
 
 std::string driveLabel(int drive) { return std::string(1, static_cast<char>('A' + drive)); }
@@ -137,6 +142,7 @@ std::string floppyStateText(const std::optional<FloppyState>& floppy) {
 std::string printerStateText(const std::optional<PrinterMode>& printer) {
   switch (printer.value_or(PrinterMode::Idle)) {
     case PrinterMode::Printing: return "打印中";
+    case PrinterMode::Waiting: return "停在撕纸位置";
     case PrinterMode::Done: return "打印完成";
     case PrinterMode::Detached: return "未接";
     case PrinterMode::Idle: break;
@@ -144,16 +150,23 @@ std::string printerStateText(const std::optional<PrinterMode>& printer) {
   return "空闲";
 }
 
-std::string printerChoiceText(const std::string& model) {
-  if (model == shared::kNinePinPrinter) return "9 针打印机";
-  if (model == shared::kTwentyFourPinPrinter) return "24 针打印机";
-  return "不接打印机";
-}
-
 std::string printerTitleText(const std::string& model, const std::optional<PrinterMode>& printer) {
   if (printer == PrinterMode::Detached || model == shared::kNoPrinter) return "打印机：未接";
   const std::string pins = model == shared::kNinePinPrinter ? "9 针" : "24 针";
   return "打印机：" + pins + "（" + printerStateText(printer) + "）";
+}
+
+contracts::MediaPrinterView buildPrinterView(const std::string& model, const std::string& paper, const std::optional<PrinterState>& printer) {
+  contracts::MediaPrinterView view;
+  view.model = model;
+  view.wide = paper == shared::kWidePaper;
+  view.canChooseWide = model == shared::kTwentyFourPinPrinter;
+  const bool attached = model != shared::kNoPrinter;
+  view.state = printerStateText(attached ? (printer ? std::optional<PrinterMode>(printer->mode) : std::nullopt) : std::optional<PrinterMode>(PrinterMode::Detached));
+  view.pages = printer && printer->pages > 0 ? "已输出 " + std::to_string(printer->pages) + " 页" : std::string("还没有输出");
+  view.lastFile = "最近一页：" + (printer && !printer->lastFile.empty() ? printer->lastFile : std::string("—"));
+  view.canEject = attached && printer && printer->hasContent;
+  return view;
 }
 
 std::string tapeNameText(const std::optional<TapeState>& tape) { return tape && tape->loaded ? tape->fileName : std::string("空"); }
@@ -184,7 +197,7 @@ TapeAvailability tapeAvailability(const std::optional<TapeState>& tape) {
   return {tape->loaded, !tape->loaded || (tape->connected && stopped), tape->connected && stopped, !stopped};
 }
 
-contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const std::optional<PrinterMode>& printer,
+contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, const std::optional<TapeState>& tape, const contracts::MediaPrinterView& printer,
                                     const contracts::MediaExpansionRow& expansion) {
   contracts::MediaView view;
   const int count = std::max(kMinFloppyDrives, floppies.empty() ? 0 : floppies.back().drive + 1);
@@ -205,7 +218,7 @@ contracts::MediaView buildMediaView(const std::vector<FloppyState>& floppies, co
   }
   const TapeAvailability available = tapeAvailability(tape);
   view.tape = {tapeNameText(tape), tapePositionText(tape), tapeStateText(tape), available.eject, available.play, available.record, available.stop, tapeTimelineAvailable(tape)};
-  view.printer = printerStateText(printer);
+  view.printer = printer;
   view.expansion = expansion;
   if (expansion.slots == 0) {
     view.expansion.text = "不支持";

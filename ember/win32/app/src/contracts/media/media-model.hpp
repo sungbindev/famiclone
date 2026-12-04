@@ -1,7 +1,10 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：media-model.hpp
- * 说明：介质模块给界面层的模型：设备面板每一行要显示的文字与各按钮是否可用（软驱、磁带机、打印机），以及用户的操作（载入镜像、取出、写保护、磁带的取出、播放、录音、停止）。
+ * 说明：介质模块给界面层的模型：设备面板每一行要显示的文字与各按钮是否可用（软驱、
+ *       磁带机）、系统栏打印机面板的内容，
+ *       以及用户的操作（载入镜像、取出、写保护、磁带的取出、
+ *       播放、录音、停止，打印机的型号、纸、退纸）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -98,12 +101,31 @@ struct MediaExpansionRow {
   bool operator==(const MediaExpansionRow&) const = default;
 };
 
+/** 系统栏打印机面板此刻要显示的内容。 */
+struct MediaPrinterView {
+  /** 用户选的打印机：none 不接、pins9 9 针、pins24 24 针。 */
+  std::string model;
+  /** 用户选的是宽行纸。 */
+  bool wide{false};
+  /** 宽行纸的开关是否可用：只有 24 针打印机认宽行纸。 */
+  bool canChooseWide{false};
+  /** 状态文字：未接、空闲、打印中、停在撕纸位置、打印完成。 */
+  std::string state;
+  /** 已输出的页数，如“已输出 3 页”；还没有输出过时是“还没有输出”。 */
+  std::string pages;
+  /** 最近一页的文件名，如“最近一页：printer-20261204-153012.png”；还没有时是“最近一页：—”。 */
+  std::string lastFile;
+  /** 退纸按钮是否可用：纸上有内容。 */
+  bool canEject{false};
+  bool operator==(const MediaPrinterView&) const = default;
+};
+
 /** 设备面板此刻要显示的内容；软驱一直至少有一行，磁带机与扩展槽一直各有一行。 */
 struct MediaView {
   std::vector<MediaFloppyRow> floppies;
   MediaTapeRow tape;
-  /** 打印机的状态文字：空闲、打印中、打印完成（系统栏的打印机项用）。 */
-  std::string printer;
+  /** 打印机（系统栏的打印机项与它的弹出面板用）。 */
+  MediaPrinterView printer;
   MediaExpansionRow expansion;
   bool operator==(const MediaView&) const = default;
 };
@@ -137,6 +159,14 @@ class MediaModel {
   virtual void setHanziCard(bool installed) = 0;
   /** 磁带时间轴弹层此刻要显示的内容。 */
   [[nodiscard]] virtual MediaTimelineView timelineView() const = 0;
+  /** 选打印机（none、pins9、pins24）：保存到界面状态并告诉核心，立即生效。 */
+  virtual void setPrinterModel(const std::string& model) = 0;
+  /** 选宽行或窄行纸：保存到界面状态并告诉核心，从下一张纸起生效。 */
+  virtual void setPrinterWide(bool wide) = 0;
+  /** 退纸：输出纸上的全部内容，之后的打印从新的一张纸开始。 */
+  virtual void ejectPaper() = 0;
+  /** 用文件管理器打开打印图片的保存目录。 */
+  virtual void openPrinterDirectory() = 0;
 
   /** 重新读取软驱、磁带机与打印机的状态（设备面板展开期间定时调用）。 */
   virtual void refresh() = 0;

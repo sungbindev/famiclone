@@ -142,6 +142,7 @@ add_library(ember_app STATIC
   src/shared/update/update-manifest.cpp
   src/shared/window/window-shadow-image.cpp
   src/ui/media/media-panel-content.cpp
+  src/ui/media/printer-popup-content.cpp
   src/ui/filemanager/filemanager-content.cpp
   src/ui/input/gamepad-settings-content.cpp
   src/ui/input/pad-layout.cpp

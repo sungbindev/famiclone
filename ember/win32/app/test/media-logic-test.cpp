@@ -70,10 +70,17 @@ TEST(MediaRules, ParsesStatusesAndIgnoresBadShapes) {
   EXPECT_TRUE(tape->connected && tape->loaded);
   EXPECT_EQ(tape->mode, TapeMode::Playing);
   EXPECT_FALSE(logic::parsePrinter(json::object()).has_value());
-  EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "done"}}}}), PrinterMode::Done);
-  EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "printing"}}}}), PrinterMode::Printing);
-  EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "idle"}}}}), PrinterMode::Idle);
-  EXPECT_EQ(logic::parsePrinter({{"status", {{"state", "idle"}, {"model", "none"}}}}), PrinterMode::Detached);
+  const auto modeOf = [](const json& status) { return logic::parsePrinter({{"status", status}})->mode; };
+  EXPECT_EQ(modeOf({{"state", "done"}}), PrinterMode::Done);
+  EXPECT_EQ(modeOf({{"state", "printing"}}), PrinterMode::Printing);
+  EXPECT_EQ(modeOf({{"state", "waiting"}}), PrinterMode::Waiting);
+  EXPECT_EQ(modeOf({{"state", "idle"}}), PrinterMode::Idle);
+  EXPECT_EQ(modeOf({{"state", "idle"}, {"model", "none"}}), PrinterMode::Detached);
+  const auto printer = logic::parsePrinter({{"status", {{"state", "waiting"}, {"hasContent", true}, {"pages", 3}, {"lastFile", "p.png"}}}});
+  ASSERT_TRUE(printer.has_value());
+  EXPECT_TRUE(printer->hasContent);
+  EXPECT_EQ(printer->pages, 3);
+  EXPECT_EQ(printer->lastFile, "p.png");
 }
 
 TEST(MediaRules, FloppyTexts) {
@@ -94,11 +101,9 @@ TEST(MediaRules, FloppyTexts) {
 TEST(MediaRules, TapeAndPrinterTexts) {
   EXPECT_EQ(logic::printerStateText(std::nullopt), "空闲");
   EXPECT_EQ(logic::printerStateText(PrinterMode::Printing), "打印中");
+  EXPECT_EQ(logic::printerStateText(PrinterMode::Waiting), "停在撕纸位置");
   EXPECT_EQ(logic::printerStateText(PrinterMode::Done), "打印完成");
   EXPECT_EQ(logic::printerStateText(PrinterMode::Detached), "未接");
-  EXPECT_EQ(logic::printerChoiceText("none"), "不接打印机");
-  EXPECT_EQ(logic::printerChoiceText("pins9"), "9 针打印机");
-  EXPECT_EQ(logic::printerChoiceText("pins24"), "24 针打印机");
   EXPECT_EQ(logic::printerTitleText("none", PrinterMode::Detached), "打印机：未接");
   EXPECT_EQ(logic::printerTitleText("pins9", PrinterMode::Idle), "打印机：9 针（空闲）");
   EXPECT_EQ(logic::printerTitleText("pins24", PrinterMode::Printing), "打印机：24 针（打印中）");
@@ -175,8 +180,8 @@ TEST(MediaRules, TheTimelineViewDependsOnTheTapeAndTheAnalysis) {
   EXPECT_FALSE(logic::buildTimelineView(logic::parseTape(tapeJson(true, false)), std::nullopt).available) << "没有磁带";
   EXPECT_FALSE(logic::buildTimelineView(logic::parseTape(tapeJson(true, true, "recording", "a.wav", 3, 0, 2)), std::nullopt).available) << "录音时不能定位";
   EXPECT_TRUE(logic::buildTimelineView(logic::parseTape(tapeJson(true, true, "playing", "a.wav", 3, 100, 2)), std::nullopt).available);
-  EXPECT_TRUE(logic::buildMediaView({}, stopped, std::nullopt).tape.canOpenTimeline);
-  EXPECT_FALSE(logic::buildMediaView({}, logic::parseTape(tapeJson(true, true, "recording", "a.wav")), std::nullopt).tape.canOpenTimeline);
+  EXPECT_TRUE(logic::buildMediaView({}, stopped, {}).tape.canOpenTimeline);
+  EXPECT_FALSE(logic::buildMediaView({}, logic::parseTape(tapeJson(true, true, "recording", "a.wav")), {}).tape.canOpenTimeline);
 
   // 还没读到、读到的是上一盘的：按“分析中 0%”
   auto view = logic::buildTimelineView(stopped, std::nullopt);
@@ -211,21 +216,39 @@ TEST(MediaRules, TheTimelineIsReadAgainOnlyWhenItIsMissingStaleOrStillBeingAnaly
   EXPECT_FALSE(logic::timelineNeedsRefresh(loaded, timelineOf(2, "failed")));
 }
 
-TEST(MediaRules, ViewAlwaysListsFloppyATapeAndPrinter) {
-  const auto empty = logic::buildMediaView({}, std::nullopt, std::nullopt);
+TEST(MediaRules, ViewAlwaysListsFloppyAAndTape) {
+  const auto empty = logic::buildMediaView({}, std::nullopt, {});
   ASSERT_EQ(empty.floppies.size(), 1U);
   EXPECT_EQ(empty.floppies[0].label, "软驱 A");
   EXPECT_EQ(empty.floppies[0].disk, "空");
   EXPECT_FALSE(empty.floppies[0].canInsert);
   EXPECT_EQ(empty.tape.disk, "空");
-  EXPECT_EQ(empty.printer, "空闲");
   auto locked = floppy(0, true, "a.img");
   locked.writeProtected = true;
-  const auto view = logic::buildMediaView({locked}, logic::parseTape(tapeJson(true, true, "stopped", "t.wav", 3, 10)), PrinterMode::Printing);
+  const auto view = logic::buildMediaView({locked}, logic::parseTape(tapeJson(true, true, "stopped", "t.wav", 3, 10)), {});
   EXPECT_TRUE(view.floppies[0].writeProtected);
   EXPECT_TRUE(view.floppies[0].canEject);
   EXPECT_EQ(view.tape.position, "0:03 / 0:10");
-  EXPECT_EQ(view.printer, "打印中");
+}
+
+TEST(MediaRules, ThePrinterViewShowsTheChoicesTheStateAndWhetherThePaperCanBeEjected) {
+  const auto detached = logic::buildPrinterView("none", "wide", std::nullopt);
+  EXPECT_EQ(detached.state, "未接");
+  EXPECT_TRUE(detached.wide);
+  EXPECT_FALSE(detached.canChooseWide) << "只有 24 针打印机认宽行纸";
+  EXPECT_FALSE(detached.canEject);
+  EXPECT_EQ(detached.pages, "还没有输出");
+  EXPECT_EQ(detached.lastFile, "最近一页：—");
+  EXPECT_EQ(logic::buildPrinterView("pins9", "narrow", std::nullopt).state, "空闲") << "还没读到状态";
+  logic::PrinterState waiting{PrinterMode::Waiting, true, 2, "p.png"};
+  const auto view = logic::buildPrinterView("pins24", "narrow", waiting);
+  EXPECT_EQ(view.model, "pins24");
+  EXPECT_FALSE(view.wide);
+  EXPECT_TRUE(view.canChooseWide);
+  EXPECT_EQ(view.state, "停在撕纸位置");
+  EXPECT_EQ(view.pages, "已输出 2 页");
+  EXPECT_EQ(view.lastFile, "最近一页：p.png");
+  EXPECT_TRUE(view.canEject) << "纸上有内容时可以退纸";
 }
 
 /** 带假核心的介质模块控制器。 */
@@ -321,11 +344,43 @@ TEST(MediaController, TheSavedPrinterIsSentWhenTheCoreStartsRunning) {
   MediaFixture f;
   shared::ShellLayout layout = f.state.get().layout;
   layout.printerModel = "pins9";
+  layout.printerPaper = "wide";
   f.state.updateLayout(layout);
   f.attach();
   f.core.setState(contracts::CoreState::Running);
   ASSERT_NE(f.last("media.printerSetModel"), nullptr);
   EXPECT_EQ(f.last("media.printerSetModel")->params, (json{{"model", "pins9"}}));
+  ASSERT_NE(f.last("media.printerSetPaper"), nullptr);
+  EXPECT_EQ(f.last("media.printerSetPaper")->params, (json{{"paper", "wide"}}));
+}
+
+TEST(MediaController, ChoosingWidePaperSavesItAndTellsTheCore) {
+  MediaFixture f;
+  f.attach();
+  f.controller.setPrinterWide(true);
+  EXPECT_EQ(f.state.get().layout.printerPaper, "wide") << "保存到界面状态，下次启动沿用";
+  ASSERT_NE(f.last("media.printerSetPaper"), nullptr);
+  EXPECT_EQ(f.last("media.printerSetPaper")->params, (json{{"paper", "wide"}}));
+  EXPECT_TRUE(f.controller.view().printer.wide);
+}
+
+TEST(MediaController, EjectingThePaperFlushesThePrinter) {
+  MediaFixture f;
+  f.attach();
+  f.controller.ejectPaper();
+  EXPECT_EQ(f.count("media.printerFlush"), 1);
+  f.fail("media.printerFlush", "没有内容");
+  f.controller.ejectPaper();
+  EXPECT_EQ(f.shell.notices.back().first, "退纸失败：没有内容");
+}
+
+TEST(MediaController, OnlyANewPrintedPageIsAnnounced) {
+  MediaFixture f;
+  f.attach();
+  f.core.emitEvent("media.printed", {{"fileName", "p.png"}, {"page", 1}, {"updated", false}});
+  ASSERT_EQ(f.shell.notices.size(), 1U);
+  f.core.emitEvent("media.printed", {{"fileName", "p.png"}, {"page", 1}, {"updated", true}});
+  EXPECT_EQ(f.shell.notices.size(), 1U) << "同一页再次输出不再通知";
 }
 
 TEST(MediaController, TapeOperationsSendTheirRequests) {

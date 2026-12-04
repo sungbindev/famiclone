@@ -46,6 +46,9 @@ void addMediaRequests(platform::RequestRouter& router, std::shared_ptr<contract:
   router.add("media", contract::MEDIA_PRINTER_SET_MODEL_REQUEST, [service](const nlohmann::json& params, const platform::CancellationToken&) {
     return nlohmann::json(service->printerSetModel(contract::parseMediaPrinterSetModelParams(params, "params")));
   });
+  router.add("media", contract::MEDIA_PRINTER_SET_PAPER_REQUEST, [service](const nlohmann::json& params, const platform::CancellationToken&) {
+    return nlohmann::json(service->printerSetPaper(contract::parseMediaPrinterSetPaperParams(params, "params")));
+  });
   router.add("media", contract::MEDIA_TAPE_LOAD_REQUEST, [service](const nlohmann::json& params, const platform::CancellationToken&) {
     return nlohmann::json(service->tapeLoad(contract::parseMediaTapeLoadParams(params, "params")));
   });

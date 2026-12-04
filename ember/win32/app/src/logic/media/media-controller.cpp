@@ -51,13 +51,16 @@ std::function<void()> MediaController::attach(contracts::ShellApi& shell) {
   shell_ = &shell;
   stops_.push_back(core_.onEvent([this](const std::string& name, const nlohmann::json& data) { handleEvent(name, data); }));
   stops_.push_back(core_.onStatusChange([this](const contracts::CoreStatus& status) { handleCoreStatus(status); }));
-  /* 接上时核心已经在运行：先送打印机选择，之后核心每次重新运行由 handleCoreStatus 再送。 */
-  if (core_.status().state == contracts::CoreState::Running) sendPrinterModel();
+  /* 接上时核心已经在运行：先送打印机与纸的选择，之后核心每次重新运行由 handleCoreStatus 再送。 */
+  if (core_.status().state == contracts::CoreState::Running) {
+    sendPrinterPaper();
+    sendPrinterModel();
+  }
   refreshAll();
   return stopAll;
 }
 
-contracts::MediaView MediaController::view() const { return buildMediaView(floppies_, tape_, printer_, expansion_); }
+contracts::MediaView MediaController::view() const { return buildMediaView(floppies_, tape_, buildPrinterView(printerModel(), printerPaper(), printer_), expansion_); }
 
 void MediaController::changed() {
   // 回调里可能取消订阅，先复制一份再逐个调用
@@ -149,7 +152,9 @@ void MediaController::handleEvent(const std::string& name, const nlohmann::json&
     refreshPrinter();
     const auto file = data.is_object() ? data.find("fileName") : data.end();
     const auto page = data.is_object() ? data.find("page") : data.end();
-    if (file != data.end() && file->is_string() && page != data.end() && page->is_number_integer() && shell_ != nullptr) {
+    // 同一页接着打印后再次输出（替换了原文件）时不再通知
+    const bool updated = data.is_object() && data.value("updated", false);
+    if (!updated && file != data.end() && file->is_string() && page != data.end() && page->is_number_integer() && shell_ != nullptr) {
       shell_->notify("打印机输出了第 " + std::to_string(page->get<int>()) + " 页：" + file->get<std::string>(), contracts::NotificationLevel::Info, {kOpenPrinterDirectory, [this] { openPrinterDirectory(); }});
     }
   } else if (name == "media.printFailed") {
@@ -163,6 +168,7 @@ void MediaController::handleEvent(const std::string& name, const nlohmann::json&
 
 void MediaController::handleCoreStatus(const contracts::CoreStatus& status) {
   if (status.state == contracts::CoreState::Running) {
+    sendPrinterPaper();
     sendPrinterModel();
     refreshAll();
     startPrinterPoll();
@@ -172,6 +178,8 @@ void MediaController::handleCoreStatus(const contracts::CoreStatus& status) {
 }
 
 const std::string& MediaController::printerModel() const { return state_.get().layout.printerModel; }
+
+const std::string& MediaController::printerPaper() const { return state_.get().layout.printerPaper; }
 
 void MediaController::setPrinterModel(const std::string& model) {
   if (model == printerModel()) return;
@@ -189,6 +197,25 @@ void MediaController::sendPrinterModel() {
     refreshPrinter();
   });
 }
+
+void MediaController::setPrinterWide(bool wide) {
+  const std::string paper = wide ? shared::kWidePaper : shared::kNarrowPaper;
+  if (paper == printerPaper()) return;
+  shared::ShellLayout layout = state_.get().layout;
+  layout.printerPaper = paper;
+  state_.updateLayout(layout);
+  sendPrinterPaper();
+  changed();
+}
+
+void MediaController::sendPrinterPaper() {
+  if (shell_ == nullptr) return;
+  ask("media.printerSetPaper", {{"paper", printerPaper()}}, [this](const contracts::CoreReply& reply) {
+    if (!reply.ok) report("选择打印纸", reply.error.message);
+  });
+}
+
+void MediaController::ejectPaper() { perform("退纸", "media.printerFlush", nlohmann::json::object()); }
 
 void MediaController::startPrinterPoll() {
   if (printerPollTimer_ != 0 || shell_ == nullptr) return;

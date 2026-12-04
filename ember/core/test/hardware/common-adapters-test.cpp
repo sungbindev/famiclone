@@ -104,6 +104,7 @@ class RecordingPrinter final : public hw::PrinterOutput {
   hw::PrinterModel chosen{hw::PrinterModel::TwentyFourPin};
   void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
   [[nodiscard]] hw::PrinterModel model() const override { return chosen; }
+  [[nodiscard]] hw::PrinterPaper paper() const override { return hw::PrinterPaper::Narrow; }
 };
 
 TEST(PrinterOutputRelay, DropsBeforeBindAndForwardsAfter) {

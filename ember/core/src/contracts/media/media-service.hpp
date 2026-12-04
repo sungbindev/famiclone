@@ -57,13 +57,16 @@ class MediaService {
   [[nodiscard]] virtual MediaPrinterStatusResult printerStatus() = 0;
 
   /**
-   * 立即输出当前页。@throws shared::CoreError media.noMachine、
+   * 退纸：输出纸上的全部内容。@throws shared::CoreError media.noMachine、
    * media.noPrinter、media.printerEmpty。
    */
   virtual MediaPrinterFlushResult printerFlush() = 0;
 
   /** 选用户的打印机（不接、9 针、24 针），所有机型共用，立即生效。 */
   virtual MediaPrinterSetModelResult printerSetModel(const MediaPrinterSetModelParams& params) = 0;
+
+  /** 选用户的纸（窄行、宽行），所有机型共用，从下一张纸起生效。 */
+  virtual MediaPrinterSetPaperResult printerSetPaper(const MediaPrinterSetPaperParams& params) = 0;
 
   /**
    * 把声音文件放进磁带机当磁带，替换已有的磁带；磁带机与主机无关，

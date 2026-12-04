@@ -6703,8 +6703,8 @@
     },
     {
       "name": "media.printerStatus",
-      "summary": "打印机的状态：空闲、打印中、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名",
-      "description": "打印机的状态：空闲、打印中、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名；还没有主机或主机没有打印机时为空闲。",
+      "summary": "打印机的状态：空闲、打印中、停在撕纸位置、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名，用户选的打印机与纸",
+      "description": "打印机的状态：空闲、打印中、停在撕纸位置、打印完成，当前页是否有内容，已输出的页数与最近一页的文件名，用户选的打印机与纸；还没有主机或主机没有打印机时为空闲。",
       "tags": [
         {
           "name": "media"
@@ -6731,8 +6731,8 @@
     },
     {
       "name": "media.printerFlush",
-      "summary": "立即输出当前页，等同打印机收到换页",
-      "description": "立即输出当前页，等同打印机收到换页；页上的内容画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed。",
+      "summary": "退纸：输出纸上的全部内容（含跨过撕纸孔、落在下一张纸上的部分），画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed",
+      "description": "退纸：输出纸上的全部内容（含跨过撕纸孔、落在下一张纸上的部分），画成 PNG 保存到首选项“打印机”里设置的目录，成功后发 media.printed；之后的打印从新的一张纸开始。停在撕纸位置、内容都已输出的页只结束，不再保存。",
       "tags": [
         {
           "name": "media"
@@ -6803,6 +6803,48 @@
             ]
           },
           "description": "none 不接，pins9 9 针，pins24 24 针"
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "$ref": "#/components/schemas/media.PrinterStatus"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": []
+    },
+    {
+      "name": "media.printerSetPaper",
+      "summary": "选用户的纸：窄行或宽行连续纸，所有机型共用，从下一张纸起生效",
+      "description": "选用户的纸：窄行或宽行连续纸，所有机型共用，从下一张纸起生效；宽行纸只有 24 针打印机认。选择由外壳保存，启动时再送来；核心默认窄行纸。",
+      "tags": [
+        {
+          "name": "media"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "paper",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "narrow 窄行，wide 宽行",
+            "enum": [
+              "narrow",
+              "wide"
+            ]
+          },
+          "description": "narrow 窄行，wide 宽行"
         }
       ],
       "result": {
@@ -9883,16 +9925,17 @@
         "properties": {
           "state": {
             "type": "string",
-            "description": "状态：idle 空闲（机器没有运行，或还没有内容），printing 打印中（当前页上有内容），done 打印完成（输出过一页且下一页还没有内容）",
+            "description": "状态：idle 空闲（机器没有运行，或还没有内容），printing 打印中（当前页上有还没输出的内容），waiting 停在撕纸位置（当前页的内容都已输出，再打印会接着写在这一页上，退纸后才结束），done 打印完成（退过纸且下一页还没有内容）",
             "enum": [
               "idle",
               "printing",
+              "waiting",
               "done"
             ]
           },
           "hasContent": {
             "type": "boolean",
-            "description": "当前页上是否已经有内容"
+            "description": "当前页上是否已经有内容（有内容时可以退纸）"
           },
           "pages": {
             "type": "integer",
@@ -9915,6 +9958,14 @@
               "pins9",
               "pins24"
             ]
+          },
+          "paper": {
+            "type": "string",
+            "description": "用户选的纸：narrow 窄行连续纸（默认，可打印 8 英寸、80 列），wide 宽行连续纸（可打印 13.6 英寸、136 列，只有 24 针打印机认，9 针打印机仍用窄行纸）",
+            "enum": [
+              "narrow",
+              "wide"
+            ]
           }
         },
         "required": [
@@ -9922,7 +9973,8 @@
           "hasContent",
           "pages",
           "directory",
-          "model"
+          "model",
+          "paper"
         ],
         "additionalProperties": false
       },
@@ -10732,7 +10784,7 @@
     },
     {
       "name": "media.printed",
-      "description": "打印机输出了一页：已经保存成 PNG 文件。",
+      "description": "打印机输出了一页：已经保存成 PNG 文件；纸停在撕纸位置后又在同一页上接着打印时，再次输出替换这一页的文件。",
       "tags": [
         {
           "name": "media"
@@ -10749,11 +10801,16 @@
             "type": "integer",
             "description": "本次运行以来的页序号",
             "minimum": 1
+          },
+          "updated": {
+            "type": "boolean",
+            "description": "是否是同一页的再次输出（替换了之前保存的这一页的文件，页序号不变）"
           }
         },
         "required": [
           "fileName",
-          "page"
+          "page",
+          "updated"
         ],
         "additionalProperties": false
       }

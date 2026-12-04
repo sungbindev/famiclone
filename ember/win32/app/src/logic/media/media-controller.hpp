@@ -58,13 +58,13 @@ class MediaController final : public contracts::MediaModel {
   /** 磁带机的状态；还没读到时没有值。 */
   [[nodiscard]] const std::optional<TapeState>& tape() const { return tape_; }
   /** 打印机的状态；主机没有打印机或还没读到时没有值。 */
-  [[nodiscard]] const std::optional<PrinterMode>& printer() const { return printer_; }
+  [[nodiscard]] const std::optional<PrinterState>& printer() const { return printer_; }
   /** 用户选的打印机（shared::kNoPrinter 等），取自界面状态。 */
   [[nodiscard]] const std::string& printerModel() const;
+  /** 用户选的纸（shared::kNarrowPaper 或 kWidePaper），取自界面状态。 */
+  [[nodiscard]] const std::string& printerPaper() const;
 
   // ---- 操作 ----
-  /** 选打印机：保存到界面状态（下次启动沿用），并经 media.printerSetModel 告诉核心；失败时用通知提示。 */
-  void setPrinterModel(const std::string& model);
   /** 把拖入窗口的软盘镜像载入软驱（编号来自外壳登记的拖入文件），不弹文件选择窗口。 */
   void insertDroppedFloppy(int drive, std::int64_t droppedId);
   /** 把拖入窗口的声音文件载入磁带机（只载入，不自动播放）。 */
@@ -81,6 +81,14 @@ class MediaController final : public contracts::MediaModel {
   void stopTape() override;
   void seekTape(double seconds) override;
   [[nodiscard]] contracts::MediaTimelineView timelineView() const override;
+  /** 保存到界面状态（下次启动沿用），并经 media.printerSetModel 告诉核心；失败时用通知提示。 */
+  void setPrinterModel(const std::string& model) override;
+  /** 保存到界面状态（下次启动沿用），并经 media.printerSetPaper 告诉核心；失败时用通知提示。 */
+  void setPrinterWide(bool wide) override;
+  /** 经 media.printerFlush 退纸；失败时用通知提示。 */
+  void ejectPaper() override;
+  /** 失败时用通知提示。 */
+  void openPrinterDirectory() override;
   void setZ80Card(bool installed) override;
   void setHanziCard(bool installed) override;
   void refresh() override { refreshAll(); }
@@ -91,14 +99,14 @@ class MediaController final : public contracts::MediaModel {
   void perform(const std::string& action, const std::string& request, nlohmann::json params);
   void report(const std::string& action, const std::string& reason);
   void handleEvent(const std::string& name, const nlohmann::json& data);
-  /** 用文件管理器打开打印机图片的保存目录；失败时用通知提示。 */
-  void openPrinterDirectory();
   void handleCoreStatus(const contracts::CoreStatus& status);
   void refreshAll();
   void refreshFloppies();
   void refreshPrinter();
   /** 把保存的打印机选择送给核心（核心每次启动都是不接），再读打印机状态。 */
   void sendPrinterModel();
+  /** 把保存的纸送给核心（核心每次启动都是窄行）。 */
+  void sendPrinterPaper();
   /** 读当前主机的扩展槽能力与装卡状态（先 runtime.status 拿机型，还没有主机时取已记住的已选机型，再 machines.list）。 */
   void refreshExpansion();
   void refreshTape();
@@ -123,7 +131,7 @@ class MediaController final : public contracts::MediaModel {
   std::uint64_t generation_{0};
 
   std::vector<FloppyState> floppies_;
-  std::optional<PrinterMode> printer_;
+  std::optional<PrinterState> printer_;
   /** 当前主机的扩展槽能力与装卡状态。 */
   contracts::MediaExpansionRow expansion_;
   /** 扩展槽对应的机型标识：有主机时是主机型号，没有时是已记住的已选机型；都没有时为空。 */

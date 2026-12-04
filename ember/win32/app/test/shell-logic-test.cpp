@@ -459,41 +459,21 @@ TEST(ShellController, StatusItemsAreOnlyThereWhenTheyHaveInformation) {
   EXPECT_TRUE(f.controller->statusItems(true).empty());
 }
 
-TEST(ShellController, AStatusItemWithAMenuOffersItsEntriesAndRunsTheChosenOne) {
+TEST(ShellController, AStatusItemWithAPopupIsClickableAndSaysSo) {
   Fixture f;
-  std::string chosen = "none";
   ShellModule module;
   module.name = "printer";
   contracts::ShellStatusItemDefinition item;
   item.id = "printer.status";
   item.alignEnd = true;
   item.view = [] { return std::optional<contracts::ShellStatusItemView>(contracts::ShellStatusItemView{"", "打印机：未接", contracts::ShellTone::Normal}); };
-  item.menu = [&chosen] {
-    std::vector<contracts::ShellSubmenuEntry> entries;
-    for (const char* id : {"none", "pins24"}) {
-      contracts::ShellSubmenuEntry entry;
-      entry.id = id;
-      entry.label = id;
-      entry.checked = chosen == id;
-      entry.run = [&chosen, value = std::string(id)](ShellApi&) { chosen = value; };
-      entries.push_back(std::move(entry));
-    }
-    return entries;
-  };
+  item.popup = true;
   module.statusItems.push_back(item);
   logic::ShellController controller(logic::buildShellRegistry({module}), f.window, f.dialogs, f.notifier, f.state, f.dropped, f.timer);
   const auto items = controller.statusItems(true);
   ASSERT_EQ(items.size(), 1U);
-  EXPECT_TRUE(items[0].hasMenu);
+  EXPECT_TRUE(items[0].hasPopup);
   EXPECT_TRUE(items[0].clickable);
-  const auto menu = controller.statusItemMenu("printer.status");
-  ASSERT_EQ(menu.size(), 2U);
-  EXPECT_TRUE(menu[0].radio);
-  EXPECT_EQ(menu[0].checked, true);
-  EXPECT_EQ(menu[1].checked, false);
-  controller.selectStatusMenuItem("printer.status", "pins24");
-  EXPECT_EQ(chosen, "pins24");
-  EXPECT_TRUE(controller.statusItemMenu("nothing").empty());
 }
 
 TEST(ShellController, DroppedFilesGoToTheHandlerOfTheirExtensionOrAreExplained) {

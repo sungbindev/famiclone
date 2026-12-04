@@ -24,8 +24,8 @@ inline constexpr unsigned FDC_POLL_STEPS = 91;
 /** 软驱控制器请求中断时报给中断接收方的来源位。 */
 inline constexpr std::uint8_t FDC_INTERRUPT_SOURCE = 0x08;
 
-/** 打印机没有数据多久之后输出当前页，单位秒（要给用户换盘留出时间）。 */
-inline constexpr double PRINTER_TIMEOUT_SECONDS = 120.0;
+/** 打印机没有数据多久之后纸停到撕纸位置、输出当前页（不结束这一页），单位秒。 */
+inline constexpr double PRINTER_TIMEOUT_SECONDS = 3.0;
 
 /** 定软驱步长时所用的主时钟频率（赫兹）。 */
 inline constexpr double FDC_STEP_REFERENCE_CLOCK_HZ = 26'601'712.0;
@@ -46,7 +46,7 @@ constexpr contracts::hardware::MasterTime fdcStepTicks(double masterClockHz) {
 }
 
 /**
- * 打印机没有数据多久之后输出当前页，换算成主时钟周期数。
+ * 打印机没有数据多久之后纸停到撕纸位置，换算成主时钟周期数。
  *
  * @param masterClockHz 机器的主时钟频率（赫兹）。
  * @return 超时的主时钟周期数。

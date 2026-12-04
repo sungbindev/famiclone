@@ -414,12 +414,15 @@ api::MediaPrinterStatusResult MediaManager::printerStatus() {
   status.pages = record.pages;
   status.directory = record.directory;
   status.model = record.model == hw::PrinterModel::NinePin ? "pins9" : record.model == hw::PrinterModel::TwentyFourPin ? "pins24" : "none";
+  status.paper = record.paper == hw::PrinterPaper::Wide ? "wide" : "narrow";
   if (!record.lastFile.empty()) status.lastFile = record.lastFile;
   runtime_->useMachine([&](hw::Machine& machine) {
     const hw::PrinterControl* printer = machine.printer();
     if (printer == nullptr || !machine.isPoweredOn()) return;
     status.hasContent = printer->pageHasContent();
-    if (status.hasContent) {
+    if (printer->pageSaved()) {
+      status.state = "waiting";
+    } else if (status.hasContent) {
       status.state = "printing";
     } else if (printer->pagesOutput() > 0) {
       status.state = "done";
@@ -453,6 +456,11 @@ api::MediaPrinterSetModelResult MediaManager::printerSetModel(const api::MediaPr
   printerRecord_->setModel(model);
   runtime_->inputDevicesChanged();
   return api::MediaPrinterSetModelResult{printerStatus().status};
+}
+
+api::MediaPrinterSetPaperResult MediaManager::printerSetPaper(const api::MediaPrinterSetPaperParams& params) {
+  printerRecord_->setPaper(params.paper == "wide" ? hw::PrinterPaper::Wide : hw::PrinterPaper::Narrow);
+  return api::MediaPrinterSetPaperResult{printerStatus().status};
 }
 
 void MediaManager::motorChanged(unsigned drive, bool /*on*/) { publishChanged(static_cast<std::int64_t>(drive)); }

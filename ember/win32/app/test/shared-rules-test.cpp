@@ -122,6 +122,15 @@ TEST(ShellState, ThePrinterChoiceDefaultsToNoneAndOnlyKnownModelsAreKept) {
   EXPECT_EQ(parseShellState(toJson(state)).layout.printerModel, kNinePinPrinter);
 }
 
+TEST(ShellState, ThePaperChoiceDefaultsToNarrowAndOnlyKnownPapersAreKept) {
+  EXPECT_EQ(parseShellState(json::object()).layout.printerPaper, kNarrowPaper);
+  EXPECT_EQ(parseShellState({{"layout", {{"printerPaper", "wide"}}}}).layout.printerPaper, kWidePaper);
+  for (const json& broken : {json("a4"), json(1), json(nullptr)}) EXPECT_EQ(parseShellState({{"layout", {{"printerPaper", broken}}}}).layout.printerPaper, kNarrowPaper);
+  ShellState state;
+  state.layout.printerPaper = kWidePaper;
+  EXPECT_EQ(toJson(state)["layout"]["printerPaper"], "wide");
+}
+
 TEST(ShellState, SerialisesToTheSameFormat) {
   ShellState state;
   state.layout.selectedMachine = "fc";

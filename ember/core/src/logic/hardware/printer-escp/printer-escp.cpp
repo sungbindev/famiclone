@@ -48,6 +48,7 @@ constexpr std::uint8_t ESC_ABSOLUTE_POSITION = 0x24; /* $ */
 constexpr std::uint8_t ESC_RELATIVE_POSITION = 0x5C; /* 反斜杠 */
 constexpr std::uint8_t ESC_ADVANCE = 0x4A;       /* J */
 constexpr std::uint8_t ESC_BOTTOM_MARGIN = 0x4E; /* N */
+constexpr std::uint8_t ESC_CANCEL_BOTTOM_MARGIN = 0x4F; /* O */
 constexpr std::uint8_t ESC_PAGE_LENGTH = 0x43;   /* C */
 constexpr std::uint8_t ESC_GRAPHICS = 0x2A;      /* * */
 constexpr std::uint8_t ESC_EXTENDED = 0x28;      /* ( */
@@ -142,7 +143,18 @@ constexpr ParamCount IGNORED_COMMANDS[] = {
 };
 
 /** 一行位图的字节数。 */
-constexpr int ROW_BYTES = PrinterEscp::PAGE_WIDTH / 8;
+std::size_t rowBytesOf(int width) { return static_cast<std::size_t>(width) / 8; }
+
+/** 把一张纸的位图按左上对齐复制到另一种大小的纸上，放不下的部分丢弃。 */
+void copySheet(const std::vector<std::uint8_t>& from, int fromWidth, int fromHeight, std::vector<std::uint8_t>& to, int toWidth, int toHeight) {
+  const std::size_t fromRow = rowBytesOf(fromWidth);
+  const std::size_t toRow = rowBytesOf(toWidth);
+  const std::size_t bytes = std::min(fromRow, toRow);
+  const int rows = std::min(fromHeight, toHeight);
+  for (int row = 0; row < rows; ++row) {
+    std::copy_n(from.begin() + static_cast<std::ptrdiff_t>(row * fromRow), bytes, to.begin() + static_cast<std::ptrdiff_t>(row * toRow));
+  }
+}
 
 std::size_t ignoredParamCount(std::uint8_t command) {
   for (const ParamCount& entry : IGNORED_COMMANDS) {
@@ -163,8 +175,8 @@ void PrinterEscp::writeData(std::uint8_t value) {
   if (!attached()) return;
   /* 真实的针式打印机不需要 ESC @ 也能打印：收到数据时没有页就开一页。 */
   if (!pageOpen_) openPage();
-  restartTimeout();
   process(value);
+  restartTimeout();
 }
 
 void PrinterEscp::setStrobeN(bool /*high*/) {
@@ -184,29 +196,27 @@ void PrinterEscp::setReset(bool high) {
   resetLine_ = high;
   restartTimeout();
   if (!high) return;
-  /* 复位线出现上升沿：输出当前页，回到空闲。 */
-  closePage();
+  /* 复位线出现上升沿：回到空闲、恢复默认设置、打印头回左端，纸不动。 */
   state_ = State::Idle;
   dataLength_ = 0;
   resetModes();
+  pen_.x = 0;
 }
 
 void PrinterEscp::reset() {
   cancelTimeout();
-  closePage();
+  ejectAll();
   state_ = State::Idle;
   dataLength_ = 0;
   resetLine_ = false;
   resetModes();
 }
 
-void PrinterEscp::flushPage() {
-  if (pageHasContent()) closePage();
-}
+void PrinterEscp::flushPage() { ejectAll(); }
 
 void PrinterEscp::onEvent(hw::MasterTime /*when*/, std::uint32_t /*tag*/) {
   timeoutEvent_ = hw::NO_EVENT;
-  closePage();
+  showAtTearOff();
 }
 
 void PrinterEscp::restartTimeout() {
@@ -260,7 +270,10 @@ void PrinterEscp::processControl(std::uint8_t value) {
       pen_.x = 0;
       break;
     case CHAR_FF:
-      closePage();
+      /* 走到下一张纸的页首。 */
+      nextSheet();
+      pen_.x = 0;
+      pen_.y = 0;
       break;
     case CHAR_CR:
       if (autoLineFeed_) advance(pen_.lineSpace);
@@ -319,6 +332,9 @@ void PrinterEscp::processEsc(std::uint8_t command) {
       break;
     case ESC_PITCH_15:
       pen_.cellWidth = CELL_WIDTH_15;
+      break;
+    case ESC_CANCEL_BOTTOM_MARGIN:
+      skipPerforation_ = 0;
       break;
     case ESC_VERTICAL_TABS:
     case ESC_HORIZONTAL_TABS:
@@ -427,7 +443,19 @@ void PrinterEscp::executeParams() {
       if (params_[0] == 0 && paramLength_ == 1) {
         paramLength_ = 2;
         state_ = State::Param;
+        break;
       }
+      /* ESC C n 是 n 行（按当前行距）；设页长同时取消跳过撕纸孔。 */
+      if (paramLength_ == 2) {
+        if (params_[1] > 0) setPageLength(params_[1] * DOTS_PER_INCH);
+      } else {
+        setPageLength(params_[0] * pen_.lineSpace);
+      }
+      skipPerforation_ = 0;
+      break;
+    case ESC_BOTTOM_MARGIN:
+      /* 跳过撕纸孔：页底留出 n 行（按当前行距）。 */
+      skipPerforation_ = params_[0] * pen_.lineSpace;
       break;
     case ESC_VERTICAL_TAB_CHANNEL:
       tabListLength_ = 0;
@@ -470,51 +498,109 @@ void PrinterEscp::startBitmap(int dpiX, int pinStep, int pins, std::size_t colum
 /* ---------------------------------------------------------------- 画页 */
 
 void PrinterEscp::openPage() {
+  const int oldWidth = sheetWidth_;
+  const int oldHeight = sheetHeight_;
+  sheetWidth_ = twentyFourPin() && output_.paper() == hw::PrinterPaper::Wide ? WIDE_PAGE_WIDTH : NARROW_PAGE_WIDTH;
+  sheetHeight_ = pageLength_;
+  if (!nextBits_.empty() && oldWidth == sheetWidth_ && oldHeight == sheetHeight_) {
+    bits_ = std::move(nextBits_);
+  } else {
+    bits_.assign(rowBytesOf(sheetWidth_) * static_cast<std::size_t>(sheetHeight_), 0);
+    if (!nextBits_.empty()) copySheet(nextBits_, oldWidth, oldHeight, bits_, sheetWidth_, sheetHeight_);
+  }
+  nextBits_.clear();
+  hasInk_ = nextHasInk_;
+  nextHasInk_ = false;
+  dirty_ = hasInk_;
+  previewed_ = false;
   pageOpen_ = true;
-  hasInk_ = false;
-  bits_.assign(static_cast<std::size_t>(ROW_BYTES) * PAGE_HEIGHT, 0);
-  pen_.x = 0;
-  pen_.y = 0;
-  pen_.byteInColumn = 0;
-  state_ = State::Idle;
-  dataLength_ = 0;
 }
 
 void PrinterEscp::closePage() {
-  cancelTimeout();
   if (!pageOpen_) return;
-  const bool printed = hasInk_;
+  /* 停在撕纸位置输出过、之后又没有新内容的，不再输出。 */
+  const bool pending = hasInk_ && (dirty_ || !previewed_);
   hw::PrintedPage page;
-  if (printed) {
-    page.width = PAGE_WIDTH;
-    page.height = PAGE_HEIGHT;
+  if (pending) {
+    page.width = static_cast<unsigned>(sheetWidth_);
+    page.height = static_cast<unsigned>(sheetHeight_);
     page.rows = std::move(bits_);
+    page.continued = previewed_;
+    if (!previewed_) ++pagesOutput_;
   }
   pageOpen_ = false;
   hasInk_ = false;
+  dirty_ = false;
+  previewed_ = false;
   bits_.clear();
   bits_.shrink_to_fit();
-  if (printed) {
-    ++pagesOutput_;
-    output_.outputPage(std::move(page));
+  if (pending) output_.outputPage(std::move(page));
+}
+
+void PrinterEscp::nextSheet() {
+  closePage();
+  openPage();
+}
+
+void PrinterEscp::ejectAll() {
+  closePage();
+  if (nextHasInk_) {
+    openPage();
+    closePage();
   }
+  nextBits_.clear();
+  nextBits_.shrink_to_fit();
+  nextHasInk_ = false;
+  pen_.x = 0;
+  pen_.y = 0;
+}
+
+void PrinterEscp::showAtTearOff() {
+  if (!pageOpen_ || !hasInk_ || !dirty_) return;
+  hw::PrintedPage page;
+  page.width = static_cast<unsigned>(sheetWidth_);
+  page.height = static_cast<unsigned>(sheetHeight_);
+  page.rows = bits_;
+  page.continued = previewed_;
+  if (!previewed_) ++pagesOutput_;
+  previewed_ = true;
+  dirty_ = false;
+  output_.outputPage(std::move(page));
 }
 
 void PrinterEscp::resetModes() {
   pen_.lineSpace = DEFAULT_LINE_SPACE;
   pen_.cellWidth = DEFAULT_CELL_WIDTH;
   pen_.condensed = false;
+  skipPerforation_ = 0;
+  setPageLength(DEFAULT_PAGE_LENGTH);
+}
+
+void PrinterEscp::setPageLength(int pixels) {
+  pageLength_ = std::clamp(pixels, DOTS_PER_INCH, MAX_PAGE_LENGTH);
+  if (!pageOpen_ || pageLength_ == sheetHeight_) return;
+  /* 当前这张纸跟着变长或变短，已经落在下一张纸上的点仍从下一张的顶边算起。 */
+  const std::size_t size = rowBytesOf(sheetWidth_) * static_cast<std::size_t>(pageLength_);
+  bits_.resize(size, 0);
+  if (!nextBits_.empty()) nextBits_.resize(size, 0);
+  sheetHeight_ = pageLength_;
 }
 
 void PrinterEscp::advance(int pixels) {
   pen_.y += pixels;
-  if (!pageOpen_ || TOP_MARGIN + pen_.y < PAGE_HEIGHT) return;
-  /* 写满一页：先输出再开新页，竖直位置回到页首，打印头的横向位置与各种设置不变。 */
-  const Pen keep = pen_;
-  closePage();
-  openPage();
-  pen_ = keep;
-  pen_.y = 0;
+  if (!pageOpen_) return;
+  /* 跳过撕纸孔：越过页底留出的几行就直接走到下一张纸的页首。 */
+  if (skipPerforation_ > 0 && TOP_MARGIN + pen_.y > sheetHeight_ - skipPerforation_) {
+    nextSheet();
+    pen_.y = 0;
+    return;
+  }
+  /* 越过撕纸孔：这张纸写满，接着画下一张，打印头的横向位置与各种设置不变。 */
+  while (TOP_MARGIN + pen_.y >= sheetHeight_) {
+    const int height = sheetHeight_;
+    nextSheet();
+    pen_.y -= height;
+  }
 }
 
 int PrinterEscp::characterWidth() const {
@@ -522,7 +608,8 @@ int PrinterEscp::characterWidth() const {
 }
 
 void PrinterEscp::drawBits(std::uint8_t data) {
-  if (pageOpen_) {
+  /* 超出可打印宽度的列丢弃。 */
+  if (pageOpen_ && pen_.x < printableWidth()) {
     const int firstPin = pen_.byteInColumn * 8;
     for (int bit = 0; bit < 8; ++bit) {
       if ((data & (0x80 >> bit)) != 0) dot(LEFT_MARGIN + pen_.x, TOP_MARGIN + pen_.y + (firstPin + bit) * pen_.pinStep);
@@ -536,6 +623,11 @@ void PrinterEscp::drawBits(std::uint8_t data) {
 
 void PrinterEscp::printCharacter(std::uint8_t character) {
   const int width = characterWidth();
+  /* 这一行放不下这个字符：先回车换行。 */
+  if (pen_.x > 0 && pen_.x + width > printableWidth()) {
+    advance(pen_.lineSpace);
+    pen_.x = 0;
+  }
   if (character != ' ' && pageOpen_) {
     const std::uint8_t* glyph = &fonts::FONT8X8[static_cast<std::size_t>(character - fonts::FONT8X8_FIRST) * fonts::FONT8X8_ROWS];
     const bool fine = twentyFourPin();
@@ -558,28 +650,34 @@ void PrinterEscp::printCharacter(std::uint8_t character) {
   pen_.x += width;
 }
 
-void PrinterEscp::dot(int centerX, int centerY) {
+void PrinterEscp::dot(int centerX, int sheetY) {
   const DotShape& shape = twentyFourPin() ? SHAPE_24 : SHAPE_9;
   for (int dy = -shape.radius; dy <= shape.radius; ++dy) {
-    const int row = centerY + dy;
-    if (row < 0 || row >= PAGE_HEIGHT) continue;
+    const int row = sheetY + dy;
+    if (row < 0 || row >= 2 * sheetHeight_) continue;
     const int half = shape.half[static_cast<std::size_t>(dy < 0 ? -dy : dy)];
-    fillRun(row, centerX - half, centerX + half);
+    if (row < sheetHeight_) {
+      if (fillRun(bits_, row, centerX - half, centerX + half)) hasInk_ = dirty_ = true;
+      continue;
+    }
+    /* 跨过撕纸孔的部分落在下一张纸上。 */
+    if (nextBits_.empty()) nextBits_.assign(rowBytesOf(sheetWidth_) * static_cast<std::size_t>(sheetHeight_), 0);
+    if (fillRun(nextBits_, row - sheetHeight_, centerX - half, centerX + half)) nextHasInk_ = true;
   }
 }
 
-void PrinterEscp::fillRun(int row, int first, int last) {
+bool PrinterEscp::fillRun(std::vector<std::uint8_t>& sheet, int row, int first, int last) const {
   first = std::max(first, 0);
-  last = std::min(last, PAGE_WIDTH - 1);
-  if (first > last) return;
-  std::uint8_t* line = &bits_[static_cast<std::size_t>(row) * ROW_BYTES];
+  last = std::min(last, sheetWidth_ - 1);
+  if (first > last) return false;
+  std::uint8_t* line = &sheet[static_cast<std::size_t>(row) * rowBytesOf(sheetWidth_)];
   for (int x = first; x <= last;) {
     const int byte = x >> 3;
     const int lastInByte = std::min(7, last - (byte << 3));
     line[byte] = static_cast<std::uint8_t>(line[byte] | ((0xFF >> (x & 7)) & (0xFF << (7 - lastInByte))));
     x = (byte + 1) << 3;
   }
-  hasInk_ = true;
+  return true;
 }
 
 }  /* namespace ember::logic::hardware */

@@ -95,6 +95,7 @@ class MediaManager final : public contracts::media::MediaService, public contrac
   [[nodiscard]] contracts::media::MediaPrinterStatusResult printerStatus() override;
   contracts::media::MediaPrinterFlushResult printerFlush() override;
   contracts::media::MediaPrinterSetModelResult printerSetModel(const contracts::media::MediaPrinterSetModelParams& params) override;
+  contracts::media::MediaPrinterSetPaperResult printerSetPaper(const contracts::media::MediaPrinterSetPaperParams& params) override;
   contracts::media::MediaTapeLoadResult tapeLoad(const contracts::media::MediaTapeLoadParams& params) override;
   contracts::media::MediaTapeEjectResult tapeEject() override;
   contracts::media::MediaTapePlayResult tapePlay() override;

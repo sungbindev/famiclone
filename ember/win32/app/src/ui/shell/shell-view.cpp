@@ -14,7 +14,6 @@
 #include <algorithm>
 
 #include "rujian/ui/button.hpp"
-#include "rujian/ui/context-menu.hpp"
 #include "rujian/ui/label.hpp"
 
 namespace ember::win32::ui {
@@ -180,7 +179,15 @@ ShellView::ShellView(Root& root, MainWindowView& view, contracts::ShellModel& mo
     });
   });
   model_.setOnChanged([this] { scheduleRefresh(); });
-  statusMenu_ = static_cast<ContextMenu*>(view_.addChild(std::make_unique<ContextMenu>()));
+  statusPopup_ = std::make_unique<Flyout>();
+  statusPopup_->setOnClosed([this] {
+    // Esc 或点在面板之外关闭：这时还在面板自己的事件里，内容推迟到事件处理之后再销毁
+    statusPopupId_.clear();
+    const auto alive = alive_;
+    post_([this, alive] {
+      if (*alive && !statusPopup_->isOpen()) statusPopup_->setContent(nullptr);
+    });
+  });
   const auto alive = alive_;
   view_.setOnTimer([this, alive](unsigned) {
     if (*alive) advanceStatusAnim();
@@ -189,6 +196,7 @@ ShellView::ShellView(Root& root, MainWindowView& view, contracts::ShellModel& mo
 
 ShellView::~ShellView() {
   *alive_ = false;
+  statusPopup_.reset();
   if (statusAnimTimer_ != 0 && view_.host() != nullptr) view_.host()->stopTimer(statusAnimTimer_);
   model_.setOnChanged({});
   view_.frame().setNotificationCenter(nullptr);
@@ -197,6 +205,8 @@ ShellView::~ShellView() {
 void ShellView::setScreen(std::unique_ptr<Widget> screen) { view_.frame().setPage(std::move(screen)); }
 
 void ShellView::setPanelContent(const std::string& panelId, WidgetFactory factory) { panelFactories_[panelId] = std::move(factory); }
+
+void ShellView::setStatusPopupContent(const std::string& itemId, WidgetFactory factory) { statusPopupFactories_[itemId] = std::move(factory); }
 
 void ShellView::notify(const std::string& text, contracts::NotificationLevel level, contracts::NotificationAction action) {
   center_->notify(text, levelOf(level), NoticeAction{std::move(action.label), std::move(action.run)});
@@ -289,7 +299,8 @@ void ShellView::rebuildStatusBar() {
     item->setOnClick([this, id] { model_.togglePanel(id); });
     panelButtons_.push_back(bar->addStart(std::move(item)));
   }
-  const auto addStatusItem = [this, bar](const contracts::ShellStatusItemModel& model, bool atEnd) {
+  bool popupOwnerFound = false;
+  const auto addStatusItem = [this, bar, &popupOwnerFound](const contracts::ShellStatusItemModel& model, bool atEnd) {
     auto item = std::make_unique<StatusBarItem>(model.text);
     item->setTone(toneOf(model.tone));
     item->setSecondary(model.secondary);
@@ -300,18 +311,24 @@ void ShellView::rebuildStatusBar() {
     }
     if (!model.title.empty()) item->setTooltip(model.title);
     StatusBarItem* itemPointer = item.get();
-    if (model.hasMenu) {
+    if (model.hasPopup) {
       const std::string id = model.id;
-      item->setOnClick([this, id, itemPointer] { openStatusMenu(id, itemPointer->bounds()); });
+      item->setOnClick([this, id, itemPointer] { toggleStatusPopup(id, *itemPointer); });
     } else if (model.clickable) {
       const std::string id = model.id;
       item->setOnClick([this, id] { model_.clickStatusItem(id); });
     }
     StatusBarItem* added = atEnd ? bar->addEnd(std::move(item)) : bar->addStart(std::move(item));
     if (model.icons.size() > 1) animatedItems_.push_back({added, model.icons});
+    // 弹出面板开着：触发它的状态项重建了，换成新的控件
+    if (model.id == statusPopupId_) {
+      statusPopup_->setOwner(*added);
+      popupOwnerFound = true;
+    }
   };
   for (const auto& item : start) addStatusItem(item, false);
   for (const auto& item : end) addStatusItem(item, true);
+  if (!statusPopupId_.empty() && !popupOwnerFound) closeStatusPopup();
   auto notificationButton = std::make_unique<NotificationButton>(*center_);
   center_->setToggleWidget(notificationButton.get());
   bar->addEndWidget(std::move(notificationButton));
@@ -325,10 +342,21 @@ void ShellView::rebuildStatusBar() {
   }
 }
 
-void ShellView::openStatusMenu(const std::string& itemId, const Rect& anchor) {
-  std::vector<MenuItem> items;
-  for (const auto& entry : model_.statusItemMenu(itemId)) items.push_back(toMenuItem(entry));
-  statusMenu_->openAbove(anchor, std::move(items), [this, itemId](const std::string& entryId) { model_.selectStatusMenuItem(itemId, entryId); });
+void ShellView::toggleStatusPopup(const std::string& itemId, Widget& item) {
+  const bool same = statusPopup_->isOpen() && statusPopupId_ == itemId;
+  closeStatusPopup();
+  if (same) return;
+  const auto factory = statusPopupFactories_.find(itemId);
+  if (factory == statusPopupFactories_.end()) return;
+  statusPopup_->setContent(factory->second());
+  statusPopupId_ = itemId;
+  statusPopup_->open(item, item.bounds());
+}
+
+void ShellView::closeStatusPopup() {
+  statusPopup_->close();
+  statusPopup_->setContent(nullptr);
+  statusPopupId_.clear();
 }
 
 void ShellView::advanceStatusAnim() {
@@ -432,7 +460,7 @@ void ShellView::handleMouseUp() {
   const auto alive = alive_;
   // 延到点击处理之后，不影响点击本身的效果；菜单打开着时（要用键盘操作）不还，文字输入控件上不还
   post_([this, alive] {
-    if (!*alive || !focusScreen_ || !menuBar_->openMenuId().empty() || statusMenu_->isOpen()) return;
+    if (!*alive || !focusScreen_ || !menuBar_->openMenuId().empty() || statusPopup_->isOpen()) return;
     const Widget* focused = root_.focusedWidget();
     if (focused != nullptr && focused->acceptsText()) return;
     focusScreen_();

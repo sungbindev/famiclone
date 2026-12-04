@@ -1,7 +1,10 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：media-panel-test.cpp
- * 说明：设备面板内容的测试：每个设备一行（软驱 A、磁带机、打印机）、文字与按钮可用状态取自模型、点击按钮调用模型的对应操作、写保护是按下态的按钮、展开后立即读取并每 500 毫秒读取一次、销毁后取消订阅。
+ * 说明：设备面板内容的测试：每个设备一行（软驱 A、磁带机、扩展槽）、
+ *       文字与按钮可用状态取自模型、点击按钮调用模型的对应操作、
+ *       写保护是按下态的按钮、展开后立即读取并每 500 毫秒读取一次、销毁后取消订阅；
+ *       打印机弹出面板的内容：选项与文字取自模型、宽行纸与退纸的可用状态、操作交给模型。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
@@ -17,6 +20,7 @@
 #include "contracts/media/media-model.hpp"
 #include "rujian/ui/root.hpp"
 #include "ui/media/media-panel-content.hpp"
+#include "ui/media/printer-popup-content.hpp"
 
 namespace ember::win32 {
 namespace {
@@ -40,7 +44,7 @@ class FakeMediaModel final : public contracts::MediaModel {
     row.canInsert = true;
     current.floppies.push_back(row);
     current.tape = {"空", "—", "无磁带", false, true, false, false};
-    current.printer = "空闲";
+    current.printer = {"none", false, false, "未接", "还没有输出", "最近一页：—", false};
     current.expansion = {0, false, false, false, false, "不支持"};
   }
 
@@ -56,6 +60,10 @@ class FakeMediaModel final : public contracts::MediaModel {
   void setZ80Card(bool installed) override { calls.push_back(installed ? "z80 on" : "z80 off"); }
   void setHanziCard(bool installed) override { calls.push_back(installed ? "hanzi on" : "hanzi off"); }
   [[nodiscard]] contracts::MediaTimelineView timelineView() const override { return timeline; }
+  void setPrinterModel(const std::string& model) override { calls.push_back("printer " + model); }
+  void setPrinterWide(bool wide) override { calls.push_back(wide ? "wide on" : "wide off"); }
+  void ejectPaper() override { calls.push_back("ejectPaper"); }
+  void openPrinterDirectory() override { calls.push_back("printerDirectory"); }
   void refresh() override { ++refreshes; }
   [[nodiscard]] std::function<void()> subscribe(std::function<void()> handler) override {
     const int id = static_cast<int>(handlers.size()) + 1;
@@ -317,6 +325,62 @@ TEST(MediaPanelContent, TheTimelineClosesWithThePanel) {
   // 面板内容卸载后弹层不再留在窗口上：点击任意处不会崩溃
   s.root.mouseDown({300, 100}, rujian::ui::MouseButton::Left, 0, 0);
   s.root.mouseUp({300, 100}, rujian::ui::MouseButton::Left, 0);
+}
+
+/** 打印机弹出面板的内容，直接放在根容器里（宽 320）。 */
+struct PrinterScene {
+  FakeMediaModel model;
+  rujian::ui::Root root{rujian::ui::ThemeName::Dark, 1.0};
+  ui::PrinterPopupContent* content{nullptr};
+
+  PrinterScene() {
+    auto created = std::make_unique<ui::PrinterPopupContent>(model);
+    content = created.get();
+    root.setContent(std::move(created));
+    root.layout({320, 260});
+  }
+
+  void click(const rujian::ui::Widget& widget) {
+    const auto& box = widget.bounds();
+    const rujian::ui::Point at{box.x + box.width / 2, box.y + box.height / 2};
+    root.mouseMove(at, 0);
+    root.mouseDown(at, rujian::ui::MouseButton::Left, 0, 0);
+    root.mouseUp(at, rujian::ui::MouseButton::Left, 0);
+  }
+};
+
+TEST(PrinterPopupContent, ShowsTheChoicesAndTheStateFromTheModel) {
+  PrinterScene s;
+  EXPECT_EQ(s.content->modelChoice().value(), "none");
+  EXPECT_FALSE(s.content->wideSwitch().enabled()) << "没接 24 针打印机时不能选宽行纸";
+  EXPECT_FALSE(s.content->ejectButton().enabled());
+  EXPECT_EQ(s.content->stateText().text(), "状态：未接");
+  EXPECT_EQ(s.content->pagesText().text(), "还没有输出");
+  s.model.current.printer = {"pins24", true, true, "停在撕纸位置", "已输出 2 页", "最近一页：p.png", true};
+  s.model.notify();
+  EXPECT_EQ(s.content->modelChoice().value(), "pins24");
+  EXPECT_TRUE(s.content->wideSwitch().enabled());
+  EXPECT_TRUE(s.content->wideSwitch().checked());
+  EXPECT_TRUE(s.content->ejectButton().enabled());
+  EXPECT_EQ(s.content->stateText().text(), "状态：停在撕纸位置");
+  EXPECT_EQ(s.content->lastFileText().text(), "最近一页：p.png");
+}
+
+TEST(PrinterPopupContent, OperationsGoToTheModel) {
+  PrinterScene s;
+  s.model.current.printer = {"pins24", false, true, "打印中", "已输出 1 页", "最近一页：p.png", true};
+  s.model.notify();
+  s.click(s.content->wideSwitch());
+  s.click(s.content->ejectButton());
+  s.click(s.content->directoryButton());
+  EXPECT_EQ(s.model.calls, (std::vector<std::string>{"wide on", "ejectPaper", "printerDirectory"}));
+}
+
+TEST(PrinterPopupContent, UnsubscribesWhenDestroyed) {
+  PrinterScene s;
+  EXPECT_FALSE(s.model.handlers.empty());
+  s.root.setContent(std::make_unique<rujian::ui::Widget>());
+  EXPECT_TRUE(s.model.handlers.empty());
 }
 
 }  // namespace

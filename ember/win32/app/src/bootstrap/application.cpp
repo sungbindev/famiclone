@@ -117,6 +117,7 @@
 #include "shared/update/update-policy.hpp"
 #include "shared/update/update-public-key.hpp"
 #include "ui/media/media-panel-content.hpp"
+#include "ui/media/printer-popup-content.hpp"
 #include "ui/filemanager/filemanager-content.hpp"
 #include "ui/input/gamepad-settings-content.hpp"
 #include "ui/machines/machines-content.hpp"
@@ -625,6 +626,7 @@ int runApplication(const shared::LaunchArguments& launch) {
     shellView->setScreen(std::move(screen));
     shellView->setPanelContent(logic::kRuntimePanelId, [&runtime] { return std::make_unique<ui::RuntimePanelContent>(runtime); });
     shellView->setPanelContent(logic::kMediaPanelId, [&media, &dialogs] { return std::make_unique<ui::MediaPanelContent>(media, [&dialogs] { dialogs.openDialog(logic::kFileManagerDialogId); }); });
+    shellView->setStatusPopupContent(logic::kPrinterStatusItemId, [&media] { return std::make_unique<ui::PrinterPopupContent>(media); });
     shellView->setFocusScreen([screenWidget] { screenWidget->focusScreen(); });
     shell.setWindowState(false, windowModes->alwaysOnTop());
     shell.attachModules();

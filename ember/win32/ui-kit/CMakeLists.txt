@@ -38,6 +38,7 @@ add_library(rujian_ui STATIC
   src/components/feedback/status-label.cpp
   src/components/field/field.cpp
   src/components/file-table/file-table.cpp
+  src/components/flyout/flyout.cpp
   src/components/label/label.cpp
   src/components/layout/flex-box.cpp
   src/components/list/list.cpp
@@ -94,6 +95,7 @@ if(EMBER_BUILD_TESTS)
     test/feedback-test.cpp
     test/field-test.cpp
     test/file-table-test.cpp
+    test/flyout-test.cpp
     test/host-window-test.cpp
     test/label-test.cpp
     test/layer-rects-test.cpp

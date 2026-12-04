@@ -39,14 +39,25 @@ std::string PrinterService::baseName() const {
 
 void PrinterService::outputPage(contracts::hardware::PrintedPage page) {
   try {
-    const std::string fileName = store_->save(directory_(), baseName(), page);
+    const bool updated = page.continued && !sheetFile_.empty();
+    std::string fileName;
+    if (updated) {
+      store_->replace(directory_(), sheetFile_, page);
+      fileName = sheetFile_;
+    } else {
+      /* 新的一页；保存失败时这一页没有文件，再次输出时当作新的一页保存。 */
+      sheetFile_.clear();
+      fileName = store_->save(directory_(), baseName(), page);
+      sheetFile_ = fileName;
+    }
     std::int64_t number = 0;
     {
       std::lock_guard lock(mutex_);
-      number = ++record_.pages;
+      if (!updated) ++record_.pages;
+      number = record_.pages;
       record_.lastFile = fileName;
     }
-    events_->publish(api::MEDIA_PRINTED_EVENT, nlohmann::json(api::MediaPrintedData{fileName, number}));
+    events_->publish(api::MEDIA_PRINTED_EVENT, nlohmann::json(api::MediaPrintedData{fileName, number, updated}));
   } catch (const shared::CoreError& error) {
     /* 这一页丢弃；原因经事件交给界面，同时写进错误日志。 */
     errors_->write({"media", error.code(), error.what(), {}});
@@ -62,6 +73,7 @@ api::PrinterRecordSnapshot PrinterService::snapshot() const {
   }
   copy.directory = directory_();
   copy.model = model();
+  copy.paper = paper();
   return copy;
 }
 

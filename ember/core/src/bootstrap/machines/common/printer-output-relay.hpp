@@ -45,6 +45,12 @@ class PrinterOutputRelay final : public contracts::hardware::PrinterOutput {
     return target_ != nullptr ? target_->model() : contracts::hardware::PrinterModel::None;
   }
 
+  /** 还没有绑定接收方时是窄行纸。 */
+  [[nodiscard]] contracts::hardware::PrinterPaper paper() const override {
+    std::lock_guard lock(mutex_);
+    return target_ != nullptr ? target_->paper() : contracts::hardware::PrinterPaper::Narrow;
+  }
+
  private:
   /** 保护 target_：绑定在主线程，输出在模拟线程。 */
   mutable std::mutex mutex_;

@@ -649,8 +649,8 @@ TEST(MediaPrinter, PrintingThenFlushingSavesAPngAndReportsIt) {
   const std::uint8_t signature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
   EXPECT_TRUE(std::equal(signature, signature + 8, png.begin()));
   const auto bigEndian = [&](std::size_t at) { return (png[at] << 24) | (png[at + 1] << 16) | (png[at + 2] << 8) | png[at + 3]; };
-  EXPECT_EQ(bigEndian(16), 5952) << "IHDR 的宽";
-  EXPECT_EQ(bigEndian(20), 8416) << "IHDR 的高";
+  EXPECT_EQ(bigEndian(16), 6120) << "IHDR 的宽：窄行连续纸";
+  EXPECT_EQ(bigEndian(20), 7920) << "IHDR 的高：11 英寸页长";
   EXPECT_EQ(png[24], 1) << "位深 1";
   EXPECT_EQ(png[25], 0) << "灰度";
 }
@@ -689,6 +689,50 @@ TEST(MediaPrinter, PoweringOffOutputsTheOpenPage) {
   rig.runtime->powerOff();
   rig.runtime->powerOn(false);
   EXPECT_EQ(rig.manager->printerStatus().status.pages, 1) << "硬复位时打印机把已经画的页输出";
+}
+
+TEST(MediaPrinter, ThePaperChoiceIsReportedInTheStatus) {
+  Rig rig;
+  EXPECT_EQ(rig.manager->printerStatus().status.paper, "narrow");
+  api::MediaPrinterSetPaperParams params;
+  params.paper = "wide";
+  EXPECT_EQ(rig.manager->printerSetPaper(params).status.paper, "wide");
+  EXPECT_EQ(rig.printer->paper(), ember::contracts::hardware::PrinterPaper::Wide);
+}
+
+TEST(MediaPrinter, AContinuedPageReplacesItsFileWithoutCountingANewPage) {
+  Rig rig;
+  ember::contracts::hardware::PrintedPage page;
+  page.width = 8;
+  page.height = 1;
+  page.rows = {0x80};
+  rig.printer->outputPage(page);
+  page.rows = {0xC0};
+  page.continued = true;
+  rig.printer->outputPage(page);
+  const auto record = rig.printer->snapshot();
+  EXPECT_EQ(record.pages, 1);
+  EXPECT_EQ(rig.events->count("media.printed"), 2);
+  EXPECT_TRUE(rig.events->last("media.printed")["updated"].get<bool>());
+  EXPECT_EQ(rig.events->last("media.printed")["page"], 1);
+  EXPECT_EQ(rig.events->last("media.printed")["fileName"], record.lastFile);
+  const auto files = std::distance(std::filesystem::directory_iterator(rig.dir.path() / "printed"), std::filesystem::directory_iterator());
+  EXPECT_EQ(files, 1) << "替换原文件，不另存一个";
+}
+
+TEST(MediaPrinter, AnIdlePrinterReportsThatThePaperIsWaitingAtTheTearOffPosition) {
+  Rig rig;
+  rig.bootMachine();
+  rig.runtime->powerOn(false);
+  printOneDot(rig);
+  /* 空闲 3 秒后纸停在撕纸位置：跑 300 帧（5 秒以上）。 */
+  rig.runtime->useMachine([](ember::contracts::hardware::Machine& machine) {
+    for (int frame = 0; frame < 300; ++frame) machine.runFrame();
+  });
+  const auto status = rig.manager->printerStatus().status;
+  EXPECT_EQ(status.state, "waiting");
+  EXPECT_TRUE(status.hasContent) << "这一页还没有退纸";
+  EXPECT_EQ(status.pages, 1);
 }
 
 }  /* namespace */

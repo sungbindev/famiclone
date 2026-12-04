@@ -3,7 +3,9 @@
  * 名称：printer-escp-test.cpp
  * 说明：虚拟针式打印机的测试：ESC @ 开始一页、9 针与 24 针位图的画点位置与点的形状、
  *       固定密度的位图、行距与进纸、回车与打印头回左端、内置字模打字与字距、
- *       不处理的命令只读完参数、各种输出时机（FF、复位线、复位、超时、写满一页、立即输出）、
+ *       不处理的命令只读完参数、各种输出时机（FF、复位、
+ *       退纸、写满一张纸）、空闲时停在撕纸位置与接着打印，
+ *       复位线不退纸、跨过撕纸孔的点落在下一张、页长与跳过撕纸孔、纸宽与可打印宽度、
  *       空白页不输出、状态线、不接打印机、9 针机不认 24 针密度、24 针机的行距单位。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
@@ -32,9 +34,11 @@ class RecordingOutput final : public hw::PrinterOutput {
  public:
   void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
   [[nodiscard]] hw::PrinterModel model() const override { return chosen; }
+  [[nodiscard]] hw::PrinterPaper paper() const override { return paperChoice; }
   std::vector<hw::PrintedPage> pages;
   /** 用户选的打印机；多数用例用 9 针，行距以 1/216 英寸计。 */
   hw::PrinterModel chosen{hw::PrinterModel::NinePin};
+  hw::PrinterPaper paperChoice{hw::PrinterPaper::Narrow};
 };
 
 /** 页上的一个点是不是黑的。 */
@@ -161,7 +165,7 @@ TEST(PrinterEscp, ABlankPageIsNotOutput) {
   bench.reset();
   EXPECT_TRUE(bench.printer.pageOpen());
   bench.send({0x0C});
-  EXPECT_FALSE(bench.printer.pageOpen());
+  EXPECT_FALSE(bench.printer.pageHasContent());
   EXPECT_TRUE(bench.output.pages.empty());
   EXPECT_EQ(bench.printer.pagesOutput(), 0U);
 }
@@ -176,8 +180,8 @@ TEST(PrinterEscp, NineNeedleBitmapDrawsColumnsAtTheirPhysicalSpacingAndIsOutputO
   bench.send({0x0C});
   ASSERT_EQ(bench.output.pages.size(), 1U);
   const hw::PrintedPage& page = bench.output.pages[0];
-  EXPECT_EQ(page.width, 5952U);
-  EXPECT_EQ(page.height, 8416U);
+  EXPECT_EQ(page.width, 6120U) << "窄行连续纸宽 8.5 英寸";
+  EXPECT_EQ(page.height, 7920U) << "默认页长 11 英寸";
   EXPECT_TRUE(ink(page, LEFT, TOP));
   EXPECT_TRUE(ink(page, LEFT, TOP + 70));
   EXPECT_TRUE(ink(page, LEFT + 12, TOP + 10));
@@ -382,7 +386,7 @@ TEST(PrinterEscp, UnhandledEscCommandsReadTheirParametersWithoutPrintingThem) {
   Bench bench;
   bench.reset();
   bench.send({0x1B, '-', '1'});                /* 下划线开关：一个参数 */
-  bench.send({0x1B, 'C', 0, 11});              /* 页长（英寸）：两个参数 */
+  bench.send({0x1B, 'c', 0, 1});               /* 横向移动单位：两个参数 */
   bench.send({0x1B, '(', 'U', 1, 0, 'A'});     /* 扩展命令：三个字节的头加 1 个数据字节 */
   bench.send({0x1B, 'D', 8, 16, 0});           /* 制表位列表以 0 结束 */
   EXPECT_FALSE(bench.printer.pageHasContent());
@@ -407,14 +411,30 @@ TEST(PrinterEscp, DrawingWithoutAnEscResetOpensAPage) {
   EXPECT_TRUE(ink(page, LEFT, TOP));
 }
 
-TEST(PrinterEscp, TheTimeoutOutputsTheCurrentPage) {
+TEST(PrinterEscp, WhenIdleThePaperStopsAtTheTearOffPositionAndPrintingContinuesOnTheSamePage) {
   Bench bench;
   bench.reset();
   bench.dot();
   bench.scheduler.advance(TIMEOUT - 1);
   EXPECT_TRUE(bench.output.pages.empty());
   bench.scheduler.advance(2);
-  EXPECT_EQ(bench.output.pages.size(), 1U);
+  ASSERT_EQ(bench.output.pages.size(), 1U);
+  EXPECT_FALSE(bench.output.pages[0].continued);
+  EXPECT_TRUE(bench.printer.pageSaved()) << "这一页没有结束";
+  bench.scheduler.advance(TIMEOUT * 3);
+  EXPECT_EQ(bench.output.pages.size(), 1U) << "没有新内容时不再输出";
+  bench.send({0x0A});
+  bench.dot();
+  EXPECT_FALSE(bench.printer.pageSaved());
+  bench.scheduler.advance(TIMEOUT + 1);
+  ASSERT_EQ(bench.output.pages.size(), 2U);
+  const hw::PrintedPage& again = bench.output.pages[1];
+  EXPECT_TRUE(again.continued) << "同一页的再次输出";
+  EXPECT_TRUE(ink(again, LEFT, TOP));
+  EXPECT_TRUE(ink(again, LEFT, TOP + 120));
+  EXPECT_EQ(bench.printer.pagesOutput(), 1U);
+  bench.printer.flushPage();
+  EXPECT_EQ(bench.output.pages.size(), 2U) << "内容都已输出的页退纸时不再保存";
   EXPECT_FALSE(bench.printer.pageOpen());
 }
 
@@ -430,15 +450,18 @@ TEST(PrinterEscp, EveryByteRestartsTheTimeout) {
   EXPECT_EQ(bench.output.pages.size(), 1U);
 }
 
-TEST(PrinterEscp, TheResetLineOutputsThePageOnItsRisingEdge) {
+TEST(PrinterEscp, TheResetLineRestoresTheDefaultsWithoutEjectingThePaper) {
   Bench bench;
   bench.reset();
+  bench.send({0x1B, '3', 24});
   bench.dot();
   bench.printer.setReset(true);
-  EXPECT_EQ(bench.output.pages.size(), 1U);
-  bench.printer.setReset(true);
   bench.printer.setReset(false);
-  EXPECT_EQ(bench.output.pages.size(), 1U) << "只有上升沿起作用";
+  EXPECT_TRUE(bench.output.pages.empty()) << "复位线不退纸";
+  EXPECT_TRUE(bench.printer.pageHasContent());
+  bench.send({0x0A});
+  bench.dot();
+  EXPECT_TRUE(ink(bench.firstPage(), LEFT, TOP + 120)) << "行距恢复成默认的 1/6 英寸";
 }
 
 TEST(PrinterEscp, ResettingThePrinterOutputsTheOpenPage) {
@@ -454,28 +477,101 @@ TEST(PrinterEscp, FlushPageOutputsOnlyWhenThereIsContent) {
   Bench bench;
   bench.reset();
   bench.printer.flushPage();
-  EXPECT_TRUE(bench.printer.pageOpen()) << "没有内容时没有效果";
+  EXPECT_TRUE(bench.output.pages.empty()) << "没有内容时不输出";
   bench.dot();
   bench.printer.flushPage();
   EXPECT_EQ(bench.output.pages.size(), 1U);
   EXPECT_EQ(bench.printer.pagesOutput(), 1U);
 }
 
-TEST(PrinterEscp, AFullPageIsOutputBeforeANewPageStarts) {
+TEST(PrinterEscp, AFullSheetIsOutputAndPrintingContinuesOnTheNextSheet) {
   Bench bench;
   bench.reset();
   bench.dot();
   bench.send({0x1B, '3', 216});  /* 行距 1 英寸 = 720 像素 */
-  for (int line = 0; line < 15; ++line) {
+  for (int line = 0; line < 13; ++line) {
     bench.send({0x0A});
     bench.dot();
   }
-  EXPECT_EQ(bench.output.pages.size(), 1U) << "页写满时先输出";
-  EXPECT_TRUE(bench.printer.pageOpen());
-  EXPECT_TRUE(bench.printer.pageHasContent()) << "新页上有后面的内容";
+  ASSERT_EQ(bench.output.pages.size(), 1U) << "一张纸写满时先输出";
+  EXPECT_TRUE(bench.printer.pageHasContent()) << "下一张上有后面的内容";
   const hw::PrintedPage& first = bench.output.pages[0];
   EXPECT_TRUE(ink(first, LEFT, TOP));
-  EXPECT_TRUE(ink(first, LEFT, TOP + 720 * 11));
+  EXPECT_TRUE(ink(first, LEFT, TOP + 720 * 10));
+  bench.send({0x0C});
+  const hw::PrintedPage& second = bench.output.pages.at(1);
+  EXPECT_TRUE(ink(second, LEFT, TOP + 720 * 11 - 7920)) << "走过撕纸孔的距离保留在下一张上";
+  EXPECT_TRUE(ink(second, LEFT, TOP + 720 * 13 - 7920));
+}
+
+TEST(PrinterEscp, DotsBelowThePerforationLandOnTheNextSheet) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, '3', 216});
+  for (int line = 0; line < 10; ++line) bench.send({0x0A});
+  bench.send({0x1B, 'J', 110});  /* 110/216 英寸 = 367 像素：最上面的针离撕纸孔 7 像素 */
+  bench.send({0x1B, '*', 0, 1, 0, 0xC0});  /* 上两根针，针距 10 像素 */
+  bench.printer.flushPage();
+  ASSERT_EQ(bench.output.pages.size(), 2U) << "退纸时下一张上的部分也输出";
+  EXPECT_TRUE(ink(bench.output.pages[0], LEFT, 7913));
+  EXPECT_TRUE(ink(bench.output.pages[1], LEFT, 3)) << "第二根针落在下一张纸上，没有丢弃";
+}
+
+TEST(PrinterEscp, PageLengthCommandSetsTheSheetHeight) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, 'C', 0, 2});  /* 页长 2 英寸 = 1440 像素 */
+  bench.send({0x1B, '3', 216});
+  bench.dot();
+  bench.send({0x0A});
+  bench.dot();
+  bench.send({0x0A});
+  bench.dot();
+  bench.printer.flushPage();
+  ASSERT_EQ(bench.output.pages.size(), 2U);
+  EXPECT_EQ(bench.output.pages[0].height, 1440U);
+  EXPECT_TRUE(ink(bench.output.pages[0], LEFT, TOP + 720));
+  EXPECT_TRUE(ink(bench.output.pages[1], LEFT, TOP));
+}
+
+TEST(PrinterEscp, SkipOverPerforationJumpsToTheNextTopOfForm) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, 'N', 2});  /* 页底留 2 行 = 240 像素 */
+  bench.dot();
+  for (int line = 0; line < 62; ++line) bench.send({0x0A});  /* 离撕纸孔 346 + 7440 = 7786 像素，进入页底留出的部分 */
+  bench.dot();
+  bench.printer.flushPage();
+  ASSERT_EQ(bench.output.pages.size(), 2U);
+  EXPECT_TRUE(ink(bench.output.pages[1], LEFT, TOP)) << "跳到下一张的页首";
+}
+
+TEST(PrinterEscp, WidePaperIsOnlyUsedByATwentyFourPinPrinter) {
+  Bench nine;
+  nine.output.paperChoice = hw::PrinterPaper::Wide;
+  nine.dot();
+  EXPECT_EQ(nine.firstPage().width, 6120U);
+  Bench wide;
+  wide.output.chosen = hw::PrinterModel::TwentyFourPin;
+  wide.output.paperChoice = hw::PrinterPaper::Wide;
+  wide.dot();
+  EXPECT_EQ(wide.firstPage().width, 10080U) << "宽行纸宽 14 英寸";
+}
+
+TEST(PrinterEscp, BitmapColumnsBeyondThePrintableWidthAreDropped) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, '$', 0xE0, 0x01});  /* 480/60 英寸 = 8 英寸，右边界 */
+  bench.dot();
+  EXPECT_FALSE(bench.printer.pageHasContent());
+}
+
+TEST(PrinterEscp, TextThatDoesNotFitOnTheLineWrapsToTheNextLine) {
+  Bench bench;
+  bench.reset();
+  bench.send({0x1B, '$', 0xDF, 0x01});  /* 479/60 英寸，只剩 12 像素 */
+  bench.send({'!'});
+  EXPECT_TRUE(ink(bench.firstPage(), LEFT + 7 + 3 * 7, TOP + 120));
 }
 
 }  /* namespace */

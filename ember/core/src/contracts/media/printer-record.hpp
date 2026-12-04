@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：printer-record.hpp
- * 说明：media 契约：打印机输出的记录（本次运行以来输出的页数与最近一页的文件名）与用户选的打印机。
+ * 说明：media 契约：打印机输出的记录（本次运行以来输出的页数与最近一页的文件名）
+ *       与用户选的打印机和纸。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
@@ -29,6 +30,8 @@ struct PrinterRecordSnapshot {
   std::string directory;
   /** 用户选的打印机。 */
   hardware::PrinterModel model{hardware::PrinterModel::None};
+  /** 用户选的纸。 */
+  hardware::PrinterPaper paper{hardware::PrinterPaper::Narrow};
 };
 
 /** 打印机输出的记录与用户选的打印机。 */
@@ -41,6 +44,9 @@ class PrinterRecord {
 
   /** 换用户选的打印机；各主机的打印机下一次访问并口时就按新的选择工作。 */
   virtual void setModel(hardware::PrinterModel model) = 0;
+
+  /** 换用户选的纸；各主机的打印机从下一张纸起按新的选择工作。 */
+  virtual void setPaper(hardware::PrinterPaper paper) = 0;
 };
 
 }  /* namespace ember::contracts::media */

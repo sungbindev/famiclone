@@ -112,6 +112,7 @@ ShellState parseShellState(const nlohmann::json& raw) {
       const std::string model = layout["printerModel"].get<std::string>();
       if (model == kNinePinPrinter || model == kTwentyFourPinPrinter) state.layout.printerModel = model;
     }
+    if (layout.contains("printerPaper") && layout["printerPaper"].is_string() && layout["printerPaper"].get<std::string>() == kWidePaper) state.layout.printerPaper = kWidePaper;
   }
   if (raw.contains("releaseNotesVersion") && raw["releaseNotesVersion"].is_string() && isVersion(raw["releaseNotesVersion"].get<std::string>())) {
     state.releaseNotesVersion = raw["releaseNotesVersion"].get<std::string>();
@@ -128,7 +129,8 @@ nlohmann::json toJson(const ShellState& state) {
                         {"screenSize", state.layout.screenSize ? nlohmann::json(*state.layout.screenSize) : nlohmann::json(nullptr)},
                         {"fileManagerOpen", state.layout.fileManagerOpen},
                         {"keybindings", state.layout.keybindings},
-                        {"printerModel", state.layout.printerModel}};
+                        {"printerModel", state.layout.printerModel},
+                        {"printerPaper", state.layout.printerPaper}};
   return {{"layout", layout},
           {"releaseNotesVersion", state.releaseNotesVersion ? nlohmann::json(*state.releaseNotesVersion) : nlohmann::json(nullptr)},
           {"fileManagerRoot", state.fileManagerRoot ? nlohmann::json(*state.fileManagerRoot) : nlohmann::json(nullptr)}};

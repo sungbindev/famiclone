@@ -709,6 +709,7 @@ class RecordingOutput final : public hw::PrinterOutput {
  public:
   void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
   [[nodiscard]] hw::PrinterModel model() const override { return hw::PrinterModel::NinePin; }
+  [[nodiscard]] hw::PrinterPaper paper() const override { return hw::PrinterPaper::Narrow; }
   std::vector<hw::PrintedPage> pages;
 };
 

@@ -14,8 +14,6 @@
 #include <algorithm>
 #include <string>
 
-#include "shared/shell-state/shell-state.hpp"
-
 namespace ember::win32::logic {
 
 namespace {
@@ -47,35 +45,27 @@ contracts::ShellStatusItemDefinition floppyStatusItem(MediaController& controlle
   return item;
 }
 
-/** 打印机状态项：系统栏右侧、通知按钮左边的纯图标项；打印中是走纸动画的三帧；点击弹出不接、9 针、24 针三选一的菜单。 */
+/**
+ * 打印机状态项：系统栏右侧、通知按钮左边的纯图标项；
+ * 打印中是走纸动画的三帧；点击弹出打印机面板（内容由界面层提供）。
+ */
 contracts::ShellStatusItemDefinition printerStatusItem(MediaController& controller) {
   contracts::ShellStatusItemDefinition item;
-  item.id = "media.printer";
+  item.id = kPrinterStatusItemId;
   item.alignEnd = true;
   item.view = [&controller]() -> std::optional<contracts::ShellStatusItemView> {
     const auto& printer = controller.printer();
     if (!printer) return std::nullopt;
     contracts::ShellStatusItemView view;
-    view.title = printerTitleText(controller.printerModel(), printer);
-    if (*printer == PrinterMode::Printing) {
+    view.title = printerTitleText(controller.printerModel(), printer->mode);
+    if (printer->mode == PrinterMode::Printing) {
       view.icons = {contracts::ShellIcon::PrinterFeed1, contracts::ShellIcon::PrinterFeed2, contracts::ShellIcon::PrinterFeed3};
     } else {
       view.icons = {contracts::ShellIcon::Printer};
     }
     return view;
   };
-  item.menu = [&controller] {
-    std::vector<contracts::ShellSubmenuEntry> entries;
-    for (const char* model : {shared::kNoPrinter, shared::kNinePinPrinter, shared::kTwentyFourPinPrinter}) {
-      contracts::ShellSubmenuEntry entry;
-      entry.id = model;
-      entry.label = printerChoiceText(model);
-      entry.checked = controller.printerModel() == model;
-      entry.run = [&controller, choice = std::string(model)](contracts::ShellApi&) { controller.setPrinterModel(choice); };
-      entries.push_back(std::move(entry));
-    }
-    return entries;
-  };
+  item.popup = true;
   return item;
 }
 

@@ -116,7 +116,7 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   [[nodiscard]] unsigned floppyDriveCount() const override { return 1; }
   contracts::hardware::FloppyDrive* floppyDrive(unsigned index) override { return index == 0 ? floppy_.get() : nullptr; }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::Ppu2c02& ppu() const { return ppu_; }
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
@@ -140,7 +140,7 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
     void raise(std::uint8_t /*sourceMask*/) override {}
   };
 
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -220,4 +220,4 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   bool poweredOn_{false};
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

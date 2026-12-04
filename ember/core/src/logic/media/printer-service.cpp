@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -47,7 +48,7 @@ void PrinterService::outputPage(contracts::hardware::PrintedPage page) {
     }
     events_->publish(api::MEDIA_PRINTED_EVENT, nlohmann::json(api::MediaPrintedData{fileName, number}));
   } catch (const shared::CoreError& error) {
-    // 这一页丢弃；原因经事件交给界面，同时写进错误日志。
+    /* 这一页丢弃；原因经事件交给界面，同时写进错误日志。 */
     errors_->write({"media", error.code(), error.what(), {}});
     events_->publish(api::MEDIA_PRINT_FAILED_EVENT, nlohmann::json(api::MediaPrintFailedData{error.what()}));
   }
@@ -64,4 +65,4 @@ api::PrinterRecordSnapshot PrinterService::snapshot() const {
   return copy;
 }
 
-}  // namespace ember::logic::media
+}  /* namespace ember::logic::media */

@@ -1,11 +1,14 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：mapper-chip-device-test.cpp
- * 说明：清单 hardware 声明的设备在卡带里的行为测试：卡带地址范围内的设备按路由应答读写、没有路由的设备只经脚本访问、脚本经 ctx.device 读写与取状态、设备事件回调 onDevice、销毁时摘掉事件通知。
+ * 说明：清单 hardware 声明的设备在卡带里的行为测试：
+ *       卡带地址范围内的设备按路由应答读写、没有路由的设备只经脚本访问、
+ *       脚本经 ctx.device 读写与取状态、设备事件回调 onDevice、销毁时摘掉事件通知。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：设备用记录读写的假设备代替，设备由假的主机（DevicePads）持有并按标识交给卡带，与真实主机的做法一致。
+ * 备注：设备用记录读写的假设备代替，设备由假的主机（DevicePads）
+ *       持有并按标识交给卡带，与真实主机的做法一致。
  * ------------------------------------------------------------------------
  */
 
@@ -227,4 +230,4 @@ TEST(MapperChipDevice, AFailingOnDeviceStopsTheScript) {
   EXPECT_NE(rig.chip->failure()->message.find("onDevice"), std::string::npos);
 }
 
-}  // namespace
+}  /* namespace */

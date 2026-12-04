@@ -5,9 +5,12 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU（每 8 字节镜像）、$4000-$4013 与 $4015 APU、
- *       $4014 精灵 DMA、$4016-$4017 手柄口（写 $4017 同时转给 APU 的帧计数器）、$4020-$FFFF 卡槽；$4018-$401F 无设备（开放总线）；
- *       PPU 总线：$0000-$1FFF 图案表（卡槽）、$2000-$3EFF 名称表（按显存控制线选择主板显存或卡带），调色板在 PPU 内。
+ * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、
+ *       $2000-$3FFF PPU（每 8 字节镜像）、$4000-$4013 与 $4015 APU、
+ *       $4014 精灵 DMA、$4016-$4017 手柄口（写 $4017 同时转给 APU 的帧计数器）、
+ *       $4020-$FFFF 卡槽；$4018-$401F 无设备（开放总线）；
+ *       PPU 总线：$0000-$1FFF 图案表（卡槽）、
+ *       $2000-$3EFF 名称表（按显存控制线选择主板显存或卡带），调色板在 PPU 内。
  * ------------------------------------------------------------------------
  */
 
@@ -31,7 +34,7 @@ namespace {
 /** 内部 RAM 的容量（字节）。 */
 constexpr std::size_t INTERNAL_RAM_SIZE = 2048;
 
-}  // namespace
+}  /* namespace */
 
 FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, std::shared_ptr<const hw::HardwareCatalog> devices, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive,
                      hw::FloppyActivity* floppyActivity, hw::PrinterOutput* printerOutput)
@@ -69,20 +72,20 @@ FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, std::s
 }
 
 FcMachine::~FcMachine() {
-  // 磁带机在主机之外继续存在：只解除绑定的是自己的调度器，不影响已经接上新主机的磁带机。
+  /* 磁带机在主机之外继续存在：只解除绑定的是自己的调度器，不影响已经接上新主机的磁带机。 */
   try {
     tapeDeck_->unbind(scheduler_);
   } catch (...) {
-    // 析构时无法再报告，录音文件保留已写入的部分。
+    /* 析构时无法再报告，录音文件保留已写入的部分。 */
   }
 }
 
 void FcMachine::powerOn() {
-  // 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。
+  /* 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。 */
   tapeDeck_->bind(scheduler_, masterClockHz_);
   tapeDeck_->setAudioRate(logic::hardware::Apu2a03::SAMPLE_RATE);
   keyboard_.reset();
-  // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
+  /* 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。 */
   scheduler_.reset();
   for (auto& device : portDevices_) {
     device->reset(true);
@@ -108,7 +111,7 @@ void FcMachine::powerOn() {
 
 void FcMachine::powerOff() {
   poweredOn_ = false;
-  // 断电时磁带机停止并断开，磁带留在里面。
+  /* 断电时磁带机停止并断开，磁带留在里面。 */
   tapeDeck_->unbind(scheduler_);
 }
 
@@ -177,7 +180,7 @@ void FcMachine::connectInputLayers() {
 
 /** 键盘与鼠标事件先给卡带声明的设备，再给 Family BASIC 键盘，剩下的交给卡带的脚本。 */
 void FcMachine::input(const hw::InputEvent& event) {
-  /* 声明了键盘时键盘事件只给设备（键位表里没有的键丢弃）；鼠标事件被设备收下时不再交给脚本。 */
+  /* 声明了键盘时键盘事件只给设备（键位表里没有的键丢弃）；鼠标事件被设备收下时就不交给脚本。 */
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
     if (declaredKeyboard_) {
       for (auto& device : portDevices_) device->setKey(key->code, key->down);
@@ -260,7 +263,7 @@ hw::CartridgeDevice* FcMachine::cartridgeDevice(std::string_view id) {
   return found == deviceIds_.end() ? nullptr : found->second;
 }
 
-// ---------------------------------------------------------------- 调试接口
+/* ---------------------------------------------------------------- 调试接口 */
 
 namespace {
 
@@ -281,7 +284,7 @@ using debugging::checkRange;
 using debugging::field;
 using debugging::unknownSpace;
 
-}  // namespace
+}  /* namespace */
 
 std::vector<hw::MemorySpace> FcMachine::memorySpaces() const {
   return {
@@ -322,7 +325,7 @@ void FcMachine::readMemory(std::string_view space, std::uint32_t address, std::s
 }
 
 void FcMachine::writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) {
-  // 调试写入不触发读写断点，也不进记录。
+  /* 调试写入不触发读写断点，也不进记录。 */
   const CpuDebugKit::Suspend suspend(debug_, true);
   if (space == "cpu") {
     checkRange(space, CPU_SPACE_SIZE, address, bytes.size());
@@ -415,4 +418,4 @@ hw::StepResult FcMachine::step(hw::StepUnit unit, std::uint64_t count, bool stop
   return result;
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

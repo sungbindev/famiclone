@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -33,7 +34,7 @@ constexpr hw::MasterTime SELF_TEST_DELAY_MS = 100;
 /** 按键变化的检查间隔（毫秒）。 */
 constexpr hw::MasterTime REPORT_INTERVAL_MS = 20;
 
-}  // namespace
+}  /* namespace */
 
 KeyboardSb2000::KeyboardSb2000(hw::Scheduler& scheduler, hw::MasterTime millisecondTicks) : scheduler_(scheduler), ms_(millisecondTicks) {
   if (ms_ < 1) throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "1 毫秒的主时钟周期数必须大于 0");
@@ -130,7 +131,7 @@ void KeyboardSb2000::onEvent(hw::MasterTime /*when*/, std::uint32_t tag) {
 }
 
 void KeyboardSb2000::report() {
-  // 上一批字节还没有发完时不报告新的按键。
+  /* 上一批字节还没有发完时不报告新的按键。 */
   if (!working_ || !queue_.empty() || sendEvent_ != hw::NO_EVENT) return;
   for (unsigned code = 0; code < status_.size(); ++code) {
     if (status_[code] == reported_[code]) continue;
@@ -146,4 +147,4 @@ void KeyboardSb2000::report() {
   }
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

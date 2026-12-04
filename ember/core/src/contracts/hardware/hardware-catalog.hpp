@@ -36,7 +36,9 @@ struct DeviceEnvironment {
   ClockDomain cpuClock{1};
   /** 主机的软驱；主机没有软驱时为空。 */
   FloppyBay* floppy{nullptr};
-  /** 主机的并口：接着主机的打印机，或者没有打印机的空口；设备把数据与控制线送给它，从它读状态线。 */
+  /**
+   * 主机的并口：接着主机的打印机，或者没有打印机的空口；设备把数据与控制线送给它，从它读状态线。
+   */
   ParallelPort& parallel;
 };
 
@@ -85,7 +87,8 @@ class HardwareCatalog {
    * @param spec 设备声明，要先经 check 检查。
    * @param environment 主机资源。
    * @return 设备。
-   * @throws shared::CoreError hardware.deviceUnknown：没有这种输入口设备；hardware.floppyUnavailable：设备要软驱，主机没有。
+   * @throws shared::CoreError hardware.deviceUnknown：
+   *   没有这种输入口设备；hardware.floppyUnavailable：设备要软驱，主机没有。
    */
   [[nodiscard]] virtual std::unique_ptr<PortDevice> createPort(const HardwareDevice& spec, const DeviceEnvironment& environment) const = 0;
 
@@ -100,4 +103,4 @@ class HardwareCatalog {
   [[nodiscard]] virtual std::unique_ptr<CartridgeDevice> createBus(const HardwareDevice& spec, const DeviceEnvironment& environment) const = 0;
 };
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

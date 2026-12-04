@@ -1,11 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：script-runtime-test.cpp
- * 说明：mapper 脚本沙箱的测试：ctx 宿主对象、参数检查、返回值检查、脚本异常、没有的全局对象、死循环被中止、内存与栈超限、脚本加载错误、跨线程使用。
+ * 说明：mapper 脚本沙箱的测试：ctx 宿主对象、参数检查、返回值检查、脚本异常、
+ *       没有的全局对象、死循环被中止、内存与栈超限、脚本加载错误、跨线程使用。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：宿主对象的实现用记录调用的假对象；限制按 docs/03-mapper插件规范.md 第 6.3 节，测试里把时长与内存调小以便快速触发。
+ * 备注：宿主对象的实现用记录调用的假对象；
+ *       限制按 docs/03-mapper插件规范.md 第 6.3 节，测试里把时长与内存调小以便快速触发。
  * ------------------------------------------------------------------------
  */
 
@@ -28,7 +30,10 @@ namespace {
 using namespace ember::infra::mappers;
 namespace mapper_error = ember::contracts::mappers;
 
-/** 记录调用的假宿主对象：两个窗口（chr、prg）、两个存储区（rom 只读 4 字节、ram 可写 4 字节）、两项状态（bank、flags）。 */
+/**
+ * 记录调用的假宿主对象：两个窗口（chr、prg）、两个存储区（rom 只读 4 字节、
+ * ram 可写 4 字节）、两项状态（bank、flags）。
+ */
 class FakeBindings final : public ScriptBindings {
  public:
   void windowSetBank(std::size_t window, std::int64_t bank) override {
@@ -207,25 +212,22 @@ TEST(ScriptRuntime, ADeclaredDeviceIsReadWrittenAndResetByTheScript) {
   EXPECT_EQ(bindings.calls, (std::vector<std::string>{"device0.reset", "device0.read r4", "device0.peek r5", "device0.write r2 9"}));
 }
 
-TEST(ScriptRuntime, ADeviceCallWithABadNameOrArgumentIsAScriptError) {
+TEST(ScriptRuntime, ADeviceCallWithABadArgumentIsAScriptError) {
   FakeBindings bindings;
   ScriptRuntime runtime("demo", R"(
     export default {
       read(ctx, bus, addr) {
         const device = ctx.device('fdc');
         switch (addr) {
-          case 1: device.read('bad'); break;
-          case 2: device.write('bad', 1); break;
-          case 3: device.get('bad'); break;
-          case 4: device.read(7); break;
-          case 5: device.write('r2', 256); break;
-          case 6: ctx.device('other'); break;
+          case 1: device.read(7); break;
+          case 2: device.write('r2', 256); break;
         }
         return 0;
       }
     };)",
                        layout(), bindings);
-  for (const std::uint16_t address : std::initializer_list<std::uint16_t>{1, 2, 3, 4, 5, 6}) expectError([&] { static_cast<void>(runtime.read(false, address)); }, mapper_error::ERROR_SCRIPT_ERROR, "");
+  /* 寄存器名、状态名与设备标识不存在的情形由 MapperChipDevice 的用例经真实卡带覆盖。 */
+  for (const std::uint16_t address : std::initializer_list<std::uint16_t>{1, 2}) expectError([&] { static_cast<void>(runtime.read(false, address)); }, mapper_error::ERROR_SCRIPT_ERROR, "");
 }
 
 TEST(ScriptRuntime, OnDeviceReceivesTheDeviceIdAndTheEventName) {
@@ -367,7 +369,7 @@ TEST(ScriptRuntime, PadAndKeyArgumentsAreChecked) {
   for (const char* code : {"KeyA", "KeyB", "KeyC", "KeyD", "KeyE", "KeyF"}) {
     expectError([&] { runtime.key(ember::contracts::hardware::KeyInput{code, true}); }, mapper_error::ERROR_SCRIPT_ERROR, "onKey");
   }
-  // 对象是冻结的，模块里给它加属性在严格模式下报 TypeError。
+  /* 对象是冻结的，模块里给它加属性在严格模式下报 TypeError。 */
   expectError([&] { runtime.key(ember::contracts::hardware::KeyInput{"KeyG", true}); }, mapper_error::ERROR_SCRIPT_ERROR, "onKey");
   EXPECT_TRUE(bindings.calls.empty());
 }
@@ -521,7 +523,7 @@ TEST(ScriptRuntime, HasNoAccessToFilesNetworkProcessTimersOrNondeterminism) {
           typeof setTimeout === 'undefined' && typeof setInterval === 'undefined' && typeof Date === 'undefined' && typeof performance === 'undefined' &&
           typeof std === 'undefined' && typeof os === 'undefined' && typeof console === 'undefined' && typeof WebSocket === 'undefined' &&
           typeof Math.random === 'undefined';
-        // 后续阶段才实现的成员在脚本里是 undefined。
+        /* 后续阶段才实现的成员在脚本里是 undefined。 */
         const later = typeof ctx.nothingYet === 'undefined';
         return absent && later ? 1 : 0;
       },
@@ -551,7 +553,7 @@ TEST(ScriptRuntimeLimits, AnInfiniteLoopIsAbortedAndTheRuntimeStaysUsable) {
       read() { return 5; },
       write(ctx, bus, addr, value) {
         if (value === 0) for (;;) {}
-        // 脚本捕获不了超时的中止。
+        /* 脚本捕获不了超时的中止。 */
         try { for (;;) {} } catch (e) { return; }
       }
     };)",
@@ -730,4 +732,4 @@ TEST(ScriptRuntime, CycleAndTimerAreForwardedAndOnTimerReceivesTheName) {
   EXPECT_TRUE(quiet.logs.empty());
 }
 
-}  // namespace
+}  /* namespace */

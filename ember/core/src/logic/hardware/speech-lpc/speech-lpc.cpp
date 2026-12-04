@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
+ * 备注：灵童变体的合成交给 TmsSynth，其余变体用本文件的 LPC-10 合成。
  * ------------------------------------------------------------------------
  */
 
@@ -69,6 +70,12 @@ constexpr std::int16_t PITCH_STEP = 16;
 constexpr std::int16_t IDLE_PITCH_PERIOD = 0x80;
 /** 输出电平的比例：满幅 16 位采样换成这个幅度（没有真机数据，按与 PSG 的相对响度估定）。 */
 constexpr double VOICE_SCALE = 0.5;
+/** 灵童变体：记录头的最后一个字节。 */
+constexpr std::uint8_t RECORD_SYNC = 0xFC;
+/** PE 码表是 TMS5220 码表放大后的值：能量乘 256、音高乘 16、反射系数乘 64。 */
+constexpr int PE_ENERGY_SCALE = 256;
+constexpr int PE_PITCH_SCALE = 16;
+constexpr int PE_K_SCALE = 64;
 
 std::uint8_t reverseBits(std::uint8_t value) {
   std::uint8_t result = 0;
@@ -86,10 +93,10 @@ auto& component(FrameType& frame, std::size_t index) {
   return frame.k[index - 2];
 }
 
-}  // namespace
+}  /* namespace */
 
 SpeechLpc::SpeechLpc(hw::Scheduler& scheduler, double masterHz, Variant variant)
-    : scheduler_(scheduler), variant_(variant), ticksPerSample_(masterHz / SAMPLE_RATE), startupTicks_(static_cast<hw::MasterTime>(std::llround(masterHz * BUNG_STARTUP_CLOCKS / BUNG_CHIP_HZ))) {
+    : scheduler_(scheduler), variant_(variant), ticksPerSample_(masterHz / (variant == Variant::Lingtong ? LINGTONG_SAMPLE_RATE : SAMPLE_RATE)), startupTicks_(static_cast<hw::MasterTime>(std::llround(masterHz * BUNG_STARTUP_CLOCKS / BUNG_CHIP_HZ))) {
   if (masterHz <= 0) throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "语音芯片的主时钟频率必须大于 0");
   reset(true);
 }
@@ -97,15 +104,20 @@ SpeechLpc::SpeechLpc(hw::Scheduler& scheduler, double masterHz, Variant variant)
 hw::BusRead SpeechLpc::read(std::uint16_t /*address*/) {
   if (variant_ == Variant::Yuxing) return hw::driveBus(ready() ? std::uint8_t{0x00} : STATUS_READY);
   if (variant_ == Variant::Bung) return hw::driveBus(ready() ? STATUS_BUNG_READY : std::uint8_t{0x00});
+  if (variant_ == Variant::Lingtong) return hw::driveBus(ready() ? STATUS_READY : std::uint8_t{0x00});
   std::uint8_t status = 0;
   if (ready()) status = static_cast<std::uint8_t>(status | STATUS_READY);
   if (ended_ || variant_ == Variant::Bbg) status = static_cast<std::uint8_t>(status | STATUS_ENDED);
   return hw::driveBus(status);
 }
 
-/** 裕兴变体缓冲不到 8 个字节，邦谷变体不到 64 位且复位后的等待已过，其他变体缓冲未满。 */
+/**
+ * 裕兴变体缓冲不到 8 个字节，灵童变体不到 9 个，
+ * 邦谷变体不到 64 位且复位后的等待已过，其他变体缓冲未满。
+ */
 bool SpeechLpc::ready() const {
   if (variant_ == Variant::Yuxing) return count_ < YUXING_BUSY_BYTES;
+  if (variant_ == Variant::Lingtong) return count_ < LINGTONG_READY_BYTES;
   if (variant_ == Variant::Bung) return !starting_ && count_ * BITS_PER_BYTE + (nibblePending_ ? NIBBLE_BITS : 0) < BUNG_BUSY_BITS;
   return count_ < FIFO_CAPACITY;
 }
@@ -140,7 +152,8 @@ void SpeechLpc::writeNibbleCommand(std::uint8_t value) {
 }
 
 /**
- * 裕兴式写入：$00 复位芯片，$FF 开始接收，之后的 $Cx 两个一组（先低后高）拼成字节、异或 $41 后送入；
+ * 裕兴式写入：$00 复位芯片，$FF 开始接收，
+ * 之后的 $Cx 两个一组（先低后高）拼成字节、异或 $41 后送入；
  * 收到 $FF 时不清已收到的半字节个数：一组只送了一半就重新开始时，下一个 $Cx 当作这一组的高半字节。
  */
 void SpeechLpc::writeScrambledCommand(std::uint8_t value) {
@@ -174,9 +187,10 @@ void SpeechLpc::reset(bool /*power*/) {
   ended_ = false;
   useD6Tables_ = true;
   framesSynthesized_ = 0;
+  seekSync_ = variant_ == Variant::Lingtong;
   restartSynth();
   emitLevel(0);
-  // 邦谷变体：复位之后先等一段时间才开始读码流。
+  /* 邦谷变体：复位之后先等一段时间才开始读码流。 */
   starting_ = variant_ == Variant::Bung;
   if (starting_) startupEvent_ = scheduler_.scheduleAt(scheduler_.now() + startupTicks_, *this, TAG_STARTUP);
 }
@@ -195,6 +209,7 @@ void SpeechLpc::restartSynth() {
   sampleIndex_ = 0;
   filterState_.fill(0);
   output_ = 0;
+  tms_.reset();
 }
 
 void SpeechLpc::fifoPop() {
@@ -225,7 +240,8 @@ void SpeechLpc::onEvent(hw::MasterTime /*when*/, std::uint32_t tag) {
   eventId_ = hw::NO_EVENT;
   if (state_ != State::Run) return;
   if (!waitingNextFrame_) {
-    synthesizeSample();
+    if (variant_ == Variant::Lingtong) output_ = static_cast<std::int16_t>(tms_.sample());
+    else synthesizeSample();
     emitLevel(output_ / 32768.0 * VOICE_SCALE);
     if (++sampleIndex_ >= SAMPLES_PER_FRAME) {
       ++framesSynthesized_;
@@ -248,9 +264,14 @@ void SpeechLpc::finishStream() {
   waitingNextFrame_ = false;
   emitLevel(0);
   if (plainStream()) {
-    // 没有确认字节：丢掉当前字节的剩余位，下一段紧接着开始。
+    /* 没有确认字节：丢掉当前字节的剩余位，下一段紧接着开始。 */
     preloaded_ = 0;
     state_ = State::Preload;
+    /* 灵童变体的下一段在下一条记录头之后，合成器从静音重新开始。 */
+    if (variant_ == Variant::Lingtong) {
+      seekSync_ = true;
+      restartSynth();
+    }
     return;
   }
   state_ = State::Finished;
@@ -263,7 +284,7 @@ void SpeechLpc::settle() {
     switch (state_) {
       case State::Startup: {
         if (plainStream()) {
-          // 没有命令字节：直接按 PE 码表读帧。
+          /* 没有命令字节：直接按 PE 码表读帧。 */
           useD6Tables_ = false;
           preloaded_ = 0;
           state_ = State::Preload;
@@ -286,11 +307,18 @@ void SpeechLpc::settle() {
         break;
       }
       case State::Preload: {
+        if (seekSync_ && !skipRecordHeader()) return;
         const FrameResult result = tryReadFrame(preloaded_ == 0 ? previous_ : next_, previous_);
         if (result == FrameResult::NeedMoreData) return;
         if (result == FrameResult::EndOfStream) {
           finishStream();
           break;
+        }
+        /* 灵童变体从第一帧就开始合成：目标就是这一帧。 */
+        if (variant_ == Variant::Lingtong && preloaded_ == 0) {
+          next_ = previous_;
+          preloaded_ = 1;
+          beginTmsFrame(next_);
         }
         if (++preloaded_ == 2) {
           current_ = previous_;
@@ -311,6 +339,7 @@ void SpeechLpc::settle() {
           break;
         }
         updateInterpolation();
+        if (variant_ == Variant::Lingtong) beginTmsFrame(next_);
         waitingNextFrame_ = false;
         sampleIndex_ = 0;
         return;
@@ -337,7 +366,7 @@ SpeechLpc::FrameResult SpeechLpc::tryReadFrame(Frame& destination, const Frame& 
   unsigned bitsLeft = bitsLeft_;
   std::size_t used = 0;
   bool starved = false;
-  // 取 count 位（高位在前），字节按位反序使用；字节不够时记下 starved，返回 0。
+  /* 取 count 位（高位在前），字节按位反序使用；字节不够时记下 starved，返回 0。 */
   const auto take = [&](unsigned count) -> unsigned {
     while (bitsLeft < count) {
       if (used >= count_) {
@@ -358,7 +387,11 @@ SpeechLpc::FrameResult SpeechLpc::tryReadFrame(Frame& destination, const Frame& 
   FrameResult result = FrameResult::Decoded;
   const unsigned energyIndex = take(4);
   if (energyIndex == ENERGY_SILENT) {
-    // 静音帧：全部参数为 0，不再读后面的位。
+    /* 静音帧：全部参数为 0，不再读后面的位；灵童变体保留上一帧的音高与反射系数。 */
+    if (variant_ == Variant::Lingtong) {
+      frame = reference;
+      frame.energy = 0;
+    }
   } else if (energyIndex == ENERGY_END) {
     result = FrameResult::EndOfStream;
   } else {
@@ -379,7 +412,7 @@ SpeechLpc::FrameResult SpeechLpc::tryReadFrame(Frame& destination, const Frame& 
       frame.k[3] = d6 ? signed16(tables::D6_K4[k4]) : tables::PE_K4[k4];
     }
     if (pitchIndex == 0) {
-      // 清音帧：K5-K10 为 0。
+      /* 清音帧：K5-K10 为 0。 */
     } else if (repeat != 0) {
       frame.k = reference.k;
     } else {
@@ -405,6 +438,28 @@ SpeechLpc::FrameResult SpeechLpc::tryReadFrame(Frame& destination, const Frame& 
   if (result == FrameResult::EndOfStream) return result;
   destination = frame;
   return FrameResult::Decoded;
+}
+
+/** 灵童变体：一条记录开头到 $FC 为止的字节都是记录头，丢掉；缓冲里没有 $FC 时全部丢掉。 */
+bool SpeechLpc::skipRecordHeader() {
+  while (count_ > 0) {
+    const std::uint8_t byte = fifoAt(0);
+    fifoPop();
+    if (byte == RECORD_SYNC) {
+      seekSync_ = false;
+      return true;
+    }
+  }
+  return false;
+}
+
+/** PE 码表的值除以放大倍数就是芯片自己的单位。 */
+void SpeechLpc::beginTmsFrame(const Frame& frame) {
+  TmsSynth::Target target;
+  target.energy = frame.energy / PE_ENERGY_SCALE;
+  target.pitch = frame.pitch / PE_PITCH_SCALE;
+  for (std::size_t index = 0; index < ORDER; ++index) target.k[index] = frame.k[index] / PE_K_SCALE;
+  tms_.beginFrame(target);
 }
 
 void SpeechLpc::updateInterpolation() {
@@ -469,4 +524,4 @@ void SpeechLpc::synthesizeSample() {
   runFilter();
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

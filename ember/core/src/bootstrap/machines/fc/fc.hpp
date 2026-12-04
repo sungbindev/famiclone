@@ -2,11 +2,13 @@
  * ------------------------------------------------------------------------
  * 名称：fc.hpp
  * 说明：主机型号 fc（经典 FC）的装配：2K 内部 RAM、2C02 PPU、2A03 APU、精灵 DMA、手柄口、卡槽、
- *       2K 名称表显存，以及卡带声明的制式（NTSC 或 Dendy）与设备（输入口设备、卡带地址范围内的设备、打印机）。
+ *       2K 名称表显存，以及卡带声明的制式（NTSC 或 Dendy）
+ *       与设备（输入口设备、卡带地址范围内的设备、打印机）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：时钟：NTSC 的主时钟 21.477272 MHz，Dendy 的主时钟见 DENDY_MASTER_CLOCK_HZ；CPU 12 分频、PPU 4 分频；
+ * 备注：时钟：NTSC 的主时钟 21.477272 MHz，
+ *       Dendy 的主时钟见 DENDY_MASTER_CLOCK_HZ；CPU 12 分频、PPU 4 分频；
  *       CPU 总线与 PPU 总线的译码见 fc.cpp；具体实现只在这里创建并连线，模块之间不互相引用。
  * ------------------------------------------------------------------------
  */
@@ -62,17 +64,25 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   static constexpr contracts::hardware::MasterTime CPU_TICKS_PER_CYCLE = 12;
   /** 每个 PPU 点的主时钟周期数。 */
   static constexpr contracts::hardware::MasterTime PPU_TICKS_PER_DOT = 4;
-  /** 上电后 PPU 第 0 点相对时间 0 的延迟（主时钟周期数），决定 CPU 与 PPU 的相位，按 blargg 的 PPU 时序测试调定。 */
+  /**
+   * 上电后 PPU 第 0 点相对时间 0 的延迟（主时钟周期数），
+   * 决定 CPU 与 PPU 的相位，按 blargg 的 PPU 时序测试调定。
+   */
   static constexpr contracts::hardware::MasterTime PPU_PHASE_TICKS = 1;
-  /** Dendy 制式的主时钟（赫兹）：CPU 约 1.7734 MHz，按本机 CPU 12 分频、PPU 4 分频折算，与学习机的 15 分频、主时钟 26.601712 MHz 是同一个 CPU 频率。 */
+  /**
+   * Dendy 制式的主时钟（赫兹）：CPU 约 1.7734 MHz，按本机 CPU 12 分频、
+   * PPU 4 分频折算，与学习机的 15 分频、主时钟 26.601712 MHz 是同一个 CPU 频率。
+   */
   static constexpr double DENDY_MASTER_CLOCK_HZ = 26'601'712.0 * 12.0 / 15.0;
   /** Dendy 制式默认每帧的行数；vblank 起始行是每帧行数减 21。 */
   static constexpr int DENDY_SCANLINES_PER_FRAME = 312;
   static constexpr int DENDY_VBLANK_LINES_BEFORE_END = 21;
 
   /**
-   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它；为空时主机自己带一台（测试用）。
-   * @param devices 设备目录：应用卡带声明的硬件时按它创建输入口设备与卡带地址范围内的设备；为空时不支持这些声明。
+   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机通电时接上它；为空时主机自己带一台（测试用）。
+   * @param devices 设备目录：
+   *   应用卡带声明的硬件时按它创建输入口设备与卡带地址范围内的设备；为空时不支持这些声明。
    * @param floppyDrive 软驱 A：独立于主机的设备，卡带声明了软驱控制器时接入；为空时主机没有软驱。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
    * @param printerOutput 卡带声明的打印机把输出的页交给它，必须活到主机销毁；为空时主机不接打印机。
@@ -92,7 +102,10 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   void run(contracts::hardware::MasterTime ticks) override;
   void runFrame() override;
   [[nodiscard]] contracts::hardware::FrameBuffer frame() const override { return ppu_.frame(); }
-  /** NTSC：每帧 262 行，开启背景的奇数帧少一个点，平均每帧 89341.5 个点；Dendy：每帧 312 行（可加到 313 行），没有跳点。 */
+  /**
+   * NTSC：每帧 262 行，开启背景的奇数帧少一个点，平均每帧 89341.5 个点；
+   * Dendy：每帧 312 行（可加到 313 行），没有跳点。
+   */
   [[nodiscard]] double framesPerSecond() const override { return masterClockHz_ / (static_cast<double>(PPU_TICKS_PER_DOT) * (341.0 * frameLines_ - (oddFrameSkip_ ? 0.5 : 0.0))); }
   [[nodiscard]] unsigned audioSampleRate() const override { return logic::hardware::Apu2a03::SAMPLE_RATE; }
   void takeAudio(std::vector<float>& samples) override;
@@ -119,7 +132,7 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   void applyCartridgeHardware(const contracts::hardware::CartridgeHardware& hardware) override;
   [[nodiscard]] contracts::hardware::CartridgeDevice* cartridgeDevice(std::string_view id) override;
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::Ppu2c02& ppu() const { return ppu_; }
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
@@ -132,7 +145,7 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   std::uint8_t peekPpuBus(std::uint16_t address) { return ppuBus_.read(address); }
 
  private:
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -207,17 +220,26 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
 
   bool poweredOn_{false};
 
-  /** 当前制式的主时钟、每帧行数与奇数帧是否少一个点；默认是 NTSC，卡带声明 Dendy 时在 applyCartridgeHardware 里改。 */
+  /**
+   * 当前制式的主时钟、每帧行数与奇数帧是否少一个点；默认是 NTSC，
+   * 卡带声明 Dendy 时在 applyCartridgeHardware 里改。
+   */
   double masterClockHz_{MASTER_CLOCK_HZ};
   int frameLines_{262};
   bool oddFrameSkip_{true};
 
-  /** 卡带声明的设备：软驱接入口、设备目录、输入口设备、卡带地址范围内的设备、按标识查找的表。设备按调度器登记事件，声明在所有部件之后，所以最先销毁。 */
+  /**
+   * 卡带声明的设备：软驱接入口、设备目录、输入口设备、卡带地址范围内的设备、
+   * 按标识查找的表。设备按调度器登记事件，声明在所有部件之后，所以最先销毁。
+   */
   std::unique_ptr<StandardFloppyBay> floppyBay_;
   std::shared_ptr<const contracts::hardware::HardwareCatalog> deviceCatalog_;
   /** 打印机输出的页交给它；为空时主机不接打印机。 */
   contracts::hardware::PrinterOutput* printerOutput_{nullptr};
-  /** 声明了用到打印机的设备且有打印输出方时创建的打印机，设备经并口使用它；打印机按调度器登记超时，所以比设备晚销毁。 */
+  /**
+   * 声明了用到打印机的设备且有打印输出方时创建的打印机，
+   * 设备经并口使用它；打印机按调度器登记超时，所以比设备晚销毁。
+   */
   std::unique_ptr<logic::hardware::PrinterEscp> printer_;
   /** 没有打印机时设备拿到的空并口。 */
   contracts::hardware::NullParallelPort noPrinter_;
@@ -229,4 +251,4 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   std::vector<std::pair<std::string, contracts::hardware::CartridgeDevice*>> deviceIds_;
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

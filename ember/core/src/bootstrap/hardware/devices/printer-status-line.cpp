@@ -99,7 +99,7 @@ class PrinterStatusLineDevice final : public hw::PortDevice {
   Signal signal_{Signal::BusyN};
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 核对选项名、类型与取值。 */
 std::string checkPrinterStatusLine(const hw::HardwareDevice& spec) {
@@ -122,4 +122,4 @@ std::unique_ptr<hw::PortDevice> createPrinterStatusLine(const hw::HardwareDevice
   return std::make_unique<PrinterStatusLineDevice>(spec, environment.parallel);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

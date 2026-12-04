@@ -1,12 +1,15 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：script-runtime.cpp
- * 说明：mapper 脚本沙箱的实现：QuickJS-ng 运行时、宿主对象 ctx、脚本加载与回调、执行限制与错误分类。
+ * 说明：mapper 脚本沙箱的实现：QuickJS-ng 运行时、
+ *       宿主对象 ctx、脚本加载与回调、执行限制与错误分类。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：只加载确定性的内置对象（没有 Date、没有 quickjs-libc），并删除 Math.random；时长限制由中断处理函数按时间判断，
- *       超时的中止是脚本不能捕获的；C 回调里的 C++ 异常都在 guarded 里截获，绝不穿过 QuickJS 的 C 栈帧。
+ * 备注：只加载确定性的内置对象（没有 Date、没有 quickjs-libc），
+ *       并删除 Math.random；时长限制由中断处理函数按时间判断，
+ *       超时的中止是脚本不能捕获的；
+ *       C 回调里的 C++ 异常都在 guarded 里截获，绝不穿过 QuickJS 的 C 栈帧。
  *       JSValue 的引用计数：JS_Set*、JS_Define*GetSet 接管传入的值，其余返回值都要由调用方释放。
  * ------------------------------------------------------------------------
  */
@@ -74,7 +77,7 @@ constexpr std::int64_t MAX_TIMER_CYCLES = std::int64_t{1} << 40;
 
 bool contains(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
 
-}  // namespace
+}  /* namespace */
 
 struct ScriptRuntime::Impl {
   Impl(std::string id, ScriptLayout scriptLayout, ScriptBindings& scriptBindings, ScriptLimits scriptLimits)
@@ -139,7 +142,7 @@ struct ScriptRuntime::Impl {
   /** 回调执行期间设备发出的事件（设备标识、事件名），最外层回调返回前依次交给 onDevice。 */
   std::deque<std::pair<std::string, std::string>> pendingDeviceEvents;
 
-  // ------------------------------------------------------------ 创建
+  /* ------------------------------------------------------------ 创建 */
 
   /** 创建运行时与上下文，建立 ctx，加载脚本。失败时抛出异常，已创建的部分由析构释放。 */
   void initialize(std::string_view source) {
@@ -368,7 +371,7 @@ struct ScriptRuntime::Impl {
     return handler;
   }
 
-  // ------------------------------------------------------------ 限制与错误
+  /* ------------------------------------------------------------ 限制与错误 */
 
   void armDeadline() {
     timedOut = false;
@@ -434,7 +437,7 @@ struct ScriptRuntime::Impl {
   shared::CoreError classifyFailure(const std::string& text, const char* phase, bool loading) const {
     const std::string prefix = "插件 " + pluginId + " 的脚本";
     if (timedOut) return shared::CoreError(mapper_error::ERROR_LIMIT_EXCEEDED, prefix + "在 " + phase + " 时执行超过 " + std::to_string(limits.callTimeout.count()) + " 毫秒，已中止");
-    // 内存耗尽到连错误对象都建不出来时，QuickJS 抛出的是 null。
+    /* 内存耗尽到连错误对象都建不出来时，QuickJS 抛出的是 null。 */
     if (contains(text, "out of memory") || text == "null") {
       return shared::CoreError(mapper_error::ERROR_LIMIT_EXCEEDED, prefix + "在 " + phase + " 时超出 " + std::to_string(limits.memoryBytes / (1024 * 1024)) + " MB 的内存上限");
     }
@@ -443,7 +446,7 @@ struct ScriptRuntime::Impl {
     return shared::CoreError(mapper_error::ERROR_SCRIPT_ERROR, prefix + "在 " + phase + " 时出错：" + text);
   }
 
-  // ------------------------------------------------------------ 回调
+  /* ------------------------------------------------------------ 回调 */
 
   /**
    * 调用脚本的回调。脚本经 ctx 访问宿主时可能再触发回调（嵌套）：只有最外层更新栈顶与期限，
@@ -545,7 +548,7 @@ struct ScriptRuntime::Impl {
     return event;
   }
 
-  // ------------------------------------------------------------ 宿主函数（C 回调）
+  /* ------------------------------------------------------------ 宿主函数（C 回调） */
 
   static Impl* self(JSContext* context) { return static_cast<Impl*>(JS_GetContextOpaque(context)); }
 
@@ -924,6 +927,7 @@ void ScriptRuntime::circuit(std::string_view id) {
   impl_->invokeInput("onCircuit", impl_->circuitFn, JS_NewStringLen(impl_->js, id.data(), id.size()));
 }
 
+/** 设备事件交给脚本的 onDevice；脚本没有导出它时不做事。 */
 void ScriptRuntime::device(std::string_view id, std::string_view event) {
   if (!hasDevice()) return;
   /* 脚本回调执行期间（如脚本写设备时设备请求中断）发出的事件先排队，由最外层回调交付。 */
@@ -979,4 +983,4 @@ void ScriptRuntime::write(bool ppu, std::uint16_t address, std::uint8_t value) {
   JS_FreeValue(impl_->js, impl_->invoke("write", impl_->writeFn, 4, arguments));
 }
 
-}  // namespace ember::infra::mappers
+}  /* namespace ember::infra::mappers */

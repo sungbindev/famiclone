@@ -87,12 +87,20 @@ TEST(KeyboardPyramid, ReleasingAKeyOrAllKeysRestoresTheMatrix) {
   for (const std::uint8_t row : scan(keyboard)) EXPECT_EQ(row, 0);
 }
 
-TEST(KeyboardPyramid, BeyondColumnSevenReadsZeroAndCommandTwoRewindsTheColumn) {
+TEST(KeyboardPyramid, BeyondColumnSevenReadsZero) {
   KeyboardPyramid keyboard;
   keyboard.setKey("Escape", true); /* 第 0 行列 7 */
   keyboard.write(0x01);
   keyboard.write(0x02);
   EXPECT_EQ(readOnes(keyboard, 9), 1U << 7) << "第 8 次读到 Esc，第 9 次没有键";
+}
+
+TEST(KeyboardPyramid, CommandTwoRewindsTheColumn) {
+  KeyboardPyramid keyboard;
+  keyboard.setKey("Escape", true); /* 第 0 行列 7 */
+  keyboard.write(0x01);
+  keyboard.write(0x02);
+  readOnes(keyboard, 3);
   keyboard.write(0x02);
   EXPECT_EQ(readOnes(keyboard), 1U << 7);
 }
@@ -232,14 +240,19 @@ TEST(KeyboardPyramid, ZechengRewindsTheColumnWithTwoAndSeven) {
   EXPECT_EQ(readOnes(keyboard, 1), 1U);
 }
 
-TEST(KeyboardPyramid, ZechengRowsPastTenCannotBeReadAndPastTwelveWrapAround) {
+TEST(KeyboardPyramid, ZechengRowsPastTenCannotBeRead) {
   KeyboardPyramid keyboard(Protocol::Zecheng);
   keyboard.setKey("KeyZ", true); /* 第 0 行列 0 */
   keyboard.write(0x05);
   for (int index = 0; index < 11; ++index) keyboard.write(0x03);
   EXPECT_EQ(readOnes(keyboard), 0U) << "第 11 行读不到键";
-  keyboard.write(0x03);
-  keyboard.write(0x03);
+}
+
+TEST(KeyboardPyramid, ZechengRowsWrapAroundPastTwelve) {
+  KeyboardPyramid keyboard(Protocol::Zecheng);
+  keyboard.setKey("KeyZ", true); /* 第 0 行列 0 */
+  keyboard.write(0x05);
+  for (int index = 0; index < 13; ++index) keyboard.write(0x03);
   keyboard.write(0x02);
   EXPECT_EQ(readOnes(keyboard, 1), 1U) << "过了第 12 行回到第 0 行";
 }
@@ -273,15 +286,18 @@ TEST(KeyboardPyramid, KingwonCannotReadPastRowNine) {
   EXPECT_EQ(readOnes(keyboard), 0b11111111U) << "第 10 行读不到键，位 1 恒为 1";
 }
 
-TEST(KeyboardPyramid, ZechengModifiersShareOneKeyAndUnknownKeysAreRefused) {
+TEST(KeyboardPyramid, ZechengModifiersShareOneKey) {
   KeyboardPyramid keyboard(Protocol::Zecheng);
   EXPECT_TRUE(keyboard.setKey("ShiftRight", true));
   keyboard.write(0x00);
   EXPECT_EQ(readOnes(keyboard), 0b00010000U);
+}
+
+TEST(KeyboardPyramid, ZechengRefusesUnknownKeys) {
+  KeyboardPyramid keyboard(Protocol::Zecheng);
   EXPECT_FALSE(keyboard.setKey("MediaPlay", true));
-  keyboard.releaseAll();
-  keyboard.write(0x02);
+  keyboard.write(0x00);
   EXPECT_EQ(readOnes(keyboard), 0U);
 }
 
-}  // namespace
+}  /* namespace */

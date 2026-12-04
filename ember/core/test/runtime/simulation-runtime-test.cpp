@@ -1,11 +1,14 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：simulation-runtime-test.cpp
- * 说明：运行服务的测试：模拟线程连续运行与帧输出、电源与复位、暂停与继续、运行中换卡带、失败时保持原状、脚本出错暂停、按键输入（经输入钩子）、帧节拍、声音输出、停止时线程干净退出。
+ * 说明：运行服务的测试：模拟线程连续运行与帧输出、电源与复位、
+ *       暂停与继续、运行中换卡带、失败时保持原状、脚本出错暂停、
+ *       按键输入（经输入钩子）、帧节拍、声音输出、停止时线程干净退出。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：用真实的 nrom 插件经 iNES 解析装配卡带；默认不限速（framesPerSecond 为 0），只有节拍测试用真实帧率。
+ * 备注：用真实的 nrom 插件经 iNES 解析装配卡带；
+ *       默认不限速（framesPerSecond 为 0），只有节拍测试用真实帧率。
  * ------------------------------------------------------------------------
  */
 
@@ -113,7 +116,10 @@ std::string errorCodeOf(Function&& call) {
 /** 键盘输入事件。 */
 hw::KeyInput key(const char* code, bool down) { return hw::KeyInput{code, down}; }
 
-/** 把小键盘 2 当作手柄 1 的 A 键的输入钩子，代替 input 模块挂到运行服务上的真钩子；记录被通知的次数。 */
+/**
+ * 把小键盘 2 当作手柄 1 的 A 键的输入钩子，
+ * 代替 input 模块挂到运行服务上的真钩子；记录被通知的次数。
+ */
 class NumpadHook final : public rt::InputHook {
  public:
   bool handle(const hw::InputEvent& event, hw::Machine& machine) override {
@@ -148,7 +154,7 @@ TEST(SimulationRuntime, StartsPoweredOffWithoutACartridge) {
   EXPECT_EQ(errorCodeOf([&] { rig.runtime->resume(); }), rt::ERROR_NOT_POWERED);
   EXPECT_EQ(rig.runtime->powerOff().power, "off");
   EXPECT_EQ(rig.runtime->ejectCartridge().power, "off");
-  EXPECT_NO_THROW(rig.runtime->sendInput(key("Space", true)));  // 没有主机时输入被丢弃
+  EXPECT_NO_THROW(rig.runtime->sendInput(key("Space", true)));  /* 没有主机时输入被丢弃 */
   EXPECT_EQ(rig.events->count("runtime.stateChanged"), 0);
 }
 
@@ -169,7 +175,7 @@ TEST(SimulationRuntime, InsertingACartridgeRunsFramesAndPublishesThem) {
   EXPECT_EQ(result.cartridge.storage[0].kind, "rom");
   EXPECT_EQ(result.cartridge.storage[0].size, 16384);
   EXPECT_EQ(result.cartridge.storage[1].id, "chr");
-  EXPECT_EQ(result.cartridge.storage[1].kind, "ram");  // 文件没有 CHR，用后备的 CHR RAM
+  EXPECT_EQ(result.cartridge.storage[1].kind, "ram");  /* 文件没有 CHR，用后备的 CHR RAM */
   EXPECT_EQ(result.cartridge.storage[1].size, 8192);
   EXPECT_EQ(result.cartridge.storage[2].id, "prg-ram");
 
@@ -207,7 +213,7 @@ TEST(SimulationRuntime, AWholeMachineHasAMouseUntilItEntersFcModeAndTheChangeIsA
   boot.rom = fcModeRom();
   boot.resume = false;
   rig.runtime->bootMachine(std::move(boot));
-  // FC 兼容模式里窗口 0 的程序：空转，复位向量指向 $E000。
+  /* FC 兼容模式里窗口 0 的程序：空转，复位向量指向 $E000。 */
   rig.runtime->useMachine([](hw::Machine& machine) {
     const std::uint8_t program[] = {0x78, 0x4C, 0x01, 0xE0};
     machine.debugger()->writeMemory("board.extendedRam", 0x1E000, program);
@@ -234,7 +240,7 @@ TEST(SimulationRuntime, PauseStopsTheFramesAndResumeContinuesThem) {
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   EXPECT_EQ(rig.frames->count(), frozen);
   EXPECT_EQ(rig.runtime->status().mode, "paused");
-  EXPECT_EQ(rig.runtime->pause().mode, "paused");  // 重复暂停没有效果
+  EXPECT_EQ(rig.runtime->pause().mode, "paused");  /* 重复暂停没有效果 */
 
   const auto resumed = rig.runtime->resume();
   EXPECT_EQ(resumed.mode, "running");
@@ -258,12 +264,12 @@ TEST(SimulationRuntime, PowerOffStopsEverythingAndPowerOnStartsAgainFromFrameOne
   const auto frozen = rig.frames->count();
   std::this_thread::sleep_for(std::chrono::milliseconds(100));
   EXPECT_EQ(rig.frames->count(), frozen);
-  EXPECT_TRUE(rig.runtime->cartridge().has_value());  // 卡带仍插着
+  EXPECT_TRUE(rig.runtime->cartridge().has_value());  /* 卡带仍插着 */
   EXPECT_EQ(errorCodeOf([&] { rig.runtime->resume(); }), rt::ERROR_NOT_POWERED);
   EXPECT_EQ(errorCodeOf([&] { rig.runtime->reset(rt::ResetKind::Soft); }), rt::ERROR_NOT_POWERED);
-  EXPECT_EQ(rig.runtime->powerOff().power, "off");  // 重复断电没有效果
+  EXPECT_EQ(rig.runtime->powerOff().power, "off");  /* 重复断电没有效果 */
 
-  // 上电默认暂停，不带 resume 时一帧也不会运行。
+  /* 上电默认暂停，不带 resume 时一帧也不会运行。 */
   const auto on = rig.runtime->powerOn(false);
   EXPECT_EQ(on.power, "on");
   EXPECT_EQ(on.mode, "paused");
@@ -276,7 +282,7 @@ TEST(SimulationRuntime, PowerOffStopsEverythingAndPowerOnStartsAgainFromFrameOne
   EXPECT_FALSE(rig.frames->numberGap());
   EXPECT_EQ(rig.events->last("runtime.stateChanged")["reason"], "resume");
 
-  // 带 resume 上电：直接运行。
+  /* 带 resume 上电：直接运行。 */
   EXPECT_EQ(rig.runtime->powerOff().power, "off");
   EXPECT_EQ(rig.runtime->powerOn(true).mode, "running");
   ASSERT_TRUE(rig.waitFrames(3));
@@ -289,7 +295,7 @@ TEST(SimulationRuntime, SoftResetKeepsRamAndHardResetClearsIt) {
   ASSERT_TRUE(rig.waitFrames(4));
   const auto cold = rig.frames->dominantPixel();
 
-  // 软复位：内部 RAM 保持，程序看到标记，走热启动段，背景色变了；电源与运行模式不变。
+  /* 软复位：内部 RAM 保持，程序看到标记，走热启动段，背景色变了；电源与运行模式不变。 */
   const auto soft = rig.runtime->reset(rt::ResetKind::Soft);
   EXPECT_EQ(soft.power, "on");
   EXPECT_EQ(soft.mode, "running");
@@ -298,12 +304,12 @@ TEST(SimulationRuntime, SoftResetKeepsRamAndHardResetClearsIt) {
   EXPECT_NE(warm, cold);
   EXPECT_EQ(rig.events->last("runtime.stateChanged")["reason"], "reset");
 
-  // 再软复位一次仍是热启动。
+  /* 再软复位一次仍是热启动。 */
   rig.runtime->reset(rt::ResetKind::Soft);
   ASSERT_TRUE(rig.waitFrames(4));
   EXPECT_EQ(rig.frames->dominantPixel(), warm);
 
-  // 硬复位：断电再上电，内部 RAM 清零，回到冷启动的颜色；运行模式保持。
+  /* 硬复位：断电再上电，内部 RAM 清零，回到冷启动的颜色；运行模式保持。 */
   const auto hard = rig.runtime->reset(rt::ResetKind::Hard);
   EXPECT_EQ(hard.power, "on");
   EXPECT_EQ(hard.mode, "running");
@@ -337,7 +343,7 @@ TEST(SimulationRuntime, InsertingWithoutPowerLeavesTheMachineOff) {
   EXPECT_EQ(rig.runtime->powerOn(true).mode, "running");
   EXPECT_TRUE(rig.waitFrames(3));
 
-  // 载入但不运行：上电后暂停。
+  /* 载入但不运行：上电后暂停。 */
   const auto paused = rig.runtime->insertCartridge(rig.insertion(idleRom(), "b.nes", true, false));
   EXPECT_EQ(paused.state.power, "on");
   EXPECT_EQ(paused.state.mode, "paused");
@@ -366,7 +372,7 @@ TEST(SimulationRuntime, AFailedInsertionLeavesTheRunningMachineUntouched) {
   rig.runtime->insertCartridge(rig.insertion(idleRom(), "good.nes"));
   ASSERT_TRUE(rig.waitFrames(3));
 
-  // 插件已被卸载：装配失败，原来的主机继续运行。
+  /* 插件已被卸载：装配失败，原来的主机继续运行。 */
   auto stale = rig.insertion(idleRom(), "stale.nes");
   stale.match.pluginId = "gone";
   EXPECT_EQ(errorCodeOf([&] { rig.runtime->insertCartridge(stale); }), "mappers.notFound");
@@ -374,7 +380,7 @@ TEST(SimulationRuntime, AFailedInsertionLeavesTheRunningMachineUntouched) {
   EXPECT_EQ(rig.runtime->status().mode, "running");
   EXPECT_TRUE(rig.waitFrames(3));
 
-  // 主机型号没有实现：同样保持原状。
+  /* 主机型号没有实现：同样保持原状。 */
   Rig other(0, std::make_shared<FailingMachines>());
   EXPECT_EQ(errorCodeOf([&] { other.runtime->insertCartridge(other.insertion(idleRom())); }), rt::ERROR_HOST_UNSUPPORTED);
   EXPECT_FALSE(other.runtime->cartridge().has_value());
@@ -394,12 +400,12 @@ TEST(SimulationRuntime, EjectingTearsTheMachineDown) {
   EXPECT_EQ(status.frame, 0);
   EXPECT_EQ(rig.events->last("runtime.stateChanged")["reason"], "eject");
   EXPECT_EQ(errorCodeOf([&] { rig.runtime->powerOn(true); }), rt::ERROR_NO_CARTRIDGE);
-  EXPECT_EQ(rig.runtime->ejectCartridge().power, "off");  // 空槽再取出没有效果
+  EXPECT_EQ(rig.runtime->ejectCartridge().power, "off");  /* 空槽再取出没有效果 */
 }
 
 TEST(SimulationRuntime, AScriptErrorPausesTheMachineAndReportsIt) {
   Rig rig;
-  // mapper 7 的插件在脚本里抛出异常；程序写一次 $8000 就触发。
+  /* mapper 7 的插件在脚本里抛出异常；程序写一次 $8000 就触发。 */
   rig.runtime->insertCartridge(rig.insertion(ember::test::makeInesFile(ember::test::makeWriteRegisterProgram(), 7), "bad.nes"));
   ASSERT_TRUE(waitFor([&] { return rig.events->count("runtime.error") == 1; }));
   const auto error = rig.events->last("runtime.error");
@@ -412,7 +418,7 @@ TEST(SimulationRuntime, AScriptErrorPausesTheMachineAndReportsIt) {
   ASSERT_EQ(rig.errors->entries.size(), 1U);
   EXPECT_EQ(rig.errors->entries[0].code, "mappers.scriptError");
 
-  // 只报告一次：暴露错误后模拟器保持暂停，不再跑帧，也不重复发 runtime.error。
+  /* 只报告一次：暴露错误后模拟器保持暂停，不再跑帧，也不重复发 runtime.error。 */
   const auto frozen = rig.frames->count();
   std::this_thread::sleep_for(std::chrono::milliseconds(50));
   EXPECT_EQ(rig.frames->count(), frozen);
@@ -446,12 +452,12 @@ TEST(SimulationRuntime, InputReachesTheControllerThroughTheInputHook) {
   EXPECT_GE(hook->changes.load(), 1) << "装入卡带时通知钩子换了主机";
   EXPECT_GE(hook->frames.load(), 3) << "每完成一帧通知钩子";
 
-  rig.runtime->sendInput(key("Numpad2", true));  // 钩子把小键盘 2 设为手柄 1 的 A
+  rig.runtime->sendInput(key("Numpad2", true));  /* 钩子把小键盘 2 设为手柄 1 的 A */
   ASSERT_TRUE(rig.waitFrames(3));
   const auto pressed = rig.frames->dominantPixel();
   EXPECT_NE(pressed, released);
 
-  rig.runtime->sendInput(key("KeyQ", true));  // 钩子不处理的键交给主机，不影响手柄
+  rig.runtime->sendInput(key("KeyQ", true));  /* 钩子不处理的键交给主机，不影响手柄 */
   ASSERT_TRUE(rig.waitFrames(3));
   EXPECT_EQ(rig.frames->dominantPixel(), pressed);
 
@@ -465,7 +471,8 @@ TEST(SimulationRuntime, KeysDoNotReachTheControllerWithoutAnInputHook) {
   rig.runtime->insertCartridge(rig.insertion(ember::test::makeInesFile(padProbeProgram())));
   ASSERT_TRUE(rig.waitFrames(3));
   const auto released = rig.frames->dominantPixel();
-  rig.runtime->sendInput(key("Numpad2", true));  // 手柄的按键全由输入钩子产生，卡带脚本不再设定键位
+  /* 手柄的按键全由输入钩子产生，卡带脚本不再设定键位 */
+  rig.runtime->sendInput(key("Numpad2", true));
   ASSERT_TRUE(rig.waitFrames(3));
   EXPECT_EQ(rig.frames->dominantPixel(), released);
 }
@@ -582,14 +589,14 @@ TEST(SimulationRuntime, RunsAtTheNtscFrameRateWithoutBusyWaiting) {
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
   const auto frames = rig.frames->count() - before;
   const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-  // 1 秒约 60 帧；留出调度抖动的余量。
+  /* 1 秒约 60 帧；留出调度抖动的余量。 */
   EXPECT_GE(frames, 45U) << elapsed;
   EXPECT_LE(frames, 66U) << elapsed;
 }
 
 TEST(SimulationRuntime, RunsAtTheFrameRateOfTheMachineSoThatAudioIsProducedAtTheSpeedItIsPlayed) {
   Rig rig(ember::logic::runtime::MACHINE_FRAME_RATE);
-  // 6576 模式的学习机每帧 20 毫秒（50 赫兹）；ROM 复位后原地空转。
+  /* 6576 模式的学习机每帧 20 毫秒（50 赫兹）；ROM 复位后原地空转。 */
   std::vector<std::uint8_t> rom(512 * 1024, 0xEA);
   const std::uint8_t vectors[] = {0x00, 0xC0, 0x00, 0xC0, 0x00, 0xC0};
   std::copy(std::begin(vectors), std::end(vectors), rom.begin() + 0x7FFA);
@@ -605,7 +612,7 @@ TEST(SimulationRuntime, RunsAtTheFrameRateOfTheMachineSoThatAudioIsProducedAtThe
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));
   const auto frames = rig.frames->count() - before;
   const auto samples = rig.audio->stats().writtenSamples - samplesBefore;
-  // 1 秒约 50 帧、约 48000 个采样；按 60 帧运行时会多出约 20%。
+  /* 1 秒约 50 帧、约 48000 个采样；按 60 帧运行时会多出约 20%。 */
   EXPECT_GE(frames, 42U);
   EXPECT_LE(frames, 56U);
   EXPECT_GE(samples, 44000U);
@@ -618,7 +625,10 @@ TEST(SimulationRuntime, ContinuousInputDoesNotMakeTheFramesRunEarly) {
   ASSERT_TRUE(rig.waitFrames(2));
   const auto before = rig.frames->count();
   const auto start = std::chrono::steady_clock::now();
-  // 像鼠标快速移动那样不停地发输入（约每 0.2 毫秒一条，用忙等；测试进程里系统定时器精度不够 sleep 这么短）；每条输入都会唤醒休眠中的帧循环。
+  /*
+   * 像鼠标快速移动那样不停地发输入（约每 0.2 毫秒一条，用忙等；
+   * 测试进程里系统定时器精度不够 sleep 这么短）；每条输入都会唤醒休眠中的帧循环。
+   */
   while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(1000)) {
     rig.runtime->sendInput(key("KeyQ", true));
     const auto sent = std::chrono::steady_clock::now();
@@ -665,7 +675,7 @@ TEST(SimulationRuntime, CommandsAreAnsweredPromptlyWhileTheFrameLoopSleeps) {
     rig.runtime->pause();
     rig.runtime->resume();
   }
-  // 40 条命令不能每条都等一个帧周期（约 16 毫秒）：休眠会被命令唤醒。
+  /* 40 条命令不能每条都等一个帧周期（约 16 毫秒）：休眠会被命令唤醒。 */
   EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::milliseconds(400));
 }
 
@@ -680,7 +690,7 @@ TEST(SimulationRuntime, StopEndsTheThreadAndRejectsLaterCommands) {
   EXPECT_EQ(errorCodeOf([&] { rig.runtime->sendInput(key("Space", true)); }), "core.unavailable");
   std::this_thread::sleep_for(std::chrono::milliseconds(30));
   EXPECT_EQ(rig.frames->count(), frames);
-  EXPECT_NO_THROW(rig.runtime->stop());  // 可以重复停止
+  EXPECT_NO_THROW(rig.runtime->stop());  /* 可以重复停止 */
   EXPECT_NO_THROW(static_cast<void>(rig.runtime->status()));
 }
 
@@ -728,11 +738,11 @@ TEST(SimulationRuntime, DestroyingARunningRuntimeIsClean) {
 }
 
 TEST(SimulationRuntime, AudioSampleCountMatchesTheFrameCount) {
-  // 每帧 29780.67 个 CPU 周期，按 1789772.67 赫兹换成 48000 赫兹的采样，约 798.7 个。
+  /* 每帧 29780.67 个 CPU 周期，按 1789772.67 赫兹换成 48000 赫兹的采样，约 798.7 个。 */
   Rig rig;
   rig.runtime->insertCartridge(rig.insertion(idleRom()));
   ASSERT_TRUE(rig.waitFrames(120));
-  // 暂停命令在帧边界执行，之后帧数与写入的采样数都不再变化。
+  /* 暂停命令在帧边界执行，之后帧数与写入的采样数都不再变化。 */
   rig.runtime->pause();
   const auto firstFrames = rig.runtime->status().frame;
   const auto firstSamples = rig.audio->stats().writtenSamples;
@@ -758,7 +768,7 @@ TEST(SimulationRuntime, AudioPlaysOnlyWhileRunningAndIsClearedOnPowerOnAndReset)
   const auto flushesBeforeResume = rig.audio->flushCount();
   rig.runtime->resume();
   EXPECT_TRUE(rig.audio->playing());
-  // 继续运行时丢弃过时的采样再淡入。
+  /* 继续运行时丢弃过时的采样再淡入。 */
   EXPECT_GT(rig.audio->flushCount(), flushesBeforeResume);
 
   const auto flushesBeforeSoft = rig.audio->flushCount();
@@ -776,7 +786,7 @@ TEST(SimulationRuntime, AudioPlaysOnlyWhileRunningAndIsClearedOnPowerOnAndReset)
   const auto flushesBeforePowerOn = rig.audio->flushCount();
   rig.runtime->powerOn(false);
   EXPECT_GT(rig.audio->flushCount(), flushesBeforePowerOn);
-  // 上电后默认暂停，不播放。
+  /* 上电后默认暂停，不播放。 */
   EXPECT_FALSE(rig.audio->playing());
 
   rig.runtime->resume();
@@ -786,7 +796,7 @@ TEST(SimulationRuntime, AudioPlaysOnlyWhileRunningAndIsClearedOnPowerOnAndReset)
 }
 
 TEST(SimulationRuntime, NoAudioOutputIsFine) {
-  // 没有声音输出（空指针）时照常运行。
+  /* 没有声音输出（空指针）时照常运行。 */
   SimulationRuntimeOptions options;
   options.machines = std::make_shared<MachineCatalog>(std::make_shared<ember::bootstrap::hardware::StandardHardwareCatalog>());
   auto registry = std::make_shared<ember::infra::mappers::PluginRegistry>(ember::test::fcRegistryOptions());
@@ -810,4 +820,4 @@ TEST(SimulationRuntime, NoAudioOutputIsFine) {
   SUCCEED();
 }
 
-}  // namespace
+}  /* namespace */

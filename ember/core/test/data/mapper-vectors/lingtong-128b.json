@@ -47,6 +47,12 @@
     { "write": "$5100", "value": "$1E", "expectDeviceWrites": { "printer": [["data", "$41"]] } },
     { "write": "$5100", "value": "$1E", "expectDeviceWrites": { "printer": [] } },
     { "deviceValues": { "printer": { "status": 1 } }, "read": "$5300", "expect": "$98" },
-    { "deviceValues": { "printer": { "status": 0 } }, "read": "$5300", "expect": "$08" }
+    { "deviceValues": { "printer": { "status": 0 } }, "read": "$5300", "expect": "$08" },
+    { "deviceStates": { "disk": { "inserted": 1 } }, "read": "$5300", "expect": "$10" },
+    { "write": "$5609", "value": 0, "expectDeviceWrites": { "disk": [["r9", 0]] } },
+    { "deviceValues": { "disk": { "r12": "$D5" } }, "read": "$560C", "expect": "$D5", "expectDeviceReads": { "disk": ["r12"] } },
+    { "write": "$5700", "value": "$FC", "expectDeviceWrites": { "speech": [["data", "$FC"]] } },
+    { "deviceValues": { "speech": { "ready": "$40" } }, "read": "$5700", "expect": "$80" },
+    { "deviceValues": { "speech": { "ready": 0 } }, "read": "$5700", "expect": 0 }
   ]
 }

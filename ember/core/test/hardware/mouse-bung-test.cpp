@@ -6,6 +6,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-01
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -69,4 +70,4 @@ TEST(MouseBung, AReportIsEncodedAsTheThreeBytesTheSystemReads) {
   EXPECT_EQ(bytes[2], 0x80 | 0x3F) << "纵向位移的低 6 位";
 }
 
-}  // namespace
+}  /* namespace */

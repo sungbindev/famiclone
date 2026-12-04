@@ -33,7 +33,7 @@ struct FamilyKeyboardTraits {
   }
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 键盘没有选项，只核对键位表。 */
 std::string checkKeyboardFc(const hw::HardwareDevice& spec) {
@@ -48,4 +48,4 @@ std::unique_ptr<hw::PortDevice> createKeyboardFc(const hw::HardwareDevice& spec,
   return std::make_unique<ScannedKeyboardDevice<logic::hardware::KeyboardFc, FamilyKeyboardTraits>>(spec);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

@@ -39,4 +39,4 @@ std::unique_ptr<contracts::hardware::MapperCircuit> StandardCircuitCatalog::crea
   throw shared::CoreError(contracts::hardware::ERROR_CIRCUIT_UNKNOWN, "没有这种电路：" + std::string(type));
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

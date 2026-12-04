@@ -10,7 +10,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：增加主机型号时在这里登记，同时在 mappers 模块的主机型号目录里登记（bootstrap/modules/mappers.cpp）。
+ * 备注：增加主机型号时在这里登记，
+ *       同时在 mappers 模块的主机型号目录里登记（bootstrap/modules/mappers.cpp）。
  * ------------------------------------------------------------------------
  */
 
@@ -44,10 +45,16 @@ class MachineCatalog final : public contracts::runtime::MachineFactory {
                           std::shared_ptr<contracts::hardware::FloppyActivity> floppyActivity = nullptr)
       : printerOutput_(std::move(printerOutput)), floppyActivity_(std::move(floppyActivity)), devices_(std::move(devices)) {}
 
-  /** 磁带机：独立于主机的设备，目录里所有有磁带接口的主机都接到这一台；介质服务用同一台载入与播放磁带。 */
+  /**
+   * 磁带机：独立于主机的设备，目录里所有有磁带接口的主机都接到这一台；
+   * 介质服务用同一台载入与播放磁带。
+   */
   [[nodiscard]] std::shared_ptr<contracts::hardware::TapeControl> tapeControl() const { return tapeDeck_; }
 
-  /** 软驱 A：独立于主机的设备，盘片随时可以插入与取出（没有主机、没有通电也行）；学习机创建时接入它，盘片留在里面。 */
+  /**
+   * 软驱 A：独立于主机的设备，盘片随时可以插入与取出（没有主机、
+   * 没有通电也行）；学习机创建时接入它，盘片留在里面。
+   */
   [[nodiscard]] std::shared_ptr<contracts::hardware::FloppyDrive> floppyDrive() const { return floppyDrive_; }
 
   [[nodiscard]] std::unique_ptr<contracts::hardware::Machine> create(const std::string& host) const override;
@@ -63,4 +70,4 @@ class MachineCatalog final : public contracts::runtime::MachineFactory {
   std::shared_ptr<const contracts::hardware::HardwareCatalog> devices_;
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

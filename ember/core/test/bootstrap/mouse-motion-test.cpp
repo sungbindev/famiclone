@@ -73,4 +73,4 @@ TEST(MouseMotion, TheHostButtonBitsBecomeLeftRightAndMiddle) {
   EXPECT_TRUE(step.middle);
 }
 
-}  // namespace
+}  /* namespace */

@@ -30,4 +30,4 @@ std::unique_ptr<contracts::hardware::PortDevice> createMouseSubor24(
     const contracts::hardware::HardwareDevice& spec,
     const contracts::hardware::DeviceEnvironment& environment);
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

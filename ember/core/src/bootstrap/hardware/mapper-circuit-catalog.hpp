@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：mapper-circuit-catalog.hpp
- * 说明：组装根：电路目录的实现。登记主机里已有的 mapper 电路（mmc3、mmc2、mmc4），插件清单按类型名引用。
+ * 说明：组装根：电路目录的实现。登记主机里已有的 mapper 电路（mmc3、
+ *       mmc2、mmc4），插件清单按类型名引用。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-18
@@ -25,4 +26,4 @@ class StandardCircuitCatalog final : public contracts::hardware::CircuitCatalog 
   [[nodiscard]] std::unique_ptr<contracts::hardware::MapperCircuit> create(std::string_view type, contracts::hardware::IrqLine& irq, const contracts::hardware::CircuitOptions& options) const override;
 };
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

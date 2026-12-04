@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：pyramid.hpp
- * 说明：主机型号 pec9588（金字塔 PEC-9588 学习机）与 pec586（金字塔 PEC-586(686) 学习机，NTSC）的装配：
+ * 说明：主机型号 pec9588（金字塔 PEC-9588 学习机）
+ *       与 pec586（金字塔 PEC-586(686) 学习机，NTSC）的装配：
  *       2K 内部 RAM、2C02 PPU、2A03 APU、精灵 DMA、手柄口、键盘、磁带机、并口打印机、主板，
  *       以及 pec9588 的 5.25 英寸软驱。
  * 作者：sungbin
@@ -10,7 +11,8 @@
  * 备注：时钟与经典 FC 相同（主时钟 21.477272 MHz，CPU 12 分频、PPU 4 分频）；
  *       CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU、$4000-$4013 与 $4015 APU、
  *       $4014 精灵 DMA、$4016-$4017 手柄口与键盘（写 $4017 同时转给 APU 的帧计数器）、
- *       $4020-$FFFF 主板（见 pyramid-board.hpp）；PPU 总线：$0000-$3EFF 由主板译码，调色板在 PPU 内；
+ *       $4020-$FFFF 主板（见 pyramid-board.hpp）；
+ *       PPU 总线：$0000-$3EFF 由主板译码，调色板在 PPU 内；
  *       整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
  *       磁带机与软驱 A 是独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上磁带机；
  *       只有 pec9588 接软驱：软驱控制器 Disk2 经主板挂在 $5600-$56FF，pec586 没有软驱；
@@ -76,7 +78,8 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
   /**
    * @param model 主板型号。
    * @param rom 程序 ROM 的内容，大小必须是 512K（不含 iNES 文件头）。
-   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它；为空时主机自己带一台（测试用）。
+   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机通电时接上它；为空时主机自己带一台（测试用）。
    * @param printerOutput 打印机输出的页交给它，必须活到主机销毁；为空时并口不接打印机。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
    *        pec586 没有软驱，不用。
@@ -118,7 +121,7 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
   [[nodiscard]] unsigned floppyDriveCount() const override { return hasFloppy_ ? 1 : 0; }
   contracts::hardware::FloppyDrive* floppyDrive(unsigned index) override { return hasFloppy_ && index == 0 ? floppy_.get() : nullptr; }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::Ppu2c02& ppu() const { return ppu_; }
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
@@ -144,7 +147,7 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
     const PyramidBoard& board_;
   };
 
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -222,4 +225,4 @@ class PyramidMachine final : public contracts::hardware::Machine, private contra
   bool poweredOn_{false};
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：取值的写法同 DirectInput 的键码：普通键是第一套扫描码，带扩展前缀（$E0）的键是扫描码的低 7 位加 $80；
+ * 备注：取值的写法同 DirectInput 的键码：普通键是第一套扫描码，
+ *       带扩展前缀（$E0）的键是扫描码的低 7 位加 $80；
  *       低 7 位就是它与原键共用的扫描码（如上方向键 $C8 的低 7 位是小键盘 8 的 $48）；
  *       PrintScreen、Pause、两个 Windows 键与菜单键发的是特别的序列，只在完整的键集里。
  * ------------------------------------------------------------------------
@@ -82,4 +83,4 @@ constexpr std::optional<std::uint8_t> dikScanCode(std::string_view code, KeySet 
   return std::nullopt;
 }
 
-}  // namespace ember::shared::keyboard
+}  /* namespace ember::shared::keyboard */

@@ -89,7 +89,8 @@ constexpr std::optional<std::uint8_t> decodeFrame(std::uint16_t bits) {
 }
 
 /**
- * 组装鼠标的三字节数据包：第 1 个字节是按键位加两个位移的符号位与溢出位，后两个字节是两个位移的低 8 位。
+ * 组装鼠标的三字节数据包：第 1 个字节是按键位加两个位移的符号位与溢出位，
+ * 后两个字节是两个位移的低 8 位。
  * 位移超出 -256 到 255 时置溢出位，该位移按 0 发送（符号位仍按原值）。
  *
  * @param flags 第 1 个字节里由设备决定的位（按键位与恒为 1 的位）。
@@ -112,4 +113,4 @@ constexpr std::array<std::uint8_t, 3> movementPacket(std::uint8_t flags, int fir
   return {head, static_cast<std::uint8_t>(first), static_cast<std::uint8_t>(second)};
 }
 
-}  // namespace ember::shared::ps2
+}  /* namespace ember::shared::ps2 */

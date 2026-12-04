@@ -32,4 +32,4 @@ std::unique_ptr<contracts::hardware::CartridgeDevice> createKeyboardBung(
     const contracts::hardware::HardwareDevice& spec,
     const contracts::hardware::DeviceEnvironment& environment);
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

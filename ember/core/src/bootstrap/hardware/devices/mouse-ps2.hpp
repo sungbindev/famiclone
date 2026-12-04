@@ -6,7 +6,8 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
  * 备注：选项 xFirst（布尔，默认 false）：包里先放横向位移再放纵向位移；
- *       接线与协议见 logic/hardware/mouse-ps2/mouse-ps2.hpp；线为低时位 0 驱动为 1，其余时候不驱动。
+ *       接线与协议见 logic/hardware/mouse-ps2/mouse-ps2.hpp；
+ *       线为低时位 0 驱动为 1，其余时候不驱动。
  * ------------------------------------------------------------------------
  */
 
@@ -29,4 +30,4 @@ std::unique_ptr<contracts::hardware::PortDevice> createMousePs2(
     const contracts::hardware::HardwareDevice& spec,
     const contracts::hardware::DeviceEnvironment& environment);
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

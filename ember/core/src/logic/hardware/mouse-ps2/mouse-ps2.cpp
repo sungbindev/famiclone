@@ -52,7 +52,7 @@ constexpr std::uint8_t OUT_DATA = 0x01;
 /** 上电时主机不动线：放开数据线，电平为高。 */
 constexpr std::uint8_t OUT_IDLE = OUT_SELECT_DATA | OUT_DATA;
 
-}  // namespace
+}  /* namespace */
 
 /** 总线回到空闲，位移、回应、按键全部清空。 */
 void MousePs2::reset() {
@@ -268,4 +268,4 @@ bool MousePs2::read(std::uint64_t now) {
   return (out_ & OUT_SELECT_DATA) != 0 ? (isMouseHoldingDataLow(now) || hostHoldsDataLow()) : isClockLow(now);
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

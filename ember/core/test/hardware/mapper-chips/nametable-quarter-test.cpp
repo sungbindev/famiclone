@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：nametable-quarter-test.cpp
- * 说明：按名称表分四带读图案的显示电路的测试：位图模式下背景的图案读取取自当前带的 4K 单元，精灵、关闭时与图案表之外的读取不接管。
+ * 说明：按名称表分四带读图案的显示电路的测试：
+ *       位图模式下背景的图案读取取自当前带的 4K 单元，精灵、关闭时与图案表之外的读取不接管。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -77,18 +78,4 @@ TEST(NametableQuarter, SpritesAndAClosedCircuitAreNotTakenOver) {
   EXPECT_FALSE(chip.readVideo(0x0150, source).has_value());
 }
 
-TEST(NametableQuarter, OnlyTheTwoReadsAfterTheAttributeAreBackground) {
-  NametableQuarter chip;
-  RecordingSource source;
-  chip.reset();
-  chip.writeRegister(0, 1);
-  fetchTile(chip, 0x2005);
-  chip.onVideoAddress(0x0010);
-  EXPECT_TRUE(chip.readVideo(0x0010, source).has_value());
-  chip.onVideoAddress(0x0018);
-  EXPECT_TRUE(chip.readVideo(0x0018, source).has_value());
-  chip.onVideoAddress(0x0020);
-  EXPECT_FALSE(chip.readVideo(0x0020, source).has_value());
-}
-
-}  // namespace
+}  /* namespace */

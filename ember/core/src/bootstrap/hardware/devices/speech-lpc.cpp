@@ -33,6 +33,7 @@ logic::hardware::SpeechLpc::Variant speechVariant(const std::string& name) {
   if (name == "subor") return Variant::Subor;
   if (name == "bbg") return Variant::Bbg;
   if (name == "bung") return Variant::Bung;
+  if (name == "lingtong") return Variant::Lingtong;
   return Variant::Yuxing;
 }
 
@@ -84,15 +85,15 @@ class SpeechDevice final : public hw::CartridgeDevice {
   logic::hardware::SpeechLpc& speech_;
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 先核对选项，再核对路由里读写的寄存器名。 */
 std::string checkSpeechLpc(const hw::HardwareDevice& spec) {
   if (const std::string problem = checkOptionNames(spec, {"variant"}); !problem.empty()) return problem;
   if (const std::string problem = checkOptionType<std::string>(spec, "variant", "文字"); !problem.empty()) return problem;
   const std::string variant = option<std::string>(spec, "variant", "yuxing");
-  if (variant != "subor" && variant != "bbg" && variant != "yuxing" && variant != "bung") {
-    return "选项 variant 只能是 subor、bbg、yuxing、bung";
+  if (variant != "subor" && variant != "bbg" && variant != "yuxing" && variant != "bung" && variant != "lingtong") {
+    return "选项 variant 只能是 subor、bbg、yuxing、bung、lingtong";
   }
   return checkRouteRegisters(spec, {"status", "ready"}, {"data", "nibble", "pe", "scrambled", "reset"});
 }
@@ -103,4 +104,4 @@ std::unique_ptr<hw::CartridgeDevice> createSpeechLpc(const hw::HardwareDevice& s
   return std::make_unique<SpeechDevice>(spec, environment);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

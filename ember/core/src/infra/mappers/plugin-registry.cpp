@@ -5,9 +5,11 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：安装检查按 docs/03 第 7 节：包结构与大小、清单符合规范、apiVersion 受支持、host 里至少有一个存在的主机型号、
+ * 备注：安装检查按 docs/03 第 7 节：包结构与大小、清单符合规范、
+ *       apiVersion 受支持、host 里至少有一个存在的主机型号、
  *       main.js 能加载并导出声明的函数（用空卡带试创建一次）。
- *       插件包来自外部：用户目录里的文件名只由插件标识生成（小写字母、数字与 -），不会写到目录之外。
+ *       插件包来自外部：用户目录里的文件名只由插件标识生成（小写字母、
+ *       数字与 -），不会写到目录之外。
  * ------------------------------------------------------------------------
  */
 
@@ -45,8 +47,8 @@ class NullIrqOutput final : public contracts::hardware::IrqOutput {
   void set(bool) override {}
 };
 
-/** 试创建卡带时用的空手柄口：有两个口，设置的按键直接丢弃。 */
-class NullPadSink final : public contracts::hardware::CartridgeHost {
+/** 试创建卡带时用的空主机：有两个手柄口，设置的按键直接丢弃。 */
+class NullCartridgeHost final : public contracts::hardware::CartridgeHost {
  public:
   [[nodiscard]] unsigned padPortCount() const override { return 2; }
   void setButtons(unsigned, std::uint8_t) override {}
@@ -124,7 +126,7 @@ void checkDeclaredHardware(const Manifest& manifest, const hw::HardwareCatalog* 
   for (const auto& [name, profile] : manifest.profiles) checkOne(profile, "profiles." + name);
 }
 
-}  // namespace
+}  /* namespace */
 
 PluginRegistry::PluginRegistry(PluginRegistryOptions options) : options_(std::move(options)) {
   loadDisabled();
@@ -133,7 +135,7 @@ PluginRegistry::PluginRegistry(PluginRegistryOptions options) : options_(std::mo
   scanDevelopmentDirectory(entries_);
 }
 
-// ---------------------------------------------------------------- 检查与读取
+/* ---------------------------------------------------------------- 检查与读取 */
 
 std::shared_ptr<const LoadedPlugin> PluginRegistry::checkPackage(std::span<const std::uint8_t> bytes) const { return checkContents(readEmapPackage(bytes)); }
 
@@ -154,10 +156,10 @@ std::shared_ptr<const LoadedPlugin> PluginRegistry::checkContents(const EmapPack
     throw shared::CoreError(api::ERROR_HOST_UNKNOWN, "插件 " + manifest.id + " 要求的主机型号 " + join(manifest.host) + " 都不存在；程序支持的型号：" + join(available));
   }
 
-  // 用空卡带试创建一次：检查脚本能加载并导出了清单声明的函数。
+  /* 用空卡带试创建一次：检查脚本能加载并导出了清单声明的函数。 */
   checkDeclaredHardware(manifest, options_.devices.get());
   NullIrqOutput irq;
-  NullPadSink pads;
+  NullCartridgeHost pads;
   const MapperChip probe(plugin, api::CartridgeImage{}, irq, pads, options_.limits, options_.circuits.get());
   return plugin;
 }
@@ -240,7 +242,7 @@ std::vector<PluginRegistry::Entry> PluginRegistry::effectiveEntriesLocked() cons
       best.emplace(id, entry);
       continue;
     }
-    // 开发目录里的插件优先，不比版本。
+    /* 开发目录里的插件优先，不比版本。 */
     const bool candidateDevelopment = entry.source == PluginSource::Development;
     if (candidateDevelopment != (found->second.source == PluginSource::Development)) {
       if (candidateDevelopment) found->second = entry;
@@ -262,7 +264,7 @@ std::optional<PluginRegistry::Entry> PluginRegistry::findEffectiveLocked(const s
   return std::nullopt;
 }
 
-// ---------------------------------------------------------------- MapperService
+/* ---------------------------------------------------------------- MapperService */
 
 api::MappersListResult PluginRegistry::list() const {
   const std::lock_guard lock(mutex_);
@@ -362,7 +364,7 @@ api::MappersReloadResult PluginRegistry::reload() {
   api::MappersReloadResult result;
   {
     const std::lock_guard lock(mutex_);
-    // 没有用户目录时，用户安装的插件只在内存里，重新读取时保留。
+    /* 没有用户目录时，用户安装的插件只在内存里，重新读取时保留。 */
     if (options_.userDirectory.empty()) {
       for (const Entry& entry : entries_) {
         if (entry.source == PluginSource::User) fresh.push_back(entry);
@@ -376,7 +378,7 @@ api::MappersReloadResult PluginRegistry::reload() {
   return result;
 }
 
-// ---------------------------------------------------------------- MapperFactory
+/* ---------------------------------------------------------------- MapperFactory */
 
 api::MapperMatch PluginRegistry::match(const api::CartridgeDescription& description) const {
   struct Candidate {
@@ -437,4 +439,4 @@ std::unique_ptr<api::MapperCartridge> PluginRegistry::create(const api::MapperMa
   return std::make_unique<MapperChip>(std::move(plugin), image, irq, pads, options_.limits, options_.circuits.get(), &match.hardware);
 }
 
-}  // namespace ember::infra::mappers
+}  /* namespace ember::infra::mappers */

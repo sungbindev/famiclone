@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：floppy-bay.hpp
- * 说明：组装根：软驱接入口的实现，把主机持有的软驱驱动器与软驱活动通知包装成设备目录用的 FloppyBay。
+ * 说明：组装根：软驱接入口的实现，
+ *       把主机持有的软驱驱动器与软驱活动通知包装成设备目录用的 FloppyBay。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -43,4 +44,4 @@ class StandardFloppyBay final : public contracts::hardware::FloppyBay {
   contracts::hardware::FloppyActivity* activity_;
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

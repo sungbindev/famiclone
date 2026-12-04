@@ -65,4 +65,4 @@ inline void noteConnection(const contracts::hardware::MouseInput& input, bool& c
   }
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

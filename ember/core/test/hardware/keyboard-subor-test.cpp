@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：keyboard-subor-test.cpp
- * 说明：小霸王式半边矩阵键盘的测试：扫描控制、矩阵的位置与半边、两张键位表、几种接线方式、复位与全部松开。
+ * 说明：小霸王式半边矩阵键盘的测试：扫描控制、
+ *       矩阵的位置与半边、两张键位表、几种接线方式、复位与全部松开。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-17
@@ -124,13 +125,17 @@ TEST(KeyboardSubor, TheSpaceBarIsWiredToPositionNineAndPositionThirteen) {
   EXPECT_EQ(readAt(keyboard, 9, false), RELEASED);
 }
 
-TEST(KeyboardSubor, BothShiftKeysAreTheSameKeyAndUnknownKeysAreRejected) {
+TEST(KeyboardSubor, BothShiftKeysAreTheSameKey) {
   KeyboardSubor keyboard;
   EXPECT_TRUE(keyboard.setKey("ShiftLeft", true));
   EXPECT_EQ(readAt(keyboard, 8, false), 0x0E);
   keyboard.setKey("ShiftLeft", false);
   EXPECT_TRUE(keyboard.setKey("ShiftRight", true));
   EXPECT_EQ(readAt(keyboard, 8, false), 0x0E);
+}
+
+TEST(KeyboardSubor, UnknownKeysAreRejected) {
+  KeyboardSubor keyboard;
   EXPECT_FALSE(keyboard.setKey("F13", true));
   EXPECT_FALSE(keyboard.setKey("", true));
 }
@@ -218,4 +223,4 @@ TEST(KeyboardSubor, BbgModifiersStayDownUntilBothSidesAreReleased) {
   EXPECT_EQ(readAt(keyboard, 8, false), RELEASED);
 }
 
-}  // namespace
+}  /* namespace */

@@ -66,7 +66,7 @@ TEST(DramPowerUp, FillsDeterministicallyAndChainsStateAcrossBlocks) {
   std::vector<std::uint8_t> second(64, 0);
   const std::uint32_t state = ember::bootstrap::fillDramPowerUp(first, 0x12345678);
   ember::bootstrap::fillDramPowerUp(second, state);
-  // 同样种子同样内容（可重复），不同块内容不同
+  /* 同样种子同样内容（可重复），不同块内容不同 */
   std::vector<std::uint8_t> again(64, 0);
   ember::bootstrap::fillDramPowerUp(again, 0x12345678);
   EXPECT_EQ(first, again);
@@ -85,7 +85,7 @@ class RecordingActivity final : public hw::FloppyActivity {
 
 TEST(FloppyActivityRelay, DropsBeforeBindAndForwardsAfter) {
   FloppyActivityRelay relay;
-  relay.motorChanged(0, true);  // 还没绑定：丢弃，不崩
+  relay.motorChanged(0, true);  /* 还没绑定：丢弃，不崩 */
   auto target = std::make_shared<RecordingActivity>();
   relay.bind(target);
   relay.motorChanged(1, false);
@@ -93,7 +93,7 @@ TEST(FloppyActivityRelay, DropsBeforeBindAndForwardsAfter) {
   EXPECT_EQ(target->events[0].first, 1U);
   EXPECT_FALSE(target->events[0].second);
   relay.bind(nullptr);
-  relay.motorChanged(0, true);  // 解绑后丢弃
+  relay.motorChanged(0, true);  /* 解绑后丢弃 */
   EXPECT_EQ(target->events.size(), 1U);
 }
 
@@ -112,7 +112,7 @@ TEST(PrinterOutputRelay, DropsBeforeBindAndForwardsAfter) {
   page.width = 8;
   page.height = 1;
   page.rows = {0xFF};
-  relay.outputPage(page);  // 还没绑定：丢弃
+  relay.outputPage(page);  /* 还没绑定：丢弃 */
   auto target = std::make_shared<RecordingPrinter>();
   relay.bind(target);
   relay.outputPage(page);
@@ -135,12 +135,12 @@ TEST(VoiceMixer, MixesLevelChangesIntoSamplesOverTime) {
   mixer.note(300, -0.5);
   std::vector<float> samples(4, 0.0F);
   mixer.mixInto(samples, 400);
-  // 4 个采样均匀分布在 (0,400]：时刻 100、200、300、400；100 起 0.5，300 起 -0.5
+  /* 4 个采样均匀分布在 (0,400]：时刻 100、200、300、400；100 起 0.5，300 起 -0.5 */
   EXPECT_FLOAT_EQ(samples[0], 0.5F);
   EXPECT_FLOAT_EQ(samples[1], 0.5F);
   EXPECT_FLOAT_EQ(samples[2], -0.5F);
   EXPECT_FLOAT_EQ(samples[3], -0.5F);
-  // 再混一段：电平保持 -0.5
+  /* 再混一段：电平保持 -0.5 */
   std::vector<float> more(2, 0.0F);
   mixer.mixInto(more, 600);
   EXPECT_FLOAT_EQ(more[0], -0.5F);
@@ -171,20 +171,20 @@ TEST(FdcPortBridge, MapsPcPortsAndKeepsDebugReadsSideEffectFree) {
   fdc.reset(true);
   FdcPortBridge bridge(fdc);
   EXPECT_FALSE(bridge.irqRaised());
-  // 没有定义的端口与调试读的 DMA 数据口、盘片更换位读不到内容
+  /* 没有定义的端口与调试读的 DMA 数据口、盘片更换位读不到内容 */
   EXPECT_FALSE(bridge.readPcPort(6, true).has_value());
   EXPECT_FALSE(bridge.readPcPort(0, false).has_value());
   EXPECT_FALSE(bridge.readPcPort(1, false).has_value());
   EXPECT_FALSE(bridge.readPcPort(7, false).has_value());
-  // 端口 2 读出数据请求位，端口 3 调试读出中断标志位
+  /* 端口 2 读出数据请求位，端口 3 调试读出中断标志位 */
   EXPECT_EQ(bridge.readPcPort(2, true).value(), 0x00);
   EXPECT_EQ(bridge.readPcPort(3, false).value(), 0x00);
-  // 端口 4 写位 6 是复位脚：拉低复位后主状态就绪
+  /* 端口 4 写位 6 是复位脚：拉低复位后主状态就绪 */
   bridge.writePcPort(4, 0x00);
   EXPECT_NE(bridge.readPcPort(4, true).value() & 0x80, 0);
-  // 寄存器号表直接转给控制器
+  /* 寄存器号表直接转给控制器 */
   bridge.writeRegister(2, 0x1C);
   EXPECT_EQ(bridge.readRegister(4, true) & 0x80, 0x80);
 }
 
-}  // namespace
+}  /* namespace */

@@ -93,7 +93,7 @@ class KeyboardBung final : public contracts::hardware::EventListener {
   /** 中断请求变化时调用，参数是新的请求状态。 */
   std::function<void(bool)> requestChanged;
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] std::size_t queued() const { return sendQueue_.size(); }
   [[nodiscard]] std::uint8_t state() const { return state_; }
   [[nodiscard]] std::uint8_t control() const { return control_; }
@@ -161,4 +161,4 @@ class KeyboardBung final : public contracts::hardware::EventListener {
   std::array<std::uint32_t, 256> holdTime_{};
 };
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

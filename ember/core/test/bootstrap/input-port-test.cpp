@@ -224,7 +224,9 @@ TEST(KeyboardLines, TheFamilyKeyboardOnlyAnswersOnceConnectedAndSharesTheEnableB
 
   bench.connectKeyboard();
   bench.port.write(0x4016, 0x05);
-  /* 选列线每由高变低一次，行加 1：走到第 6 行（A S W F2 | 3 E Z X），当前是列 0，A 在 $4017 位 4。 */
+  /*
+   * 选列线每由高变低一次，行加 1：走到第 6 行（A S W F2 | 3 E Z X），当前是列 0，A 在 $4017 位 4。
+   */
   for (unsigned row = 0; row < 6; ++row) {
     bench.port.write(0x4016, 0x06);
     bench.port.write(0x4016, 0x04);

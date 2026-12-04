@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：mappers.cpp
- * 说明：mapper 插件模块的登记：创建插件登记（预装目录、用户插件目录、主机型号目录），登记 mappers.* 请求，并把插件管理与卡带工厂提供给其他模块。
+ * 说明：mapper 插件模块的登记：创建插件登记（预装目录、用户插件目录、
+ *       主机型号目录），登记 mappers.* 请求，并把插件管理与卡带工厂提供给其他模块。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
@@ -59,7 +60,7 @@ void registerMappers(ModuleRegistry& registry) {
   options.errors = registry.errors;
   options.events = registry.events;
   auto plugins = std::make_shared<infra::mappers::PluginRegistry>(std::move(options));
-  // 开发目录改了就重新读取。
+  /* 开发目录改了就重新读取。 */
   preferences->subscribe([plugins](const std::string& id, const api::SettingValue&) {
     if (id == contracts::mappers::SETTING_DEVELOPMENT_DIRECTORY) plugins->reload();
   });
@@ -68,4 +69,4 @@ void registerMappers(ModuleRegistry& registry) {
   requests::mappers::addMapperRequests(registry.requests, plugins);
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

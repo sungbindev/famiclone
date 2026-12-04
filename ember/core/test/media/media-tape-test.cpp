@@ -1,11 +1,14 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：media-tape-test.cpp
- * 说明：介质服务里磁带机的测试：没有主机与没有磁带接口时磁带照样可以载入与取出、播放与录音需要通电的主机、载入、播放、停止、取出的状态与错误码、播放时不能载入但可以取出、录音停止后文件自动成为磁带、断电与换卡带后磁带留在里面、media.changed 事件。
+ * 说明：介质服务里磁带机的测试：没有主机与没有磁带接口时磁带照样可以载入与取出、
+ *       播放与录音需要通电的主机、载入、播放、停止、取出的状态与错误码、播放时不能载入但可以取出、
+ *       录音停止后文件自动成为磁带、断电与换卡带后磁带留在里面、media.changed 事件。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-16
- * 备注：用真实的运行服务与 fc 主机（真实的 nrom 插件装配的空转卡带）、内存里的磁带存取替身；还有用真实的 FFmpeg 库解码的端到端用例。
+ * 备注：用真实的运行服务与 fc 主机（真实的 nrom 插件装配的空转卡带）、
+ *       内存里的磁带存取替身；还有用真实的 FFmpeg 库解码的端到端用例。
  * ------------------------------------------------------------------------
  */
 
@@ -99,7 +102,7 @@ class FakeTapeStore final : public api::TapeStore {
     const auto found = tapes.find(path);
     if (found == tapes.end()) throw ember::shared::CoreError(api::ERROR_FILE_NOT_FOUND, "找不到文件：" + path);
     overwriteStarts.push_back(startSeconds);
-    // 录完后把原磁带的前后内容和新录的内容（每个采样占 3 帧）接起来
+    /* 录完后把原磁带的前后内容和新录的内容（每个采样占 3 帧）接起来 */
     struct Sink final : hw::TapeSink {
       Sink(const FakeTapeStore* owner, std::string target, std::size_t start) : store(owner), path(std::move(target)), startFrame(start) {}
       void write(const std::int16_t* data, std::size_t count) override { samples.insert(samples.end(), data, data + count); }
@@ -455,9 +458,9 @@ TEST(MediaTape, TheTimelineFindsTheBlanksOnTheDataLineAndKeepsShortGaps) {
   TapeRig rig;
   std::vector<std::pair<std::int16_t, std::int16_t>> frames;
   appendRun(frames, 1.0, 20000);
-  appendRun(frames, 0.3, 0);  // 不到 0.5 秒的间隔不算空白
+  appendRun(frames, 0.3, 0);  /* 不到 0.5 秒的间隔不算空白 */
   appendRun(frames, 1.0, -20000);
-  appendRun(frames, 1.0, 100);  // 低于满幅 3% 算静音
+  appendRun(frames, 1.0, 100);  /* 低于满幅 3% 算静音 */
   appendRun(frames, 0.5, 20000);
   dynamic_cast<FakeTapeStore&>(*rig.store).tapes["data.wav"] = frames;
   const auto loaded = rig.manager->tapeLoad(loadParams("data.wav")).status;
@@ -543,7 +546,7 @@ TEST(MediaTape, AFileThatCannotBeReadAgainMakesTheTimelineFail) {
   EXPECT_TRUE(failing.manager->tapeStatus().status.loaded) << "分析失败不影响磁带本身";
 }
 
-// ---------------------------------------------------------------- 真实的 FFmpeg 库端到端
+/* ---------------------------------------------------------------- 真实的 FFmpeg 库端到端 */
 
 /** 在临时目录里写一个 8 kHz 单声道 16 位的 WAV：前半秒低电平，后半秒高电平。 */
 std::string writeSquareWav(const ember::test::TempDir& dir) {
@@ -631,4 +634,4 @@ TEST(MediaTape, RealWavSinkWritesAValidWavFile) {
   EXPECT_EQ(static_cast<std::uint8_t>(bytes[47]), 0xFF) << "-2 的高字节";
 }
 
-}  // namespace
+}  /* namespace */

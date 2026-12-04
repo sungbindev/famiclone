@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -97,7 +98,7 @@ std::uint32_t resolveRamSize(const std::optional<HeaderSize>& header, std::uint3
   return fixedSize;
 }
 
-}  // namespace
+}  /* namespace */
 
 MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, hw::IrqOutput& irq, hw::CartridgeHost& pads, ScriptLimits limits,
                        const contracts::hardware::CircuitCatalog* circuitCatalog, const contracts::hardware::CartridgeHardware* declared)
@@ -115,7 +116,7 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
   const Manifest& manifest = plugin_->manifest;
   scriptIrq_ = mixer_.addSource();
 
-  // 存储区：rom 从文件复制，来源为空且有后备时改用后备的 RAM；ram 清零。
+  /* 存储区：rom 从文件复制，来源为空且有后备时改用后备的 RAM；ram 清零。 */
   ScriptLayout layout;
   layout.headerJson = headerJson(image.description);
   layout.padPorts = padMasks_.size();
@@ -123,7 +124,7 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
   for (const StorageDecl& decl : manifest.storage) {
     std::unique_ptr<StorageBlock> block;
     if (decl.ram) {
-      // prgAny 优先用存档 RAM（带电池），所以这种存储区是否带电池由头里的存档 RAM 决定。
+      /* prgAny 优先用存档 RAM（带电池），所以这种存储区是否带电池由头里的存档 RAM 决定。 */
       const bool battery = decl.header && decl.header->field == HeaderRam::PrgAny ? resolveRamSize(HeaderSize{HeaderRam::PrgNvram, decl.header->defaultSize}, 0, image.description) != 0 : decl.battery;
       block = std::make_unique<StorageBlock>(hw::StorageKind::Ram, std::vector<std::uint8_t>(resolveRamSize(decl.header, decl.size, image.description), 0), battery);
     } else {
@@ -139,7 +140,7 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     layout.storages.push_back(decl.id);
   }
 
-  // 窗口与译码表。
+  /* 窗口与译码表。 */
   for (std::size_t index = 0; index < manifest.windows.size(); ++index) {
     const WindowDecl& decl = manifest.windows[index];
     const auto storageIndex = [&](const std::string& id) {
@@ -170,7 +171,10 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     }
   }
 
-  // 清单 hardware 声明的设备由主机创建并持有，这里按标识取用；卡带地址范围内的设备把它的地址范围登记到译码表。
+  /*
+   * 清单 hardware 声明的设备由主机创建并持有，这里按标识取用；
+   * 卡带地址范围内的设备把它的地址范围登记到译码表。
+   */
   if (declared != nullptr) {
     const auto attach = [&](const hw::HardwareDevice& spec) -> hw::CartridgeDevice& {
       hw::CartridgeDevice* device = pads.cartridgeDevice(spec.id);
@@ -190,7 +194,7 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     }
   }
 
-  // 状态与名称表。
+  /* 状态与名称表。 */
   for (const StateDecl& decl : manifest.state) {
     layout.states.push_back(decl.name);
     stateValues_.push_back(0);
@@ -201,7 +205,7 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
   busConflict_ = manifest.busConflict;
   for (Window& window : windows_) applyInitial(window);
 
-  // 清单声明的寄存器、查表与磁带计时：把状态名、窗口标识、表标识解析成下标，访问时不再查名字。
+  /* 清单声明的寄存器、查表与磁带计时：把状态名、窗口标识、表标识解析成下标，访问时不再查名字。 */
   const auto stateIndex = [&](const std::string& name) {
     return static_cast<std::size_t>(std::find_if(manifest.state.begin(), manifest.state.end(), [&](const StateDecl& item) { return item.name == name; }) - manifest.state.begin());
   };
@@ -243,7 +247,7 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     timerTicks_ = stateIndex(manifest.tape->timer->ticks);
   }
 
-  // 电路：按类型在目录里创建，接线里的窗口标识解析成下标。
+  /* 电路：按类型在目录里创建，接线里的窗口标识解析成下标。 */
   for (const CircuitDecl& decl : manifest.circuits) {
     if (circuitCatalog == nullptr || !circuitCatalog->knows(decl.type)) throw shared::CoreError(mapper_error::ERROR_INVALID_PACKAGE, "插件 " + manifest.id + " 引用了主机里没有的电路：" + decl.type);
     CircuitSlot slot;
@@ -268,7 +272,10 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
     layout.settings.push_back(ScriptSetting{setting.key, setting.kind == SettingKind::Switch, setting.switchDefault, setting.textDefault});
   }
 
-  // 脚本：清单里有要回调脚本的寄存器或要脚本计算的查表时必须有脚本并导出对应的函数；只有声明式寄存器的卡带可以没有脚本。
+  /*
+   * 脚本：清单里有要回调脚本的寄存器或要脚本计算的查表时必须有脚本并导出对应的函数；
+   * 只有声明式寄存器的卡带可以没有脚本。
+   */
   const bool needsScript = manifest.needsReadHandler() || manifest.needsWriteHandler() || manifest.needsTables();
   if (!plugin_->script.empty() || needsScript) {
     if (plugin_->script.empty()) throw shared::CoreError(mapper_error::ERROR_INVALID_PACKAGE, "插件 " + manifest.id + " 声明了要回调脚本的寄存器或查表，但包里没有 main.js");
@@ -280,12 +287,15 @@ MapperChip::MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contrac
       if (!script_->hasTable(table.id)) throw shared::CoreError(mapper_error::ERROR_INVALID_PACKAGE, "插件 " + manifest.id + " 声明了查表 " + table.id + "，但 main.js 没有导出 tables." + table.id);
     }
   }
-  // 磁带数据线的翻转在翻转的时刻通知卡带（清单声明的边沿计时与脚本的 onTapeEdge）；主机没有磁带机时不挂。
+  /*
+   * 磁带数据线的翻转在翻转的时刻通知卡带（清单声明的边沿计时与脚本的 onTapeEdge）；
+   * 主机没有磁带机时不挂。
+   */
   if (tape_ != nullptr && (timerSamples_.has_value() || (script_ != nullptr && script_->hasTapeEdge()))) {
     tapeListening_ = true;
     tape_->setEdgeListener([this](bool level, std::uint32_t samples) { onTapeEdge(level, samples); });
   }
-  // 设备的事件（中断、数据请求）在发生时回调脚本的 onDevice。
+  /* 设备的事件（中断、数据请求）在发生时回调脚本的 onDevice。 */
   if (script_ != nullptr && script_->hasDevice() && !declaredDevices_.empty()) {
     deviceListening_ = true;
     for (std::size_t index = 0; index < declaredDevices_.size(); ++index) {
@@ -368,7 +378,7 @@ void MapperChip::applyDeclaredReset() {
 void MapperChip::input(const hw::InputEvent& event) {
   if (script_ == nullptr) return;
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
-    // 物理键的状态先更新，脚本里 ctx.keys.isDown 读到的就是这次事件之后的状态。
+    /* 物理键的状态先更新，脚本里 ctx.keys.isDown 读到的就是这次事件之后的状态。 */
     if (key->down) heldKeys_.insert(key->code);
     else heldKeys_.erase(key->code);
     if (script_->hasKey()) runScript([&] { script_->key(*key); });
@@ -414,14 +424,14 @@ std::optional<std::uint32_t> MapperChip::state(std::string_view name) const {
   return stateValues_[static_cast<std::size_t>(found - decls.begin())];
 }
 
-// ---------------------------------------------------------------- 总线访问
+/* ---------------------------------------------------------------- 总线访问 */
 
 hw::BusRead MapperChip::Side::read(std::uint16_t address) { return owner_.readBus(ppu_, address); }
 
 hw::BusRead MapperChip::Side::peek(std::uint16_t address) { return owner_.peekBus(ppu_, address); }
 
 std::uint32_t MapperChip::randomBelow(std::uint32_t max) {
-  // xorshift32：同样的上电得到同样的序列。
+  /* xorshift32：同样的上电得到同样的序列。 */
   randomState_ ^= randomState_ << 13;
   randomState_ ^= randomState_ >> 17;
   randomState_ ^= randomState_ << 5;
@@ -429,7 +439,7 @@ std::uint32_t MapperChip::randomBelow(std::uint32_t max) {
 }
 
 std::optional<std::uint8_t> MapperChip::cpuPeek(std::uint16_t address) {
-  // 只看窗口，不经过寄存器：读寄存器的脚本需要读到寄存器下面的 ROM 或 RAM。
+  /* 只看窗口，不经过寄存器：读寄存器的脚本需要读到寄存器下面的 ROM 或 RAM。 */
   const Slot slot = cpuSlots_[address];
   if (slot.window < 0) return std::nullopt;
   const hw::BusRead result = readWindow(windows_[static_cast<std::size_t>(slot.window)], address);
@@ -446,7 +456,7 @@ hw::BusRead MapperChip::peekBus(bool ppu, std::uint16_t address) const {
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
   if (slot.bus >= 0) return readBusDevice(slot.bus, address, false);
   if (slot.readRegister) {
-    // 调试读不能有副作用：只有声明的固定值与状态可以直接给出，回调脚本的读不触发。
+    /* 调试读不能有副作用：只有声明的固定值与状态可以直接给出，回调脚本的读不触发。 */
     const ResolvedRegister& decl = registers_[static_cast<std::size_t>(slot.reg)];
     if (decl.readKind == ReadKind::Value) return hw::driveBus(decl.readValue);
     if (decl.readKind == ReadKind::State) return hw::driveBus(static_cast<std::uint8_t>(stateValues_[decl.readState]));
@@ -477,7 +487,7 @@ contracts::mappers::AddressInfo MapperChip::describeAddress(bool ppu, std::uint1
     return info;
   }
   const Slot slot = ppu ? ppuSlots_[address] : cpuSlots_[address];
-  // 读寄存器会回调脚本；只写的寄存器不影响读，所以它下面有窗口时仍给出窗口的译码。
+  /* 读寄存器会回调脚本；只写的寄存器不影响读，所以它下面有窗口时仍给出窗口的译码。 */
   if (slot.bus >= 0 || slot.readRegister || (slot.writeRegister && slot.window < 0)) {
     info.kind = Info::Kind::Register;
     return info;
@@ -501,7 +511,7 @@ contracts::mappers::AddressInfo MapperChip::describeAddress(bool ppu, std::uint1
 void MapperChip::Side::write(std::uint16_t address, std::uint8_t value) { owner_.writeBus(ppu_, address, value); }
 
 hw::BusRead MapperChip::readBus(bool ppu, std::uint16_t address) {
-  // 名称表地址只在四屏或 custom 映射到存储区时由卡带响应；图案表地址按窗口译码。
+  /* 名称表地址只在四屏或 custom 映射到存储区时由卡带响应；图案表地址按窗口译码。 */
   if (ppu && address >= PPU_SLOT_COUNT) return readOwnNametable(address);
   if (ppu) {
     if (const std::optional<std::uint8_t> value = readCircuitVideo(address)) return hw::driveBus(*value);
@@ -512,6 +522,7 @@ hw::BusRead MapperChip::readBus(bool ppu, std::uint16_t address) {
   return slot.window >= 0 ? readWindow(windows_[static_cast<std::size_t>(slot.window)], address) : hw::releaseBus();
 }
 
+/** 卡带地址范围内的设备的读：第一条匹配且有读寄存器的路由交给设备，没有匹配时不驱动数据线。 */
 hw::BusRead MapperChip::readBusDevice(std::int16_t index, std::uint16_t address, bool sideEffects) const {
   const BusSlot& slot = busSlots_[static_cast<std::size_t>(index)];
   for (const hw::RegisterRoute& route : slot.routes) {
@@ -520,6 +531,7 @@ hw::BusRead MapperChip::readBusDevice(std::int16_t index, std::uint16_t address,
   return hw::releaseBus();
 }
 
+/** 卡带地址范围内的设备的写：第一条匹配且有写寄存器的路由交给设备，没有匹配时丢弃。 */
 void MapperChip::writeBusDevice(std::int16_t index, std::uint16_t address, std::uint8_t value) const {
   const BusSlot& slot = busSlots_[static_cast<std::size_t>(index)];
   for (const hw::RegisterRoute& route : slot.routes) {
@@ -564,7 +576,9 @@ void MapperChip::writeBus(bool ppu, std::uint16_t address, std::uint8_t value) {
     return;
   }
   if (slot.writeRegister) {
-    // 总线冲突：CPU 写入的数据与 ROM 同时驱动数据线，结果是两者相与；该地址没有映射 ROM 时不相与。
+    /*
+     * 总线冲突：CPU 写入的数据与 ROM 同时驱动数据线，结果是两者相与；该地址没有映射 ROM 时不相与。
+     */
     if (busConflict_ && !ppu && slot.window >= 0) {
       const Window& window = windows_[static_cast<std::size_t>(slot.window)];
       if (window.mapped && window.storage->kind() == hw::StorageKind::Rom && window.storage->size() != 0) value &= readWindow(window, address).value;
@@ -619,7 +633,7 @@ std::optional<std::uint32_t> MapperChip::lookup(std::size_t tableNumber, std::ui
     index = (index << source.bits) | part;
   }
   if (table.known[index] != 0) return table.values[index];
-  // 第一次遇到这个索引：调脚本计算一次并缓存（脚本的 tables 函数必须是纯函数）。
+  /* 第一次遇到这个索引：调脚本计算一次并缓存（脚本的 tables 函数必须是纯函数）。 */
   std::optional<std::uint32_t> computed;
   if (!runScript([&] { computed = script_->table(table.id, std::span<const std::uint32_t>(parts.data(), table.sources.size())); }) || !computed) return std::nullopt;
   table.values[index] = *computed & table.valueMask;
@@ -632,7 +646,7 @@ void MapperChip::onTapeEdge(bool level, std::uint32_t samples) {
     const TapeTimerDecl& timer = *plugin_->manifest.tape->timer;
     stateSet(*timerSamples_, static_cast<std::uint32_t>(std::uint64_t{stateValues_[*timerSamples_]} + samples));
     if (!level) {
-      // 下降沿：把累加的采样数折成计时加进 ticks，清零采样数。
+      /* 下降沿：把累加的采样数折成计时加进 ticks，清零采样数。 */
       const std::uint64_t ticks = std::uint64_t{stateValues_[*timerSamples_]} * timer.scaleNumerator / timer.scaleDenominator;
       stateSet(timerTicks_, static_cast<std::uint32_t>(std::uint64_t{stateValues_[timerTicks_]} + ticks));
       stateSet(*timerSamples_, 0);
@@ -666,7 +680,7 @@ void MapperChip::applyInitial(Window& window) const {
   std::size_t bank = 0;
   if (window.initialKind == InitialKind::Last) bank = banks - 1;
   else if (window.initialKind == InitialKind::Bank) {
-    // 负数从末尾数（-1 是最后一个），不用取模，因为 bank 数不一定是 2 的幂。
+    /* 负数从末尾数（-1 是最后一个），不用取模，因为 bank 数不一定是 2 的幂。 */
     const auto count = static_cast<std::int64_t>(banks);
     bank = static_cast<std::size_t>(window.initialBank < 0 ? ((count + window.initialBank) % count + count) % count : window.initialBank % count);
   }
@@ -690,7 +704,7 @@ void MapperChip::powerCycle() {
   }
 }
 
-// ---------------------------------------------------------------- 宿主对象
+/* ---------------------------------------------------------------- 宿主对象 */
 
 void MapperChip::windowSetBank(std::size_t window, std::int64_t bank) {
   if (bank < 0) throw ScriptArgumentError("bank 不能为负数");
@@ -812,7 +826,7 @@ bool MapperChip::storageWrite(std::size_t storage, std::int64_t offset, std::uin
 
 void MapperChip::log(std::string_view message) {
   if (message.size() > MAX_LOG_BYTES) {
-    // 截断时退到 UTF-8 字符的边界，不留半个字符。
+    /* 截断时退到 UTF-8 字符的边界，不留半个字符。 */
     std::size_t end = MAX_LOG_BYTES;
     while (end > 0 && (static_cast<unsigned char>(message[end]) & 0xC0U) == 0x80U) --end;
     message = message.substr(0, end);
@@ -852,6 +866,7 @@ void MapperChip::tapeSetComparator(std::int16_t low, std::int16_t high, bool inv
   tape_->setComparator(hw::TapeComparator{low, high, invert});
 }
 
+/** 脚本的 ctx.device(id).read/peek：设备没有这个寄存器时换成脚本参数错误。 */
 std::uint8_t MapperChip::deviceRead(std::size_t device, std::string_view registerName, bool sideEffects) {
   try {
     return declaredDevices_.at(device)->readRegister(registerName, sideEffects);
@@ -860,6 +875,7 @@ std::uint8_t MapperChip::deviceRead(std::size_t device, std::string_view registe
   }
 }
 
+/** 脚本的 ctx.device(id).write：设备没有这个寄存器时换成脚本参数错误。 */
 void MapperChip::deviceWrite(std::size_t device, std::string_view registerName, std::uint8_t value) {
   try {
     declaredDevices_.at(device)->writeRegister(registerName, value);
@@ -868,6 +884,7 @@ void MapperChip::deviceWrite(std::size_t device, std::string_view registerName, 
   }
 }
 
+/** 脚本的 ctx.device(id).get：设备没有这项状态时换成脚本参数错误。 */
 std::uint32_t MapperChip::deviceGet(std::size_t device, std::string_view name) {
   try {
     return declaredDevices_.at(device)->state(name);
@@ -913,7 +930,7 @@ void MapperChip::cancelTimers() {
 void MapperChip::onEvent(hw::MasterTime, std::uint32_t tag) {
   if (tag >= timers_.size()) return;
   timers_[tag].event = hw::NO_EVENT;
-  // 名字先复制：脚本回调里可能登记新的计时，使 timers_ 变长而移动元素。
+  /* 名字先复制：脚本回调里可能登记新的计时，使 timers_ 变长而移动元素。 */
   const std::string name = timers_[tag].name;
   if (script_ != nullptr && script_->hasTimer()) runScript([&] { script_->timer(name); });
 }
@@ -982,7 +999,7 @@ void MapperChip::applyCircuitWire(const CircuitSlot& slot) {
     }
   }
   if (slot.ramWindow) {
-    // PRG RAM 保护位：位 7 为 0 时不响应，位 6 为 1 时只读。
+    /* PRG RAM 保护位：位 7 为 0 时不响应，位 6 为 1 时只读。 */
     if (const auto protect = circuitValue(slot, "ramProtect")) {
       Window& window = windows_.at(*slot.ramWindow);
       window.mapped = (*protect & 0x80U) != 0;
@@ -1002,4 +1019,4 @@ std::uint32_t MapperChip::circuitBank(std::size_t circuit, bool character, std::
   return circuits_.at(circuit).circuit->bank(character ? hw::BankSpace::Character : hw::BankSpace::Program, address);
 }
 
-}  // namespace ember::infra::mappers
+}  /* namespace ember::infra::mappers */

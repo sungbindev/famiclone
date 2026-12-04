@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -71,7 +72,7 @@ rt::CartridgeSummary makeSummary(const rt::CartridgeInsertion& insertion, const 
   return summary;
 }
 
-}  // namespace
+}  /* namespace */
 
 SimulationRuntime::SimulationRuntime(SimulationRuntimeOptions options) : options_(std::move(options)) {
   snapshot_.power = "off";
@@ -92,23 +93,23 @@ void SimulationRuntime::stop() {
     }
     wake_.notify_all();
     if (thread_.joinable()) thread_.join();
-    // 线程已结束：排队中的命令以取消完成，等待它们的调用方得到 core.unavailable。
+    /* 线程已结束：排队中的命令以取消完成，等待它们的调用方得到 core.unavailable。 */
     std::deque<Command> rest;
     {
       std::lock_guard lock(mutex_);
       rest.swap(commands_);
     }
     for (auto& command : rest) command(true);
-    // 正在进行的授权运行以 interrupted 结束，等待它的调用方才不会永远阻塞。
+    /* 正在进行的授权运行以 interrupted 结束，等待它的调用方才不会永远阻塞。 */
     finishRun("interrupted");
-    // 卡带先于主机销毁，卡槽先拔出卡带。
+    /* 卡带先于主机销毁，卡槽先拔出卡带。 */
     if (machine_ != nullptr) machine_->cartridgeSlot().eject();
     cartridge_.reset();
     machine_.reset();
   });
 }
 
-// ---------------------------------------------------------------- 命令队列
+/* ---------------------------------------------------------------- 命令队列 */
 
 void SimulationRuntime::post(Command command) {
   {
@@ -155,7 +156,10 @@ void SimulationRuntime::runPending(std::unique_lock<std::mutex>& lock) {
 }
 
 void SimulationRuntime::threadMain() {
-  // 帧节拍晚了会让声音缓冲被抽空，所以模拟线程启动时调用选项里的钩子（提高优先级），返回值持有到线程结束。
+  /*
+   * 帧节拍晚了会让声音缓冲被抽空，
+   * 所以模拟线程启动时调用选项里的钩子（提高优先级），返回值持有到线程结束。
+   */
   const std::shared_ptr<void> threadScope = options_.threadScope ? options_.threadScope() : nullptr;
   std::unique_lock lock(mutex_);
   Clock::time_point next = Clock::now();
@@ -175,9 +179,9 @@ void SimulationRuntime::threadMain() {
     if (run_.has_value() && run_->unit != rt::RunUnit::Frames) runQuotaChunk();
     else runFrame();
     lock.lock();
-    // 机型可以在运行中换制式（如邦谷的软盘游戏），帧节拍每帧按主机现在的帧率取。
+    /* 机型可以在运行中换制式（如邦谷的软盘游戏），帧节拍每帧按主机现在的帧率取。 */
     updateFramePeriod();
-    // 授权运行与不限速不等帧节拍，跑完一帧马上跑下一帧（命令在循环开头处理）。
+    /* 授权运行与不限速不等帧节拍，跑完一帧马上跑下一帧（命令在循环开头处理）。 */
     if (run_.has_value() || maxSpeed_) continue;
     if (framePeriod_.count() <= 0) continue;
     const auto period = framePeriod_ * 100 / speedPercent_;
@@ -186,7 +190,10 @@ void SimulationRuntime::threadMain() {
     if (now - next > period * MAX_LAG_FRAMES) {
       next = now;
     } else {
-      // 休眠中收到命令就处理，处理完接着睡到帧节拍；命令不能让下一帧提前开始，否则连续的输入（如鼠标移动）会让机器与声音加速。
+      /*
+       * 休眠中收到命令就处理，处理完接着睡到帧节拍；命令不能让下一帧提前开始，
+       * 否则连续的输入（如鼠标移动）会让机器与声音加速。
+       */
       while (!stopping_ && !resync_ && !run_.has_value() && !maxSpeed_ && running() && Clock::now() < next) {
         wake_.wait_until(lock, next, [this] { return stopping_ || !commands_.empty(); });
         runPending(lock);
@@ -195,7 +202,7 @@ void SimulationRuntime::threadMain() {
   }
 }
 
-// ---------------------------------------------------------------- 运行（模拟线程）
+/* ---------------------------------------------------------------- 运行（模拟线程） */
 
 bool SimulationRuntime::powered() const { return machine_ != nullptr && machine_->isPoweredOn(); }
 
@@ -207,11 +214,11 @@ rt::RuntimeState SimulationRuntime::state() const {
 }
 
 void SimulationRuntime::startMachine(bool resume) {
-  // 上电与硬复位会把帧号与周期数清零，正在进行的授权运行先结束。
+  /* 上电与硬复位会把帧号与周期数清零，正在进行的授权运行先结束。 */
   finishRun("interrupted");
   machine_->powerOn();
   cursorTracker_.reset();
-  // 上电与硬复位时清空声音缓冲，不让旧的采样接在新的后面。
+  /* 上电与硬复位时清空声音缓冲，不让旧的采样接在新的后面。 */
   if (options_.audio != nullptr) options_.audio->flush();
   frame_ = 0;
   failureReported_ = false;
@@ -229,7 +236,7 @@ bool SimulationRuntime::refreshMachineRom() {
   if (machine_ == nullptr || cartridge_ != nullptr || !machineRomSource_) return false;
   auto latest = machineRomSource_(host_);
   if (!latest || latest->rom == machineRom_) return false;
-  // 先装配好新的主机，失败时原主机不变。
+  /* 先装配好新的主机，失败时原主机不变。 */
   auto machine = options_.machines->createWithRom(host_, latest->rom, machineOptions_);
   finishRun("interrupted");
   machine_ = std::move(machine);
@@ -245,7 +252,7 @@ bool SimulationRuntime::refreshMachineRom() {
 void SimulationRuntime::pushAudio() {
   if (options_.audio == nullptr) return;
   machine_->takeAudio(audioBuffer_);
-  // 采样率与声音输出不同时不输出（目前所有主机型号都是 48000 赫兹，不会发生）。
+  /* 采样率与声音输出不同时不输出（目前所有主机型号都是 48000 赫兹，不会发生）。 */
   if (!audioBuffer_.empty() && machine_->audioSampleRate() == options_.audio->sampleRate()) options_.audio->write(audioBuffer_);
 }
 
@@ -256,7 +263,10 @@ void SimulationRuntime::updateFramePeriod() {
 
 void SimulationRuntime::syncAudio() {
   if (options_.audio == nullptr) return;
-  // 运行中才播放；暂停、断电、出错时淡出到静音，继续时清掉过时的采样再淡入；授权运行与不是 100% 的速度不播放。
+  /*
+   * 运行中才播放；暂停、断电、出错时淡出到静音，
+   * 继续时清掉过时的采样再淡入；授权运行与不是 100% 的速度不播放。
+   */
   const bool playing = running() && !run_.has_value() && normalSpeed();
   if (playing == audioPlaying_) return;
   audioPlaying_ = playing;
@@ -347,7 +357,10 @@ void SimulationRuntime::runFrame() {
   const hw::FrameBuffer picture = machine_->frame();
   if (picture.width > 0 && picture.height > 0) publishPicture(picture);
   if (!run_.has_value() && normalSpeed()) pushAudio();
-  /* 运行中机器的输入设备变了（学习机进入 FC 兼容模式后没有鼠标、设备占用或让出手柄口）：通知界面重新读取状态。 */
+  /*
+   * 运行中机器的输入设备变了（学习机进入 FC 兼容模式后没有鼠标、
+   * 设备占用或让出手柄口）：通知界面重新读取状态。
+   */
   refreshInputDevices();
   notifyObserver();
   const auto interval = frameEventInterval_.load(std::memory_order_relaxed);
@@ -399,7 +412,7 @@ void SimulationRuntime::finishRun(const char* stopped) {
   options_.events->publish(rt::RUNTIME_RUN_FINISHED_EVENT, nlohmann::json(rt::RuntimeRunFinishedData{outcome.frames, outcome.cycles, outcome.stopped}));
 }
 
-// ---------------------------------------------------------------- 对外接口
+/* ---------------------------------------------------------------- 对外接口 */
 
 rt::RuntimeStatusResult SimulationRuntime::status() const {
   std::lock_guard lock(snapshotMutex_);
@@ -446,7 +459,7 @@ rt::RuntimeState SimulationRuntime::reset(rt::ResetKind kind) {
       maskFramesLeft_ = hideStartupFrames_.load(std::memory_order_relaxed) ? kStartupMaskFrames : 0;
     } else {
       const bool keepRunning = running();
-      // 换了新主机时它还没有通电，不用断电。
+      /* 换了新主机时它还没有通电，不用断电。 */
       if (!refreshMachineRom()) stopMachine();
       startMachine(keepRunning);
     }
@@ -472,7 +485,7 @@ rt::RuntimeState SimulationRuntime::pause() {
 rt::RuntimeState SimulationRuntime::resume() {
   return submit([this] {
     if (!powered()) throw shared::CoreError(rt::ERROR_NOT_POWERED, "主机没有通电，无法继续运行");
-    // 继续运行打断授权运行，模式仍然是运行，改按真实帧率。
+    /* 继续运行打断授权运行，模式仍然是运行，改按真实帧率。 */
     if (run_.has_value()) {
       finishRun("interrupted");
       resync_ = true;
@@ -490,7 +503,7 @@ rt::RuntimeState SimulationRuntime::resume() {
 
 rt::CartridgeInsertionResult SimulationRuntime::insertCartridge(rt::CartridgeInsertion insertion) {
   return submit([this, insertion = std::move(insertion)] {
-    // 先装配好新的主机与卡带，任何一步失败都不影响正在运行的旧主机。
+    /* 先装配好新的主机与卡带，任何一步失败都不影响正在运行的旧主机。 */
     auto machine = options_.machines->create(insertion.match.host);
     machine->applyCartridgeHardware(insertion.match.hardware);
     auto cartridge = options_.mappers->create(insertion.match, insertion.image, machine->cartridgeIrq(), *machine);
@@ -522,7 +535,7 @@ rt::CartridgeInsertionResult SimulationRuntime::insertCartridge(rt::CartridgeIns
 
 rt::RuntimeState SimulationRuntime::bootMachine(rt::MachineBoot boot) {
   return submit([this, boot = std::move(boot)] {
-    // 先装配好新的主机，失败时不影响正在运行的旧主机。
+    /* 先装配好新的主机，失败时不影响正在运行的旧主机。 */
     auto machine = options_.machines->createWithRom(boot.machine, boot.rom, boot.options);
     finishRun("interrupted");
     if (machine_ != nullptr) machine_->cartridgeSlot().eject();
@@ -589,7 +602,7 @@ void SimulationRuntime::sendInput(hw::InputEvent event) {
     if (cancelled || machine_ == nullptr) return;
     if (inputHook_ != nullptr && inputHook_->handle(event, *machine_)) return;
     if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) noteMouseInput(*mouse);
-    // 游戏手柄只给手柄绑定，不交给主机。
+    /* 游戏手柄只给手柄绑定，不交给主机。 */
     if (!std::holds_alternative<hw::GamepadInput>(event)) machine_->input(event);
     /* 鼠标的接通与断开会改变手柄口的占用，暂停时也要及时通知界面。 */
     if (std::holds_alternative<hw::MouseInput>(event) && machine_->padOccupancies() != padOccupancies_) refreshInputDevices();
@@ -610,7 +623,7 @@ void SimulationRuntime::setFamilyKeyboard(bool connected) {
     familyKeyboard_ = connected;
     if (machine_ == nullptr) return;
     machine_->connectFamilyKeyboard(connected);
-    // 键盘归属变了：钩子里按着的键要松开。
+    /* 键盘归属变了：钩子里按着的键要松开。 */
     if (inputHook_ != nullptr) inputHook_->machineChanged();
   });
 }
@@ -700,7 +713,7 @@ rt::SpeedSetting SimulationRuntime::setSpeed(rt::SpeedSetting speed) {
     speedPercent_ = std::clamp<std::int64_t>(speed.percent, 10, 1000);
     maxSpeed_ = speed.max;
     resync_ = true;
-    // 回到正常速度时丢掉机器在不播放期间留着的采样，不让它们接在新的后面。
+    /* 回到正常速度时丢掉机器在不播放期间留着的采样，不让它们接在新的后面。 */
     if (machine_ != nullptr && !wasNormal && normalSpeed()) machine_->takeAudio(audioBuffer_);
     publishState("speed");
     publishSnapshot();
@@ -738,7 +751,7 @@ void SimulationRuntime::runQuotaChunk() {
   }
   run_->instructions += static_cast<std::int64_t>(done.instructions);
   const auto hit = debugger->takeBreakpointHit();
-  // 命中断点时这一块没有跑完，扫描线数不可知；命中之后运行就结束了，不再用到剩余量。
+  /* 命中断点时这一块没有跑完，扫描线数不可知；命中之后运行就结束了，不再用到剩余量。 */
   if (run_->unit == rt::RunUnit::Cycles) run_->remaining -= static_cast<std::int64_t>(done.cycles);
   else if (run_->unit == rt::RunUnit::Instructions) run_->remaining -= static_cast<std::int64_t>(done.instructions);
   else run_->remaining -= chunk;
@@ -861,4 +874,4 @@ void SimulationRuntime::notifyObserver() {
   }
 }
 
-}  // namespace ember::logic::runtime
+}  /* namespace ember::logic::runtime */

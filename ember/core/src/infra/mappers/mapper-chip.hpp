@@ -1,13 +1,17 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：mapper-chip.hpp
- * 说明：由插件创建的卡带（mapper 芯片加存储芯片）：按清单创建存储区、窗口与译码表，响应卡槽上的 CPU 侧与 PPU 侧访问，在寄存器访问时回调脚本，或按清单的声明由宿主直接处理。
+ * 说明：由插件创建的卡带（mapper 芯片加存储芯片）：按清单创建存储区、窗口与译码表，
+ *       响应卡槽上的 CPU 侧与 PPU 侧访问，在寄存器访问时回调脚本，或按清单的声明由宿主直接处理。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：窗口译码在宿主侧完成：每个卡槽地址预先对应到窗口或寄存器，访问时只查表，不为每次访问调用脚本；
- *       寄存器优先于窗口（落在寄存器范围内的读写交给脚本或声明，窗口不再处理）；窗口越过存储区末尾时按存储区容量回绕（镜像）；
- *       声明式的寄存器、查表与磁带计时在宿主里直接执行，不进脚本；查表的表项由脚本的 tables 函数计算一次后按索引缓存；
+ * 备注：窗口译码在宿主侧完成：每个卡槽地址预先对应到窗口或寄存器，
+ *       访问时只查表，不为每次访问调用脚本；
+ *       寄存器优先于窗口（落在寄存器范围内的读写交给脚本或声明，
+ *       窗口不再处理）；窗口越过存储区末尾时按存储区容量回绕（镜像）；
+ *       声明式的寄存器、查表与磁带计时在宿主里直接执行，不进脚本；
+ *       查表的表项由脚本的 tables 函数计算一次后按索引缓存；
  *       脚本出错时记下错误并停止调用脚本，之后的访问按开放总线处理（见 mapper-cartridge.hpp）。
  * ------------------------------------------------------------------------
  */
@@ -56,9 +60,13 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
    * @param irq 主机卡槽上的 IRQ 引脚，必须活到卡带销毁。
    * @param pads 主机上的手柄口，脚本经 ctx.pad 设置按键，必须活到卡带销毁。
    * @param limits 脚本的执行限制。
-   * @param circuits 电路目录，清单引用了电路时必须给出，必须活到创建完成（创建出的电路归卡带所有）。
-   * @param declared 匹配到的硬件声明：其中的设备由主机创建并持有，卡带经 pads.cartridgeDevice 按标识取用，卡带地址范围内的设备按其路由处理读写；空表示没有声明（试创建时）。
-   * @throws shared::CoreError mappers.invalidPackage：脚本无法加载或没有导出清单声明的函数、引用了主机里没有的电路或设备；mappers.limitExceeded：加载脚本时超限。
+   * @param circuits 电路目录，清单引用了电路时必须给出，
+   *   必须活到创建完成（创建出的电路归卡带所有）。
+   * @param declared 匹配到的硬件声明：其中的设备由主机创建并持有，
+   *   卡带经 pads.cartridgeDevice 按标识取用，
+   *   卡带地址范围内的设备按其路由处理读写；空表示没有声明（试创建时）。
+   * @throws shared::CoreError mappers.invalidPackage：脚本无法加载或没有导出清单声明的函数、
+   *   引用了主机里没有的电路或设备；mappers.limitExceeded：加载脚本时超限。
    */
   MapperChip(std::shared_ptr<const LoadedPlugin> plugin, const contracts::mappers::CartridgeImage& image, contracts::hardware::IrqOutput& irq, contracts::hardware::CartridgeHost& pads,
              ScriptLimits limits = {}, const contracts::hardware::CircuitCatalog* circuits = nullptr, const contracts::hardware::CartridgeHardware* declared = nullptr);
@@ -67,7 +75,7 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   MapperChip(const MapperChip&) = delete;
   MapperChip& operator=(const MapperChip&) = delete;
 
-  // Cartridge
+  /* Cartridge */
   contracts::hardware::BusDevice& cpuSide() override { return cpuSide_; }
   contracts::hardware::BusDevice& ppuSide() override { return ppuSide_; }
   [[nodiscard]] contracts::hardware::CiramControl ciramControl(std::uint16_t ppuAddress) const override;
@@ -76,7 +84,7 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   [[nodiscard]] bool watchesVideoAddress() const override { return !circuits_.empty() || (script_ != nullptr && script_->hasA12()); }
   void onVideoAddress(std::uint16_t ppuAddress) override;
 
-  // MapperCartridge
+  /* MapperCartridge */
   [[nodiscard]] const std::string& pluginId() const override { return plugin_->manifest.id; }
   [[nodiscard]] std::vector<contracts::mappers::StorageSummary> storageList() const override;
   [[nodiscard]] const contracts::hardware::StorageRegion* storage(std::string_view id) const override;
@@ -187,7 +195,7 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
     const StorageBlock* patternRam_;
   };
 
-  // ScriptBindings
+  /* ScriptBindings */
   void windowSetBank(std::size_t window, std::int64_t bank) override;
   void windowSetOffset(std::size_t window, std::int64_t offset) override;
   void windowUnmap(std::size_t window) override;
@@ -223,7 +231,7 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   [[nodiscard]] std::uint32_t circuitGet(std::size_t circuit, std::string_view name) override;
   [[nodiscard]] std::uint32_t circuitBank(std::size_t circuit, bool character, std::uint16_t address) override;
 
-  // EventListener
+  /* EventListener */
   void onEvent(contracts::hardware::MasterTime when, std::uint32_t tag) override;
 
   /** 取消全部还在等待的计时（复位与销毁时）。 */
@@ -259,7 +267,10 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
 
   std::shared_ptr<const LoadedPlugin> plugin_;
   contracts::hardware::CartridgeHost& pads_;
-  /** 主机上的磁带机数据线；没有磁带机时为空。脚本导出 onTapeEdge 时卡带在它上面挂了边沿通知，销毁时摘掉。 */
+  /**
+   * 主机上的磁带机数据线；没有磁带机时为空。
+   * 脚本导出 onTapeEdge 时卡带在它上面挂了边沿通知，销毁时摘掉。
+   */
   contracts::hardware::TapeLine* tape_{nullptr};
   bool tapeListening_{false};
   /** 主机的调度器与 CPU 时钟域；主机没有调度器时为空，ctx.cycle 与 ctx.timer 报错。 */
@@ -329,9 +340,14 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   StorageBlock* characterRom_{nullptr};
   /** 卡带地址范围内的设备，下标对应译码表项的 bus。 */
   std::vector<BusSlot> busSlots_;
-  /** 清单 hardware 声明的全部设备（先输入口设备，后卡带地址范围内的设备），下标即脚本里的设备号。 */
+  /**
+   * 清单 hardware 声明的全部设备（先输入口设备，后卡带地址范围内的设备），下标即脚本里的设备号。
+   */
   std::vector<contracts::hardware::CartridgeDevice*> declaredDevices_;
-  /** declaredDevices_ 里各设备在清单里的标识；脚本导出 onDevice 时卡带在设备上挂了事件通知，设备由主机持有、比卡带活得久，销毁时要摘掉。 */
+  /**
+   * declaredDevices_ 里各设备在清单里的标识；脚本导出 onDevice 时卡带在设备上挂了事件通知，
+   * 设备由主机持有、比卡带活得久，销毁时要摘掉。
+   */
   std::vector<std::string> declaredDeviceIds_;
   bool deviceListening_{false};
   /** 给脚本的 A12 上升沿滤波：A12 的当前电平与先前连续为低的显存访问次数。 */
@@ -378,4 +394,4 @@ class MapperChip final : public contracts::mappers::MapperCartridge, private Scr
   std::unique_ptr<ScriptRuntime> script_;
 };
 
-}  // namespace ember::infra::mappers
+}  /* namespace ember::infra::mappers */

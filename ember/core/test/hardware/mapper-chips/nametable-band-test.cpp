@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：nametable-band-test.cpp
- * 说明：分带显示电路的测试：关闭时图案表 1 用第 1 页，打开后页号随最近一次名称表地址所在的带变化，属性字节不改变带号，带号变化时才报告页号变化。
+ * 说明：分带显示电路的测试：关闭时图案表 1 用第 1 页，
+ *       打开后页号随最近一次名称表地址所在的带变化，属性字节不改变带号，带号变化时才报告页号变化。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -64,4 +65,4 @@ TEST(NametableBand, SwitchingBandingOffGivesPageOneAgain) {
   EXPECT_EQ(chip.bank(BankSpace::Character, 0), 1U);
 }
 
-}  // namespace
+}  /* namespace */

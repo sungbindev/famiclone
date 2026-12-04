@@ -56,4 +56,4 @@ inline constexpr std::string_view ERROR_DEVICE_UNKNOWN = "hardware.deviceUnknown
 /** 设备需要软驱，主机没有提供。 */
 inline constexpr std::string_view ERROR_FLOPPY_UNAVAILABLE = "hardware.floppyUnavailable";
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

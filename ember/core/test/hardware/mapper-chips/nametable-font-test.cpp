@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：nametable-font-test.cpp
- * 说明：字库显示电路的测试：关闭时不接管；单平面按图案地址折半取字模；字库页方式按名称表页 1 里的字节取字模，页为 1 时仍按窗口读取；精灵在方式 2 下仍按单平面。
+ * 说明：字库显示电路的测试：关闭时不接管；单平面按图案地址折半取字模；
+ *       字库页方式按名称表页 1 里的字节取字模，页为 1 时仍按窗口读取；精灵在方式 2 下仍按单平面。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -52,6 +53,17 @@ TEST(NametableFont, ClosedCircuitTakesNothingOver) {
   fetchTile(chip, 0x2005);
   chip.onVideoAddress(0x0150);
   EXPECT_FALSE(chip.readVideo(0x0150, source).has_value());
+}
+
+TEST(NametableFont, AModeAboveThreeClosesTheCircuit) {
+  NametableFont chip;
+  FakeSource source;
+  chip.reset();
+  chip.writeRegister(0, 1);
+  chip.writeRegister(0, 4);
+  fetchTile(chip, 0x2005);
+  chip.onVideoAddress(0x0150);
+  EXPECT_FALSE(chip.readVideo(0x0150, source).has_value()) << "方式只有 0 到 3，其他值当作关闭";
 }
 
 TEST(NametableFont, SinglePlaneFoldsTheAddressIntoOnePlaneAndUsesBitThreeAsTheSecondHalf) {
@@ -122,4 +134,4 @@ TEST(NametableFont, PagedMonoPageOneAndSpritesFallBackToTheWindows) {
   EXPECT_FALSE(chip.readVideo(0x0150, source).has_value());
 }
 
-}  // namespace
+}  /* namespace */

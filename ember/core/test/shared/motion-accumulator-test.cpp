@@ -41,4 +41,4 @@ TEST(MotionAccumulator, ClearDropsEverythingNotTakenYet) {
   EXPECT_EQ(motion.y(), 0);
 }
 
-}  // namespace
+}  /* namespace */

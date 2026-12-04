@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <iterator>
 
+#include "bootstrap/hardware/devices/disk2.hpp"
 #include "bootstrap/hardware/devices/fdc-upd765.hpp"
 #include "bootstrap/hardware/devices/keyboard-bung.hpp"
 #include "bootstrap/hardware/devices/keyboard-fc.hpp"
@@ -35,7 +36,10 @@ namespace hw = contracts::hardware;
 
 namespace {
 
-/** 设备的特性：键盘、鼠标、用到打印机的设备（并口与状态线）、其他；插在手柄插座上的设备由它自己的 padSocket() 给出。 */
+/**
+ * 设备的特性：键盘、鼠标、用到打印机的设备（并口与状态线）、
+ * 其他；插在手柄插座上的设备由它自己的 padSocket() 给出。
+ */
 constexpr hw::DeviceTraits KEYBOARD{true, false, false};
 constexpr hw::DeviceTraits MOUSE{false, true, false};
 constexpr hw::DeviceTraits PRINTER{false, false, true};
@@ -72,6 +76,7 @@ constexpr PortEntry PORT_ENTRIES[] = {
 constexpr BusEntry BUS_ENTRIES[] = {
     {"speech-lpc", PLAIN, checkSpeechLpc, createSpeechLpc},
     {"fdc-upd765", PLAIN, checkFdcUpd765, createFdcUpd765},
+    {"disk2", PLAIN, checkDisk2, createDisk2},
     {"printer-parallel", PRINTER, checkPrinterParallel, createPrinterParallel},
     {"keyboard-bung", KEYBOARD, checkKeyboardBung, createKeyboardBung},
     {"mouse-bung", MOUSE, checkMouseBung, createMouseBung},
@@ -92,13 +97,15 @@ std::string checkWith(const Entry& entry, const hw::HardwareDevice& spec) {
   return entry.check(spec);
 }
 
-}  // namespace
+}  /* namespace */
 
+/** 在角色对应的登记表里查类型名。 */
 bool StandardHardwareCatalog::knows(hw::DeviceRole role, std::string_view type) const {
   return role == hw::DeviceRole::Port ? findEntry(PORT_ENTRIES, type) != nullptr
                                       : findEntry(BUS_ENTRIES, type) != nullptr;
 }
 
+/** 登记表里写的特性；没有这种设备时全为 false。 */
 hw::DeviceTraits StandardHardwareCatalog::traits(hw::DeviceRole role, std::string_view type) const {
   if (role == hw::DeviceRole::Port) {
     const PortEntry* entry = findEntry(PORT_ENTRIES, type);
@@ -108,6 +115,7 @@ hw::DeviceTraits StandardHardwareCatalog::traits(hw::DeviceRole role, std::strin
   return entry != nullptr ? entry->traits : PLAIN;
 }
 
+/** 先找到类型，再做各类设备共同的检查与设备自己的检查；没有这种设备时返回说明。 */
 std::string StandardHardwareCatalog::check(hw::DeviceRole role, const hw::HardwareDevice& spec) const {
   if (role == hw::DeviceRole::Port) {
     const PortEntry* entry = findEntry(PORT_ENTRIES, spec.type);
@@ -117,6 +125,7 @@ std::string StandardHardwareCatalog::check(hw::DeviceRole role, const hw::Hardwa
   return entry != nullptr ? checkWith(*entry, spec) : "没有这种卡带地址范围内的设备：" + spec.type;
 }
 
+/** 按输入口设备登记表创建；没有这种设备时抛出 hardware.deviceUnknown。 */
 std::unique_ptr<hw::PortDevice> StandardHardwareCatalog::createPort(const hw::HardwareDevice& spec,
                                                                     const hw::DeviceEnvironment& environment) const {
   const PortEntry* entry = findEntry(PORT_ENTRIES, spec.type);
@@ -124,6 +133,7 @@ std::unique_ptr<hw::PortDevice> StandardHardwareCatalog::createPort(const hw::Ha
   return entry->create(spec, environment);
 }
 
+/** 按卡带地址范围内的设备登记表创建；没有这种设备时抛出 hardware.deviceUnknown。 */
 std::unique_ptr<hw::CartridgeDevice> StandardHardwareCatalog::createBus(const hw::HardwareDevice& spec,
                                                                         const hw::DeviceEnvironment& environment) const {
   const BusEntry* entry = findEntry(BUS_ENTRIES, spec.type);
@@ -131,4 +141,4 @@ std::unique_ptr<hw::CartridgeDevice> StandardHardwareCatalog::createBus(const hw
   return entry->create(spec, environment);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

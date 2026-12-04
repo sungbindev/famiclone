@@ -1,13 +1,19 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：bbg.hpp
- * 说明：主机型号 bbg（步步高学习机：软驱一号与 98 两个容量变体，Dendy 制式）的装配：2A03 的 CPU 与 APU、2C02 的 PPU、精灵 DMA、手柄口 1、键盘、鼠标、软驱控制器、并口、语音芯片、MMC3 电路与主板。
+ * 说明：主机型号 bbg（步步高学习机：软驱一号与 98 两个容量变体，
+ *       Dendy 制式）的装配：2A03 的 CPU 与 APU、2C02 的 PPU、精灵 DMA、
+ *       手柄口 1、键盘、鼠标、软驱控制器、并口、语音芯片、MMC3 电路与主板。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-16
- * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行、vblank 从第 291 行起（50 Hz）；APU 用 NTSC 的周期表；
- *       CPU 总线与 PPU 总线的译码见 bbg.cpp 与 bbg-board.hpp；整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
- *       软驱控制器的中断不接 CPU，固件靠查询 $FF98 的位 6 得知；语音芯片的输出按主时钟时间混进 APU 的声音；
+ * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），
+ *       PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行、
+ *       vblank 从第 291 行起（50 Hz）；APU 用 NTSC 的周期表；
+ *       CPU 总线与 PPU 总线的译码见 bbg.cpp 与 bbg-board.hpp；
+ *       整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
+ *       软驱控制器的中断不接 CPU，固件靠查询 $FF98 的位 6 得知；
+ *       语音芯片的输出按主时钟时间混进 APU 的声音；
  *       并口接一台虚拟针式打印机（有输出方时），打印机 10 秒没有数据就输出当前页；
  *       具体实现只在这里创建并连线，模块之间不互相引用。
  * ------------------------------------------------------------------------
@@ -78,8 +84,10 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
    * @param bios BIOS ROM 的内容，大小必须等于 variant.romSize（不含 iNES 文件头）。
    * @param printerOutput 打印机输出的页交给它，必须活到主机销毁；为空时并口不接打印机。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
-   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
-   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它，机器的声音经它播放磁带、录进磁带；为空时主机自己带一台（测试用）。
+   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
+   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机通电时接上它，机器的声音经它播放磁带、录进磁带；为空时主机自己带一台（测试用）。
    * @throws shared::CoreError hardware.invalidArgument：BIOS 大小不对。
    */
   BbgMachine(const BbgVariant& variant, std::vector<std::uint8_t> bios, contracts::hardware::PrinterOutput* printerOutput = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
@@ -117,7 +125,7 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
   contracts::hardware::PrinterControl* printer() override { return printer_.get(); }
   contracts::hardware::TapeControl* tape() override { return tapeDeck_.get(); }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::Ppu2c02& ppu() const { return ppu_; }
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
@@ -138,7 +146,7 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
     void raise(std::uint8_t /*sourceMask*/) override {}
   };
 
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -226,4 +234,4 @@ class BbgMachine final : public contracts::hardware::Machine, private contracts:
   bool poweredOn_{false};
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

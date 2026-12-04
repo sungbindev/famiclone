@@ -15,13 +15,13 @@
 | `host` | 字符串数组 | 是 | 要求的主机型号，目前只有 `["fc"]` |
 | `devices` | 字符串数组 | 否 | 卡带用到的外设，目前只有 `mouse`，最多一项，不重复 |
 | `busConflict` | 布尔 | 否 | 写寄存器时是否发生总线冲突，默认 `false` |
-| `hardware` | 对象 | 否 | 学习机比普通 FC 多出来的硬件：制式、键盘、语音芯片、软驱控制器等，见[清单：硬件声明](hardware.md) |
+| `hardware` | 对象 | 否 | 学习机比普通 FC 多出来的硬件：制式、键盘、鼠标、语音芯片、软驱控制器、打印机等，见[清单：硬件声明](hardware.md) |
 | `profiles` | 对象 | 否 | 多份硬件声明，让同一块板子上的多张卡共用一个插件，`match` 的 `profile` 选用其中一份，见[清单：硬件声明](hardware.md) |
 | `match` | 数组 | 是 | 匹配条件，1 到 32 项，见下 |
 
 说明：
 
-- `devices`：经典 FC 只有声明了 `mouse` 的卡带，点击画面才会捕获鼠标，没有声明的点不进去；鼠标事件用脚本的 `onMouse` 接收，见[脚本接口](script.md)。
+- `devices`：经典 FC 只有声明了 `mouse` 的卡带，或 `hardware` 里声明了鼠标类设备的卡带，点击画面才会捕获鼠标，都没有的点不进去；声明 `mouse` 的卡带用脚本的 `onMouse` 接收鼠标事件，见[脚本接口](script.md)。
 - `busConflict`：为 `true` 时，CPU 写入的数据先与该地址当前读到的 ROM 字节按位相与，再交给寄存器；该地址没有映射 ROM 时不相与。每次复位回到清单的值，脚本可以用 `ctx.busConflict.set(true 或 false)` 按变体改。
 - 其余部分的字段（`storage`、`windows`、`nametable`、`registers`、`state`、`settings`、`tables`、`tape`、`circuits`）见后面两页，`hardware` 与 `profiles` 见[清单：硬件声明](hardware.md)。
 
@@ -74,4 +74,4 @@
 
 想为已有插件的 mapper 做自己的版本，有两条路：停用官方插件，或者在 `match` 里多写一个条件（如 `prgSize`）让自己的插件优先。
 
-mapper 171（学习机 ROM 文件）没有匹配的插件时同样提示找不到，Ember 不会把它识别成学习机，也不允许改 mapper 号强行运行。学习机的 ROM 要走“机型与 ROM”，见[机型与 ROM](../manual/machines.md)。
+内置学习机的 BIOS 导出成的 NES 文件没有匹配的插件时同样提示找不到，Ember 不会把它识别成学习机，也不允许改 mapper 号强行运行。内置学习机的 ROM 要走“机型与 ROM”，见[机型与 ROM](../manual/machines.md)。

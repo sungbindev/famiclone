@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-01
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -54,7 +55,7 @@ bool repeats(std::uint8_t keyCode) {
   return keyCode != KEY_LEFT_SHIFT && keyCode != KEY_RIGHT_SHIFT && keyCode != KEY_LEFT_CONTROL && keyCode != KEY_RIGHT_CONTROL && keyCode != KEY_LEFT_ALT && keyCode != KEY_RIGHT_ALT;
 }
 
-}  // namespace
+}  /* namespace */
 
 KeyboardBung::KeyboardBung(hw::Scheduler& scheduler, hw::MasterTime cpuCycleTicks) : scheduler_(scheduler), halfTicks_(static_cast<hw::MasterTime>(HALF_PERIOD_CYCLES) * cpuCycleTicks) {
   if (cpuCycleTicks < 1) throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "CPU 周期的主时钟周期数必须大于 0");
@@ -102,10 +103,10 @@ void KeyboardBung::writeControl(std::uint8_t value) {
   const bool wasReleased = (control_ & 2U) != 0;
   control_ = value;
   if ((value & 2U) == 0) {
-    // 主机把时钟线拉低：状态里读到低电平。
+    /* 主机把时钟线拉低：状态里读到低电平。 */
     clock_ = false;
   } else if (!wasReleased) {
-    // 放开之后线靠上拉升回高电平，要等半个周期。
+    /* 放开之后线靠上拉升回高电平，要等半个周期。 */
     lastToggle_ = scheduler_.now();
   }
   settle();
@@ -122,17 +123,17 @@ std::uint8_t KeyboardBung::status() const {
 
 void KeyboardBung::clearRequest() { setRequest(false); }
 
-// ---------------------------------------------------------------- 状态机
+/* ---------------------------------------------------------------- 状态机 */
 
 void KeyboardBung::beginTransfer(std::uint8_t state) {
-  // 时钟拉低，随即翻转一次：这一次翻转算作起始位之前的上升沿。
+  /* 时钟拉低，随即翻转一次：这一次翻转算作起始位之前的上升沿。 */
   state_ = state;
   clock_ = false;
   toggleClock();
 }
 
 void KeyboardBung::settle() {
-  // 一次检查最多让状态走一步；控制寄存器与队列不变时，几步之内必然稳定。
+  /* 一次检查最多让状态走一步；控制寄存器与队列不变时，几步之内必然稳定。 */
   for (unsigned pass = 0; pass < 4; ++pass) {
     const std::uint8_t before = state_;
     if (requestToSend()) state_ = STATE_IDLE;
@@ -236,7 +237,7 @@ void KeyboardBung::processHostCommands() {
 }
 
 void KeyboardBung::arm() {
-  // 空闲时主机放开了时钟线才会升高，等半个周期；收发期间每个半周期翻转一次。
+  /* 空闲时主机放开了时钟线才会升高，等半个周期；收发期间每个半周期翻转一次。 */
   const bool idleRise = (state_ == STATE_IDLE || state_ == STATE_RECEIVE_REQUEST) && !clock_ && (control_ & 2U) != 0;
   const bool needed = state_ >= STATE_RECEIVE_START || idleRise;
   if (needed && halfEvent_ == hw::NO_EVENT) {
@@ -260,7 +261,7 @@ void KeyboardBung::onEvent(hw::MasterTime /*when*/, std::uint32_t /*tag*/) {
   settle();
 }
 
-// ---------------------------------------------------------------- 按键
+/* ---------------------------------------------------------------- 按键 */
 
 void KeyboardBung::reportKey(std::uint8_t keyCode, KeyEvent event) {
   const std::uint8_t code = SET1_TO_SET2[keyCode & 0x7FU];
@@ -276,7 +277,7 @@ void KeyboardBung::reportKey(std::uint8_t keyCode, KeyEvent event) {
 void KeyboardBung::pollFrame(bool releaseCodes) {
   previous_ = current_;
   for (unsigned keyCode = 0; keyCode < current_.size(); ++keyCode) current_[keyCode] = down_[keyCode];
-  // 同一帧里新按下的修饰键先发、松开的修饰键后发，按键才会带着修饰键的状态到达。
+  /* 同一帧里新按下的修饰键先发、松开的修饰键后发，按键才会带着修饰键的状态到达。 */
   for (unsigned keyCode = 0; keyCode < current_.size(); ++keyCode) {
     const auto key = static_cast<std::uint8_t>(keyCode);
     if (!repeats(key) && current_[keyCode] && !previous_[keyCode]) reportKey(key, KeyEvent::Down);
@@ -300,4 +301,4 @@ void KeyboardBung::pollFrame(bool releaseCodes) {
   }
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

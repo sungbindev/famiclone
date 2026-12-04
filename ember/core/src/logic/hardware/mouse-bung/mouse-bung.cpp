@@ -25,7 +25,7 @@ constexpr std::uint8_t MOTION_MARK = 0x80;
 constexpr std::uint8_t MOTION_LOW = 0x3F;
 constexpr std::uint8_t MOTION_HIGH = 0xC0;
 
-}  // namespace
+}  /* namespace */
 
 void MouseBung::reset() {
   motion_.clear();
@@ -51,4 +51,4 @@ std::array<std::uint8_t, MouseBung::REPORT_BYTES> MouseBung::encode(const Report
   return {first, static_cast<std::uint8_t>(MOTION_MARK | (dx & MOTION_LOW)), static_cast<std::uint8_t>(MOTION_MARK | (dy & MOTION_LOW))};
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

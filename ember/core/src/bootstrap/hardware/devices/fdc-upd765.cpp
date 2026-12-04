@@ -111,7 +111,7 @@ class FdcDevice final : public hw::CartridgeDevice {
   logic::hardware::FdcUpd765& fdc_;
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 没有选项，只核对路由里读写的寄存器名。 */
 std::string checkFdcUpd765(const hw::HardwareDevice& spec) {
@@ -127,4 +127,4 @@ std::unique_ptr<hw::CartridgeDevice> createFdcUpd765(const hw::HardwareDevice& s
   return std::make_unique<FdcDevice>(environment);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

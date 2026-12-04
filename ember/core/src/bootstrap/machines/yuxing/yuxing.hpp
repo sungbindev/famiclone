@@ -1,15 +1,23 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：yuxing.hpp
- * 说明：主机型号 yuxing（裕兴学习机，Dendy 制式）的装配：2A03 的 CPU 与 APU、2C02 的 PPU、精灵 DMA、手柄口 1 与 2、裕兴键盘、串口鼠标、软驱控制器、语音芯片、磁带机、打印机、MMC3 电路与主板。
+ * 说明：主机型号 yuxing（裕兴学习机，Dendy 制式）的装配：
+ *       2A03 的 CPU 与 APU、2C02 的 PPU、精灵 DMA、手柄口 1 与 2、裕兴键盘、
+ *       串口鼠标、软驱控制器、语音芯片、磁带机、打印机、MMC3 电路与主板。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
- * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行、vblank 从第 291 行起（50 Hz）；APU 用 NTSC 的周期表；
- *       CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU、$4000-$4013 与 $4015 APU、$4014 精灵 DMA、
- *       $4016-$4017 手柄 1 与 2、鼠标、磁带与打印机（写 $4017 转给 APU 的帧计数器，打印机见 yuxing-printer-port.hpp）、$4020-$FFFF 主板（见 yuxing-board.hpp）；$4018-$401F 无设备（开放总线）；
+ * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），
+ *       PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行、
+ *       vblank 从第 291 行起（50 Hz）；APU 用 NTSC 的周期表；
+ *       CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、
+ *       $2000-$3FFF PPU、$4000-$4013 与 $4015 APU、$4014 精灵 DMA、
+ *       $4016-$4017 手柄 1 与 2、鼠标、磁带与打印机（写 $4017 转给 APU 的帧计数器，
+ *       打印机见 yuxing-printer-port.hpp）、
+ *       $4020-$FFFF 主板（见 yuxing-board.hpp）；$4018-$401F 无设备（开放总线）；
  *       PPU 总线：$0000-$3EFF 由主板译码（字符 RAM 与名称表显存），调色板在 PPU 内；
- *       整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；磁带机与软驱 A 都是独立于主机的设备，由外面创建并在多台主机之间共用；
+ *       整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
+ *       磁带机与软驱 A 都是独立于主机的设备，由外面创建并在多台主机之间共用；
  *       软驱控制器的中断不接 CPU，程序靠查询主状态；语音芯片的输出按主时钟时间混进 APU 的声音；
  *       具体实现只在这里创建并连线，模块之间不互相引用。
  * ------------------------------------------------------------------------
@@ -76,9 +84,11 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
 
   /**
    * @param rom ROM 的内容，大小必须是 1024K（不含 iNES 文件头）。
-   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它；为空时主机自己带一台（测试用）。
+   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机通电时接上它；为空时主机自己带一台（测试用）。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
-   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
+   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
    * @param printerOutput 打印机输出的页交给它，必须活到主机销毁；为空时不接打印机。
    * @throws shared::CoreError hardware.invalidArgument：ROM 大小不对。
    */
@@ -117,7 +127,7 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
   contracts::hardware::PrinterControl* printer() override { return printer_.get(); }
   contracts::hardware::TapeControl* tape() override { return tapeDeck_.get(); }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::Ppu2c02& ppu() const { return ppu_; }
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
@@ -138,7 +148,10 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
     void raise(std::uint8_t /*sourceMask*/) override {}
   };
 
-  /** 鼠标在输入口上的信号线：写 $4016 交给鼠标，读 $4016、$4017 的位 0 是鼠标的数据位（与手柄按线或）。 */
+  /**
+   * 鼠标在输入口上的信号线：写 $4016 交给鼠标，读 $4016、
+   * $4017 的位 0 是鼠标的数据位（与手柄按线或）。
+   */
   class MouseLines final : public contracts::hardware::InputPortDevice {
    public:
     explicit MouseLines(logic::hardware::MouseYuxing& mouse) : mouse_(mouse) {}
@@ -150,7 +163,7 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
     logic::hardware::MouseYuxing& mouse_;
   };
 
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -236,4 +249,4 @@ class YuxingMachine final : public contracts::hardware::Machine, private contrac
   bool poweredOn_{false};
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

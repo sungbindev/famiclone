@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "apiVersion": 1,
   "publisher": "Ember",
-  "description": "八通 BT-686（华通学习机，头里写 mapper 169，旧主板）：文件前 512K 是内置 ROM，其后是系统卡；$4100-$41FF 的访问设置锁存器，选 $8000-$FFFF 看内置 ROM、系统卡槽或 128K RAM 卡，并管镜像与分带；$4500 选 32K 页。",
+  "description": "八通 BT-686 学习机（mapper 169，新旧主板的三个 BIOS）：前 512K 是内置 ROM，其后是系统卡；$4100-$41FF 设锁存器，选内置 ROM、系统卡或 128K RAM 卡并管镜像与分带；$4500 选 32K 页；$4200-$43FF 软驱，$4600 语音，$4700 逐位送打印字节。",
   "host": ["fc"],
   "match": [
     { "mapper": 169, "crc32Prg": "B4300B49" },

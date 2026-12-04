@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -24,16 +25,16 @@ constexpr std::uint8_t CHAR_FF = 0x0C;
 constexpr std::uint8_t CHAR_CR = 0x0D;
 constexpr std::uint8_t CHAR_ESC = 0x1B;
 
-constexpr std::uint8_t ESC_HEAD_LEFT = 0x3C;      // <
-constexpr std::uint8_t ESC_RESET = 0x40;          // @
-constexpr std::uint8_t ESC_LINE_SPACING = 0x33;   // 3
-constexpr std::uint8_t ESC_LINE_SPACING_72 = 0x41;  // A
-constexpr std::uint8_t ESC_GRAPHICS_60 = 0x4B;    // K
-constexpr std::uint8_t ESC_ADVANCE = 0x4A;        // J
-constexpr std::uint8_t ESC_BOTTOM_MARGIN = 0x4E;  // N
-constexpr std::uint8_t ESC_PAGE_LENGTH = 0x43;    // C
-constexpr std::uint8_t ESC_GRAPHICS_120 = 0x4C;   // L
-constexpr std::uint8_t ESC_GRAPHICS = 0x2A;       // *
+constexpr std::uint8_t ESC_HEAD_LEFT = 0x3C;      /* < */
+constexpr std::uint8_t ESC_RESET = 0x40;          /* @ */
+constexpr std::uint8_t ESC_LINE_SPACING = 0x33;   /* 3 */
+constexpr std::uint8_t ESC_LINE_SPACING_72 = 0x41;  /* A */
+constexpr std::uint8_t ESC_GRAPHICS_60 = 0x4B;    /* K */
+constexpr std::uint8_t ESC_ADVANCE = 0x4A;        /* J */
+constexpr std::uint8_t ESC_BOTTOM_MARGIN = 0x4E;  /* N */
+constexpr std::uint8_t ESC_PAGE_LENGTH = 0x43;    /* C */
+constexpr std::uint8_t ESC_GRAPHICS_120 = 0x4C;   /* L */
+constexpr std::uint8_t ESC_GRAPHICS = 0x2A;       /* * */
 
 /** 点密度表：m 是 ESC * 的第一个参数。 */
 struct DotDensity {
@@ -51,17 +52,17 @@ constexpr DotDensity DOT_DENSITIES[] = {
 /** 一行位图的字节数。 */
 constexpr int ROW_BYTES = (PrinterEscp::PAGE_WIDTH + 7) / 8;
 
-}  // namespace
+}  /* namespace */
 
 PrinterEscp::PrinterEscp(hw::Scheduler& scheduler, hw::PrinterOutput& output, hw::MasterTime timeoutTicks) : scheduler_(scheduler), output_(output), timeoutTicks_(timeoutTicks) {}
 
 PrinterEscp::~PrinterEscp() { cancelTimeout(); }
 
-// ---------------------------------------------------------------- 并口
+/* ---------------------------------------------------------------- 并口 */
 
 void PrinterEscp::writeData(std::uint8_t value) {
   if (!attached()) return;
-  // 真实的针式打印机不需要 ESC @ 也能打印：收到数据时没有页就开一页。
+  /* 真实的针式打印机不需要 ESC @ 也能打印：收到数据时没有页就开一页。 */
   if (!pageOpen_) openPage();
   restartTimeout();
   process(value);
@@ -84,7 +85,7 @@ void PrinterEscp::setReset(bool high) {
   resetLine_ = high;
   restartTimeout();
   if (!high) return;
-  // 复位线出现上升沿：输出当前页，回到空闲。
+  /* 复位线出现上升沿：输出当前页，回到空闲。 */
   closePage();
   state_ = State::Idle;
   dataLength_ = 0;
@@ -117,7 +118,7 @@ void PrinterEscp::cancelTimeout() {
   timeoutEvent_ = hw::NO_EVENT;
 }
 
-// ---------------------------------------------------------------- 数据流
+/* ---------------------------------------------------------------- 数据流 */
 
 void PrinterEscp::process(std::uint8_t value) {
   switch (state_) {
@@ -138,9 +139,9 @@ void PrinterEscp::process(std::uint8_t value) {
     case State::Idle:
       switch (value) {
         case CHAR_LF:
-          // 行距的单位：24 针机是 1/180 英寸，9 针机是 1/216 英寸。
+          /* 行距的单位：24 针机是 1/180 英寸，9 针机是 1/216 英寸。 */
           advance(pen_.lineSpace * pen_.dpiY / (twentyFourPin() ? 180 : 216));
-          // 针式打印机打完一行换行后，打印头回到左端。
+          /* 针式打印机打完一行换行后，打印头回到左端。 */
           pen_.x = 0;
           break;
         case CHAR_FF:
@@ -199,7 +200,7 @@ void PrinterEscp::processEsc(std::uint8_t command) {
       state_ = State::Param;
       break;
     default:
-      // 不认识的命令：忽略，回到空闲。
+      /* 不认识的命令：忽略，回到空闲。 */
       state_ = State::Idle;
       break;
   }
@@ -218,11 +219,11 @@ void PrinterEscp::executeParams() {
       }
       if (found != nullptr && found->dots == 24 && !twentyFourPin()) found = nullptr;
       if (found == nullptr && !twentyFourPin()) {
-        // 9 针机不认识的密度：命令忽略，后面的字节当作普通数据。
+        /* 9 针机不认识的密度：命令忽略，后面的字节当作普通数据。 */
         break;
       }
       if (found == nullptr) {
-        // 不认识的密度：按 24 针 180 点/英寸处理。
+        /* 不认识的密度：按 24 针 180 点/英寸处理。 */
         pen_.dpiX = 180;
         pen_.dpiY = 180;
         pen_.mode24 = true;
@@ -245,11 +246,11 @@ void PrinterEscp::executeParams() {
       pen_.lineSpace = params_[0];
       break;
     case ESC_LINE_SPACING_72:
-      // n/72 英寸（24 针机是 n/60 英寸），折成与 ESC 3 相同的单位。
+      /* n/72 英寸（24 针机是 n/60 英寸），折成与 ESC 3 相同的单位。 */
       pen_.lineSpace = params_[0] * 3;
       break;
     case ESC_GRAPHICS_60: {
-      // 60 点/英寸的 8 针位图：每点横纵各占 3 个像素，一列一个字节。
+      /* 60 点/英寸的 8 针位图：每点横纵各占 3 个像素，一列一个字节。 */
       pen_.dpiX = 60;
       pen_.dpiY = 72;
       pen_.mode24 = false;
@@ -269,7 +270,7 @@ void PrinterEscp::executeParams() {
       advance(params_[0] * pen_.dpiY / (twentyFourPin() ? 180 : 216));
       break;
     case ESC_GRAPHICS_120: {
-      // 120 点/英寸的位图：24 针机是 120x60，9 针机是 120x72，纵向每点占两行。
+      /* 120 点/英寸的位图：24 针机是 120x60，9 针机是 120x72，纵向每点占两行。 */
       pen_.dpiX = 120;
       pen_.dpiY = twentyFourPin() ? 60 : 72;
       const std::size_t length = static_cast<std::size_t>(params_[1]) * 256 + params_[0];
@@ -284,12 +285,12 @@ void PrinterEscp::executeParams() {
       break;
     }
     default:
-      // ESC C 页长与 ESC N 下边距：读入后忽略。
+      /* ESC C 页长与 ESC N 下边距：读入后忽略。 */
       break;
   }
 }
 
-// ---------------------------------------------------------------- 画页
+/* ---------------------------------------------------------------- 画页 */
 
 void PrinterEscp::openPage() {
   pageOpen_ = true;
@@ -323,7 +324,7 @@ void PrinterEscp::closePage() {
 void PrinterEscp::advance(int units) {
   pen_.y += units;
   if (!pageOpen_ || (TOP_MARGIN + pen_.y) * pen_.pitchY < PAGE_HEIGHT) return;
-  // 写满一页：先输出再开新页，竖直位置回到页首，打印头的横向位置与行距不变。
+  /* 写满一页：先输出再开新页，竖直位置回到页首，打印头的横向位置与行距不变。 */
   const Pen keep = pen_;
   closePage();
   openPage();
@@ -360,4 +361,4 @@ void PrinterEscp::plot(int x, int y) {
   }
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

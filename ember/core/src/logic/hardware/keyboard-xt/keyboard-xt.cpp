@@ -44,7 +44,7 @@ constexpr unsigned HIGH_TOP_SET = 0x70;
 /** 低半字节的最高位为 1（大于 7）时不带标志位。 */
 constexpr unsigned LOW_TOP_SET = 0x07;
 
-}  // namespace
+}  /* namespace */
 
 /** 命令与报告清空，按键保持。 */
 void KeyboardXt::reset() {
@@ -130,4 +130,4 @@ std::uint8_t KeyboardXt::read4017() const {
   return 0;
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

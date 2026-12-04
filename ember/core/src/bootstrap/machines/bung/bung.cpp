@@ -47,9 +47,9 @@ std::size_t paletteSlot(std::uint32_t address) {
   return index;
 }
 
-}  // namespace
+}  /* namespace */
 
-// ---------------------------------------------------------------- 装配
+/* ---------------------------------------------------------------- 装配 */
 
 BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive)
     : cartridgeIrq_(irq_),
@@ -92,12 +92,12 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
 }
 
 BungMachine::~BungMachine() {
-  // 软驱在主机之外继续存在：只解除自己的接入，盘片留在里面。
+  /* 软驱在主机之外继续存在：只解除自己的接入，盘片留在里面。 */
   floppy_->detach(this);
 }
 
 void BungMachine::powerOn() {
-  // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
+  /* 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。 */
   scheduler_.reset();
   setVideoMode(false);
   ram_.fill(0);
@@ -125,8 +125,10 @@ void BungMachine::powerOff() {
 
 void BungMachine::softReset() {
   if (!poweredOn_) return;
-  // 复位线只到处理器、PPU、APU 与 DMA；主板、
-  // 键盘与软驱控制器保持原样，处理器按现在的映射取复位向量。
+  /*
+   * 复位线只到处理器、PPU、APU 与 DMA；主板、
+   * 键盘与软驱控制器保持原样，处理器按现在的映射取复位向量。
+   */
   apu_.reset(false);
   dma_.reset(false);
   ppu_.reset(false);
@@ -175,11 +177,11 @@ void BungMachine::setButtons(unsigned port, std::uint8_t buttons) {
   joypad_.setButtons(buttons);
 }
 
-// ---------------------------------------------------------------- 输入
+/* ---------------------------------------------------------------- 输入 */
 
 void BungMachine::input(const hw::InputEvent& event) {
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
-    // 键位表里没有的键丢弃。
+    /* 键位表里没有的键丢弃。 */
     if (const auto scanCode = logic::hardware::KeyboardBung::scanCodeFor(key->code)) keyboard_.setKey(*scanCode, key->down);
   } else if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) {
     applyMouse(*mouse);
@@ -196,7 +198,7 @@ void BungMachine::applyMouse(const hw::MouseInput& mouse) {
   mouse_.move(step->dx, step->dy, buttons);
 }
 
-// ---------------------------------------------------------------- 调试接口
+/* ---------------------------------------------------------------- 调试接口 */
 
 std::vector<hw::MemorySpace> BungMachine::memorySpaces() const {
   return {
@@ -266,7 +268,7 @@ void BungMachine::readMemory(std::string_view space, std::uint32_t address, std:
 }
 
 void BungMachine::writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) {
-  // 调试写入不触发读写断点，也不进记录。
+  /* 调试写入不触发读写断点，也不进记录。 */
   const CpuDebugKit::Suspend suspend(debug_, true);
   const auto copyTo = [&](std::vector<std::uint8_t>& target, std::size_t size) {
     checkRange(space, size, address, bytes.size());
@@ -420,4 +422,4 @@ hw::StepResult BungMachine::step(hw::StepUnit unit, std::uint64_t count, bool st
   return result;
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

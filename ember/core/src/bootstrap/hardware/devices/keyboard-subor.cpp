@@ -60,7 +60,7 @@ Keyboard configured(const hw::HardwareDevice& spec) {
   return keyboard;
 }
 
-}  // namespace
+}  /* namespace */
 
 /** 核对选项名、类型与取值，再按所选键位表核对键位表。 */
 std::string checkKeyboardSubor(const hw::HardwareDevice& spec) {
@@ -83,4 +83,4 @@ std::unique_ptr<hw::PortDevice> createKeyboardSubor(const hw::HardwareDevice& sp
   return std::make_unique<ScannedKeyboardDevice<Keyboard, SuborKeyboardTraits>>(spec, configured(spec));
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

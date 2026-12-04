@@ -76,9 +76,9 @@ bool containsText(const std::vector<std::uint8_t>& image, std::size_t start, std
                      [](std::uint8_t byte, char ch) { return byte == static_cast<std::uint8_t>(ch); }) != image.begin() + static_cast<std::ptrdiff_t>(end);
 }
 
-}  // namespace
+}  /* namespace */
 
-// ---------------------------------------------------------------- 创建与复位
+/* ---------------------------------------------------------------- 创建与复位 */
 
 BungBoard::BungBoard(std::vector<std::uint8_t> rom, hw::Scheduler& scheduler, hw::IrqLine& irq, logic::hardware::Ppu2c02& ppu, logic::hardware::FdcUpd765& fdc, hw::FloppyDrive& drive,
                      logic::hardware::SpeechLpc& speech, logic::hardware::KeyboardBung& keyboard, logic::hardware::MouseBung& mouse, GameChips chips,
@@ -113,7 +113,7 @@ BungBoard::BungBoard(std::vector<std::uint8_t> rom, hw::Scheduler& scheduler, hw
 }
 
 void BungBoard::reset(bool power) {
-  // 软复位不动主板：窗口与寄存器保持原样，处理器按现在的映射取复位向量。
+  /* 软复位不动主板：窗口与寄存器保持原样，处理器按现在的映射取复位向量。 */
   if (!power) return;
   std::fill(programRam_.begin(), programRam_.end(), std::uint8_t{0});
   std::fill(gameRam_.begin(), gameRam_.end(), std::uint8_t{0});
@@ -156,14 +156,14 @@ void BungBoard::reset(bool power) {
   chips_.mmc2.reset();
   chips_.mmc3.reset();
 
-  // 上电时 $8000-$FFFF 是 BIOS 的 32K，图案区是字符 RAM 的第一个 8K，名称表垂直镜像。
+  /* 上电时 $8000-$FFFF 是 BIOS 的 32K，图案区是字符 RAM 的第一个 8K，名称表垂直镜像。 */
   setRomBanks(0, 1, 2, 3);
   setCharacterBank8K(0);
   setVramMirror(1);
   updateIrq();
 }
 
-// ---------------------------------------------------------------- CPU 侧总线设备
+/* ---------------------------------------------------------------- CPU 侧总线设备 */
 
 hw::BusRead BungBoard::CpuSide::read(std::uint16_t address) {
   std::uint8_t mask = 0xFF;
@@ -211,7 +211,7 @@ std::uint8_t BungBoard::readLow(std::uint16_t address, bool sideEffects) {
       case 0x418E:
         return sideEffects ? keyboard_.readStatus() : keyboard_.status();
       case 0x418F:
-        // 状态里没有可读的位；读它只是清掉键盘的中断请求。
+        /* 状态里没有可读的位；读它只是清掉键盘的中断请求。 */
         if (sideEffects) keyboard_.clearRequest();
         return 0;
       case 0x41A1:
@@ -241,7 +241,7 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
   if (address >= 0x4180U && address <= 0x41BFU) regs_[address & 0x3FU] = value;
   switch (address) {
     case 0x4181:
-      // 自带游戏位决定键盘的中断请求接不接到 CPU。
+      /* 自带游戏位决定键盘的中断请求接不接到 CPU。 */
       updateIrq();
       boardRam_[address & 0x1FFFU] = value;
       break;
@@ -327,10 +327,10 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
   }
 }
 
-// ---------------------------------------------------------------- $6000-$FFFF
+/* ---------------------------------------------------------------- $6000-$FFFF */
 
 std::uint8_t BungBoard::readSaveWindow(std::uint16_t address) const {
-  // 装载模式且没有选存档 RAM 时，$6000-$7FFF 是读组里 32K 的后 8K。
+  /* 装载模式且没有选存档 RAM 时，$6000-$7FFF 是读组里 32K 的后 8K。 */
   if (loadMode_ && !saveRamEnabled()) return programRam_[(static_cast<std::size_t>(regs_[0x10] & 0x0FU) << 15) | (address & 0x7FFFU)];
   return saveRam_[(static_cast<std::size_t>(regs_[0x2F] & 3U) << 13) | (address & 0x1FFFU)];
 }
@@ -389,8 +389,10 @@ BungBoard::VideoLocation BungBoard::locateVideo(std::uint16_t address) const {
 std::uint8_t BungBoard::readHigh(std::uint16_t address) const {
   if (loadMode_) {
     if (address >= 0xE000U) {
-      // $F000-$FFFF 固定是所选 BIOS 组的最后一个 4K 页，
-      // $E000-$EFFF 按 $4180 选；这个机型只有第 0 组有内容。
+      /*
+       * $F000-$FFFF 固定是所选 BIOS 组的最后一个 4K 页，
+       * $E000-$EFFF 按 $4180 选；这个机型只有第 0 组有内容。
+       */
       const std::size_t page = address >= 0xF000U ? 7U : biosPage();
       const std::size_t offset = (static_cast<std::size_t>(biosGroup()) << 15) | (page << 12) | (address & 0x0FFFU);
       return offset < rom_.size() ? rom_[offset] : std::uint8_t{0};
@@ -423,7 +425,7 @@ void BungBoard::writeHigh(std::uint16_t address, std::uint8_t value) {
     default:
       chips_.mmc3.writeRegister(address, value);
       applyMmc3();
-      // 镜像只由 $A000 的偶地址写入决定。
+      /* 镜像只由 $A000 的偶地址写入决定。 */
       if ((address & 0xE001U) == 0xA000U) applyChipMirroring(chips_.mmc3);
       break;
   }
@@ -432,10 +434,10 @@ void BungBoard::writeHigh(std::uint16_t address, std::uint8_t value) {
 std::size_t BungBoard::systemBankOffset(std::uint16_t address) const {
   switch (programSize()) {
     case 0:
-      // 8K 页：四个窗口各有一个页寄存器（$4190-$4193）。
+      /* 8K 页：四个窗口各有一个页寄存器（$4190-$4193）。 */
       return (static_cast<std::size_t>(regs_[0x10U | ((address >> 13) & 3U)] & ((programMask() << 2) | 3U)) << 13) | (address & 0x1FFFU);
     case 1:
-      // 16K 页：$8000 与 $C000 各有一个页寄存器（$4190、$4192）。
+      /* 16K 页：$8000 与 $C000 各有一个页寄存器（$4190、$4192）。 */
       return (static_cast<std::size_t>(regs_[0x10U | ((address >> 13) & 2U)] & ((programMask() << 1) | 1U)) << 14) | (address & 0x3FFFU);
     default:
       return (static_cast<std::size_t>(regs_[0x10] & programMask()) << 15) | (address & 0x7FFFU);
@@ -446,7 +448,7 @@ std::uint8_t BungBoard::readSystemBank(std::uint16_t address) const { return pro
 
 void BungBoard::writeSystemBank(std::uint16_t address, std::uint8_t value) { programRam_[systemBankOffset(address) & (PROGRAM_RAM_SIZE - 1)] = value; }
 
-// ---------------------------------------------------------------- 字符页寄存器
+/* ---------------------------------------------------------------- 字符页寄存器 */
 
 void BungBoard::writeCharacterRegister(std::uint16_t address, std::uint8_t value) {
   if (loadMode_) {
@@ -476,7 +478,7 @@ void BungBoard::writeCharacterRegister(std::uint16_t address, std::uint8_t value
   }
 }
 
-// ---------------------------------------------------------------- 软盘游戏
+/* ---------------------------------------------------------------- 软盘游戏 */
 
 namespace {
 
@@ -487,7 +489,7 @@ unsigned gameModeFor(std::uint8_t value, unsigned programPages) {
   return programPages == 0x20 ? 1U : 2U;
 }
 
-}  // namespace
+}  /* namespace */
 
 void BungBoard::handOver(std::uint16_t address, std::uint8_t value) {
   mirroring_ = ((address & 1U) != 0 ? 2U : 0U) | ((value & 0x10U) != 0 ? 1U : 0U);
@@ -499,7 +501,7 @@ void BungBoard::handOver(std::uint16_t address, std::uint8_t value) {
   if (systemMode()) mirrorSync();
   loadMode_ = false;
 
-  // 软盘游戏的装载程序在内部 RAM 的 $0600 起留了标记。
+  /* 软盘游戏的装载程序在内部 RAM 的 $0600 起留了标记。 */
   if (!diskGame_) {
     std::string range;
     for (std::size_t index = 0; index < DISK_GAME_MARK_RANGE; ++index) range.push_back(static_cast<char>(readInternalRam_(static_cast<std::uint16_t>(DISK_GAME_MARK_ADDRESS + index))));
@@ -560,7 +562,7 @@ void BungBoard::resetGameChips() {
   }
 }
 
-// ---------------------------------------------------------------- 程序窗口
+/* ---------------------------------------------------------------- 程序窗口 */
 
 void BungBoard::setRomBanks(unsigned first, unsigned second, unsigned third, unsigned fourth) {
   const unsigned pages[4] = {first, second, third, fourth};
@@ -610,7 +612,7 @@ void BungBoard::setGameProgram(std::uint8_t value) {
   }
 }
 
-// ---------------------------------------------------------------- 视频窗口
+/* ---------------------------------------------------------------- 视频窗口 */
 
 void BungBoard::setCharacterBank1K(unsigned slot, unsigned bank) { videoBanks_[slot & 7U] = VideoBank{VideoBank::Kind::CharacterRam, bank % CHARACTER_PAGES_LIMIT}; }
 
@@ -675,7 +677,7 @@ void BungBoard::mirrorSync() {
 }
 
 void BungBoard::setGameNametableRam(std::uint8_t data) {
-  // 名称表接到字符 RAM 的页：四个窗口按 data 的位 1-0 选 $4194 或 $4195 的页号，位 4 再加 128。
+  /* 名称表接到字符 RAM 的页：四个窗口按 data 的位 1-0 选 $4194 或 $4195 的页号，位 4 再加 128。 */
   const unsigned offset = (data & 0x10U) != 0 ? 0x80U : 0U;
   const unsigned select = data & 3U;
   const unsigned first = regs_[select == 1 ? 0x15 : 0x14];
@@ -686,7 +688,7 @@ void BungBoard::setGameNametableRam(std::uint8_t data) {
   for (unsigned slot = 0; slot < 4; ++slot) videoBanks_[8 + slot] = VideoBank{VideoBank::Kind::CharacterRam, (banks[slot] + offset) % CHARACTER_PAGES_LIMIT};
 }
 
-// ---------------------------------------------------------------- 软盘游戏的 mapper 芯片
+/* ---------------------------------------------------------------- 软盘游戏的 mapper 芯片 */
 
 void BungBoard::applyChipMirroring(hw::MapperCircuit& chip) {
   const auto mirroring = chip.mirroring();
@@ -747,10 +749,10 @@ void BungBoard::applyMmc2() {
   setCharacterBank4K(4, chips_.mmc2.bank(hw::BankSpace::Character, 0x1000));
 }
 
-// ---------------------------------------------------------------- PPU 侧总线设备
+/* ---------------------------------------------------------------- PPU 侧总线设备 */
 
 hw::BusRead BungBoard::PpuPort::read(std::uint16_t address) {
-  // 先把 PPU 追赶到现在：这一步里画面的取指不能算成 CPU 的读。
+  /* 先把 PPU 追赶到现在：这一步里画面的取指不能算成 CPU 的读。 */
   board_.ppu_.catchUp(board_.scheduler_.now());
   board_.cpuVideoRead_ = (address & 7U) == 7U;
   const hw::BusRead result = board_.ppu_.read(address);
@@ -768,7 +770,7 @@ hw::BusRead BungBoard::VideoSide::peek(std::uint16_t address) { return hw::drive
 
 void BungBoard::VideoSide::write(std::uint16_t address, std::uint8_t value) { board_.writeVideo(address, value); }
 
-// ---------------------------------------------------------------- 视频存储
+/* ---------------------------------------------------------------- 视频存储 */
 
 std::uint8_t BungBoard::readMapped(std::uint16_t address) const {
   const std::uint16_t folded = address >= 0x3000U ? static_cast<std::uint16_t>(address & 0x2FFFU) : address;
@@ -809,13 +811,15 @@ bool BungBoard::backgroundFetch() const {
 
 std::uint8_t BungBoard::readVideo(std::uint16_t address, bool cpuRead) {
   const std::uint16_t masked = address & 0x3FFFU;
-  // MMC3 看显存地址线 A12，CPU 的访问也算。
+  /* MMC3 看显存地址线 A12，CPU 的访问也算。 */
   if (mmc3Mode()) chips_.mmc3.onVideoAddress(masked);
   if (cpuRead) return readMapped(masked);
 
   if (masked >= 0x2000U) {
-    // 取名称表字节：记下它的地址，后面的图案取指按它找外部锁存的字符页；
-    // 开机画面此时按名称表所在行换 $1000 的字符页。
+    /*
+     * 取名称表字节：记下它的地址，后面的图案取指按它找外部锁存的字符页；
+     * 开机画面此时按名称表所在行换 $1000 的字符页。
+     */
     if ((masked & VIDEO_PAGE_MASK) < 0x3C0U && backgroundFetch()) {
       lastNametableAddress_ = static_cast<std::uint16_t>(masked & 0x2FFFU);
       latchLogoBank(masked);
@@ -836,14 +840,16 @@ void BungBoard::writeVideo(std::uint16_t address, std::uint8_t value) {
   if (mmc3Mode()) chips_.mmc3.onVideoAddress(masked);
   writeMapped(masked, value);
 
-  // $4194 为 $7E 且 $4198 为 $3F 时往字符 RAM 的 $1800-$1FFF 写数据，
-  // 是图形屏幕在装入它自己的字符页表。
+  /*
+   * $4194 为 $7E 且 $4198 为 $3F 时往字符 RAM 的 $1800-$1FFF 写数据，
+   * 是图形屏幕在装入它自己的字符页表。
+   */
   if (regs_[0x14] == 0x7E) {
     if (regs_[0x18] == 0x3F && masked >= 0x1800U && masked < 0x2000U) autoBank_ = true;
   } else {
     autoBank_ = false;
   }
-  // 每次写名称表都把当时的字符页（$4194）记进每图块字符页表。
+  /* 每次写名称表都把当时的字符页（$4194）记进每图块字符页表。 */
   if (masked >= 0x2000U && (regs_[0x0D] & 0x02U) != 0) tileBanks_[((masked >> 10) << 10 & 0x400U) | (masked & VIDEO_PAGE_MASK)] = regs_[0x14];
 }
 
@@ -861,7 +867,7 @@ std::uint8_t BungBoard::readTile(std::uint16_t address) {
   const std::size_t ntOffset = ntAddress & VIDEO_PAGE_MASK;
   const std::uint8_t autoBank = characterRam_[((AUTO_TABLE_PAGE + (ntIndex | 4U | ((regs_[0x18] << 1) & 2U))) * VIDEO_PAGE_SIZE + ntOffset) & (CHARACTER_RAM_SIZE - 1)];
   const std::uint8_t tileBank = tileBanks_[(ntIndex << 10) | ntOffset];
-  // 背景与精灵用同一张图案表时，这个图块没有单独的字符页。
+  /* 背景与精灵用同一张图案表时，这个图块没有单独的字符页。 */
   const bool sameTable = ((address >> 12) & 1U) == ((ppu_.control() >> 3) & 1U);
 
   if (mode == 2) {
@@ -869,7 +875,7 @@ std::uint8_t BungBoard::readTile(std::uint16_t address) {
       std::uint8_t value = readMapped(address);
       if (diskType_ == 1) {
         value = readTileFromCharacterRam(autoBank_ ? autoBank : tileBank, address);
-        // 扫雷：字符页取自字符 RAM 里的另一张表。
+        /* 扫雷：字符页取自字符 RAM 里的另一张表。 */
         if (regs_[0x14] == 0x60 && regs_[0x18] == 0x30) {
           const std::uint8_t mineBank = characterRam_[((MINE_TABLE_PAGE + (ntIndex | 4U)) * VIDEO_PAGE_SIZE + ntOffset) & (CHARACTER_RAM_SIZE - 1)];
           value = readTileFromCharacterRam(mineBank, address);
@@ -878,20 +884,20 @@ std::uint8_t BungBoard::readTile(std::uint16_t address) {
       return value;
     }
     std::uint8_t value = readTileFromCharacterRam(static_cast<std::uint8_t>((regs_[0x18] << 1) | autoBank), address);
-    // 启动标题画面：名称表里有特定的字样时，那两行按图块自己的字符页取。
+    /* 启动标题画面：名称表里有特定的字样时，那两行按图块自己的字符页取。 */
     const bool title = readMapped(0x2367) == 0x53 && readMapped(0x2377) == 0x20 && readMapped(0x2387) == 0x6E && readMapped(0x2397) == 0x31 &&
                        ((ntOffset > 0x360 && ntOffset < 0x37F) || (ntOffset > 0x380 && ntOffset < 0x39F));
     if (title || diskType_ == 1 || logoActive_) value = readTileFromCharacterRam(tileBank, address);
     return value;
   }
 
-  // 模式 3：1 位字形。
+  /* 模式 3：1 位字形。 */
   if (sameTable) return readMapped(address);
   const unsigned tile = (address >> 5) & 0x7FU;
   const unsigned line = (address & 7U) | ((address >> 1) & 8U);
   const std::size_t index = ((static_cast<std::size_t>(tileBank & ((characterMask() << 4) | 15U)) * 2U + (tile >> 6)) << 10) + (((tile << 4) & VIDEO_PAGE_MASK) | line);
   const std::uint8_t data = characterRam_[index & (CHARACTER_RAM_SIZE - 1)];
-  // 同一个字节喂两个位平面，各按一个 2 位的配方：0 全空，1 全满，2 原样，3 取反。
+  /* 同一个字节喂两个位平面，各按一个 2 位的配方：0 全空，1 全满，2 原样，3 取反。 */
   const unsigned recipe = (address & 8U) != 0 ? (autoBank >> 2) & 3U : autoBank & 3U;
   switch (recipe) {
     case 0:
@@ -905,7 +911,7 @@ std::uint8_t BungBoard::readTile(std::uint16_t address) {
   }
 }
 
-// ---------------------------------------------------------------- IRQ
+/* ---------------------------------------------------------------- IRQ */
 
 void BungBoard::updateIrq() {
   irq_.set(counterSource_, counterIrqPending_);
@@ -932,7 +938,7 @@ void BungBoard::rearmCounter() {
   if (counterEvent_ != hw::NO_EVENT) scheduler_.cancel(counterEvent_);
   counterEvent_ = hw::NO_EVENT;
   counterRunning_ = false;
-  // 只有模式 2 向上数、模式 3 向下数；其余模式计数器不走。
+  /* 只有模式 2 向上数、模式 3 向下数；其余模式计数器不走。 */
   const bool up = counterMode() == 2;
   const bool down = counterMode() == 3;
   if (!irqEnabled_ || (!up && !down)) return;
@@ -951,7 +957,7 @@ void BungBoard::startFrameClock() {
   stopFrameClock();
   nextFrameTime_ = scheduler_.now() + static_cast<hw::MasterTime>(VISIBLE_LINES) * lineTicks_;
   frameEvent_ = scheduler_.scheduleAt(nextFrameTime_, *this, TAG_FRAME);
-  // 周期计数器与 CPU 一起复位后重新开始。
+  /* 周期计数器与 CPU 一起复位后重新开始。 */
   rearmCounter();
 }
 
@@ -966,7 +972,7 @@ void BungBoard::stopFrameClock() {
 void BungBoard::onEvent(hw::MasterTime /*when*/, std::uint32_t tag) {
   if (tag == TAG_COUNTER) {
     counterEvent_ = hw::NO_EVENT;
-    // 数到头：发一次 IRQ 并关掉允许位，计数器停在尽头。
+    /* 数到头：发一次 IRQ 并关掉允许位，计数器停在尽头。 */
     counterBase_ = counterDown_ ? std::uint16_t{0} : COUNTER_TOP;
     counterRunning_ = false;
     irqEnabled_ = false;
@@ -980,7 +986,7 @@ void BungBoard::onEvent(hw::MasterTime /*when*/, std::uint32_t tag) {
   frameSync();
 }
 
-// ---------------------------------------------------------------- 每帧处理
+/* ---------------------------------------------------------------- 每帧处理 */
 
 void BungBoard::frameSync() {
   keyboard_.pollFrame(diskType_ != 1);
@@ -988,7 +994,7 @@ void BungBoard::frameSync() {
     diskType_ = detectDiskType();
     haveDisk_ = true;
   }
-  // 自带游戏以外的软盘游戏开始运行后按 NTSC 制式显示。
+  /* 自带游戏以外的软盘游戏开始运行后按 NTSC 制式显示。 */
   if (diskGame_ && gameStarted_ && !videoModeSet_) {
     videoModeSet_ = true;
     if (!ownGame()) {
@@ -1030,4 +1036,4 @@ void BungBoard::depositMouseReport() {
   }
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

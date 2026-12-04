@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
- * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU、$4000-$4013 与 $4015 APU、$4014 精灵 DMA、$4016-$4017 手柄、鼠标与磁带（写 $4017 转给 APU 的帧计数器）、
+ * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU、$4000-$4013 与 $4015 APU、
+ *       $4014 精灵 DMA、$4016-$4017 手柄、鼠标与磁带（写 $4017 转给 APU 的帧计数器）、
  *       $4020-$FFFF 主板（存储与整机寄存器，见 yuxing-board.hpp）；$4018-$401F 无设备（开放总线）；
  *       PPU 总线：$0000-$3EFF 由主板译码（字符 RAM 与名称表显存），调色板在 PPU 内。
  * ------------------------------------------------------------------------
@@ -47,7 +48,7 @@ std::size_t paletteSlot(std::uint32_t address) {
   return index;
 }
 
-}  // namespace
+}  /* namespace */
 
 /* ---------------------------------------------------------------- 鼠标的信号线 */
 
@@ -59,7 +60,7 @@ hw::BusRead YuxingMachine::MouseLines::read(std::uint16_t /*address*/) {
   return hw::driveBus(mouse_.read(), MOUSE_DATA_BIT);
 }
 
-// ---------------------------------------------------------------- 装配
+/* ---------------------------------------------------------------- 装配 */
 
 YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, hw::FloppyActivity* floppyActivity,
                              std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, hw::PrinterOutput* printerOutput)
@@ -67,7 +68,7 @@ YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logi
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
       apu_(cpuBus_, scheduler_, irq_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE), false),
-      // 精灵取色是否后移由主板决定；回调只在渲染时调用，那时主板已经建好。
+      /* 精灵取色是否后移由主板决定；回调只在渲染时调用，那时主板已经建好。 */
       ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0,
            [this] {
              logic::hardware::Ppu2c02::Options options{SCANLINES_PER_FRAME, false, VBLANK_LINE};
@@ -108,20 +109,20 @@ YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logi
 }
 
 YuxingMachine::~YuxingMachine() {
-  // 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。
+  /* 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。 */
   floppy_->detach(this);
   try {
     tapeDeck_->unbind(scheduler_);
   } catch (...) {
-    // 析构时无法再报告，录音文件保留已写入的部分。
+    /* 析构时无法再报告，录音文件保留已写入的部分。 */
   }
 }
 
 void YuxingMachine::powerOn() {
-  // 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。
+  /* 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。 */
   tapeDeck_->bind(scheduler_, MASTER_CLOCK_HZ);
   tapeDeck_->setAudioRate(logic::hardware::Apu2a03::SAMPLE_RATE);
-  // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
+  /* 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。 */
   scheduler_.reset();
   ram_.fill(0);
   keyboard_.reset();
@@ -145,7 +146,7 @@ void YuxingMachine::powerOn() {
 
 void YuxingMachine::powerOff() {
   poweredOn_ = false;
-  // 断电时磁带机停止并断开，磁带留在里面。
+  /* 断电时磁带机停止并断开，磁带留在里面。 */
   tapeDeck_->unbind(scheduler_);
 }
 
@@ -175,7 +176,7 @@ void YuxingMachine::run(hw::MasterTime ticks) {
 
 void YuxingMachine::runFrame() {
   if (!poweredOn_) return;
-  // 鼠标的位移与按键每帧开始时锁存一次。
+  /* 鼠标的位移与按键每帧开始时锁存一次。 */
   mouse_.syncFrame();
   const std::uint64_t target = ppu_.frameCount() + 1;
   while (ppu_.frameCount() < target) {
@@ -200,11 +201,11 @@ void YuxingMachine::setButtons(unsigned port, std::uint8_t buttons) {
   joypads_[port].setButtons(buttons);
 }
 
-// ---------------------------------------------------------------- 输入
+/* ---------------------------------------------------------------- 输入 */
 
 void YuxingMachine::input(const hw::InputEvent& event) {
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
-    // 键位表里没有的键丢弃。
+    /* 键位表里没有的键丢弃。 */
     keyboard_.setKey(key->code, key->down);
   } else if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) {
     applyMouse(*mouse);
@@ -221,7 +222,7 @@ void YuxingMachine::applyMouse(const hw::MouseInput& mouse) {
   mouse_.move(step->dx, step->dy, buttons);
 }
 
-// ---------------------------------------------------------------- 调试接口
+/* ---------------------------------------------------------------- 调试接口 */
 
 std::vector<hw::MemorySpace> YuxingMachine::memorySpaces() const {
   return {
@@ -281,7 +282,7 @@ void YuxingMachine::readMemory(std::string_view space, std::uint32_t address, st
 }
 
 void YuxingMachine::writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) {
-  // 调试写入不触发读写断点，也不进记录。
+  /* 调试写入不触发读写断点，也不进记录。 */
   const CpuDebugKit::Suspend suspend(debug_, true);
   const auto copyTo = [&](std::vector<std::uint8_t>& target) {
     checkRange(space, target.size(), address, bytes.size());
@@ -413,4 +414,4 @@ hw::StepResult YuxingMachine::step(hw::StepUnit unit, std::uint64_t count, bool 
   return result;
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

@@ -40,7 +40,7 @@ constexpr std::uint8_t LOAD_VALUE = 0x01;
 /** 界面的位移减半（保留最低位），使一像素的移动仍然算一次移动。 */
 int halve(int value) { return (value >> 1) | (value & 1); }
 
-}  // namespace
+}  /* namespace */
 
 /** 回到刚上电的样子：没有包、没有累积、没有按键。 */
 void MouseSubor24::reset() {
@@ -83,4 +83,4 @@ bool MouseSubor24::read() {
   return bit;
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

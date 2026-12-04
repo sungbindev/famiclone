@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -39,4 +40,4 @@ void VoiceMixer::mixInto(std::vector<float>& samples, hw::MasterTime now) {
   mixedUntil_ = now;
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

@@ -24,7 +24,7 @@ constexpr std::uint8_t HOST_LEFT = 0x01;
 constexpr std::uint8_t HOST_RIGHT = 0x02;
 constexpr std::uint8_t HOST_MIDDLE = 0x04;
 
-}  // namespace
+}  /* namespace */
 
 /** 离开画面时松开全部按键；其余事件把位移加进留下的小数，取出整数部分。 */
 std::optional<MouseStep> MouseMotion::take(const hw::MouseInput& input) {
@@ -48,4 +48,4 @@ void MouseMotion::reset() {
   remainderY_ = 0;
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

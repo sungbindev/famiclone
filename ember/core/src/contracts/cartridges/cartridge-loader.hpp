@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：加载流程见 docs/03-mapper插件规范.md 第 5 节：解析 → 匹配 → 调用方按主机型号装配主机 → 创建卡带并插入卡槽。
+ * 备注：加载流程见 docs/03-mapper插件规范.md 第 5 节：
+ *       解析 → 匹配 → 调用方按主机型号装配主机 → 创建卡带并插入卡槽。
  *       运行模块（以后）用 plan 得到主机型号，装配主机，再用 assemble 创建卡带。
  * ------------------------------------------------------------------------
  */
@@ -38,14 +39,16 @@ class CartridgeLoader {
 
   /**
    * 解析 NES 文件并匹配插件。
-   * @throws shared::CoreError cartridges.notInes、cartridges.truncated、cartridges.unsupportedFormat、cartridges.invalidHeader，
+   * @throws shared::CoreError cartridges.notInes、cartridges.truncated、
+   *   cartridges.unsupportedFormat、cartridges.invalidHeader，
    *         以及 mappers.noMatch、mappers.conflict、mappers.hostUnknown。
    */
   [[nodiscard]] virtual CartridgePlan plan(std::span<const std::uint8_t> file) const = 0;
 
   /**
    * 只解析 NES 文件头与内容，不匹配插件。
-   * @throws shared::CoreError cartridges.notInes、cartridges.truncated、cartridges.unsupportedFormat、cartridges.invalidHeader。
+   * @throws shared::CoreError cartridges.notInes、cartridges.truncated、
+   *   cartridges.unsupportedFormat、cartridges.invalidHeader。
    */
   [[nodiscard]] virtual mappers::CartridgeImage parse(std::span<const std::uint8_t> file) const = 0;
 
@@ -63,4 +66,4 @@ class CartridgeLoader {
   [[nodiscard]] virtual std::unique_ptr<mappers::MapperCartridge> assemble(const CartridgePlan& plan, hardware::IrqOutput& irq, hardware::CartridgeHost& pads) const = 0;
 };
 
-}  // namespace ember::contracts::cartridges
+}  /* namespace ember::contracts::cartridges */

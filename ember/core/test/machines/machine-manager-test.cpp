@@ -1,12 +1,15 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：machine-manager-test.cpp
- * 说明：机型服务的测试：机型清单、添加与替换 ROM（含文件校验与失败时原有的保持不变）、从目录添加、ROM 版本、移除、machines.changed 事件、整机机型开机（含各种错误）与开机后的运行状态。
+ * 说明：机型服务的测试：机型清单、添加与替换 ROM（含文件校验与失败时原有的保持不变）、从目录添加、
+ *       ROM 版本、移除、machines.changed 事件、整机机型开机（含各种错误）与开机后的运行状态。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
- * 备注：用真实的运行服务、sb2000 主机与磁盘上的 ROM 存取；合成的 ROM 是不带文件头的纯 bin（复位向量指向一个原地跳转的小程序），写在临时目录里；
- *       “从目录添加”与版本的用例用仓库 ember/roms 里的真实 ROM（按内容的校验值认机型），文件不存在时跳过。
+ * 备注：用真实的运行服务、sb2000 主机与磁盘上的 ROM 存取；
+ *       合成的 ROM 是不带文件头的纯 bin（复位向量指向一个原地跳转的小程序），写在临时目录里；
+ *       “从目录添加”与版本的用例用仓库 ember/roms 里的真实 ROM（按内容的校验值认机型），
+ *       文件不存在时跳过。
  * ------------------------------------------------------------------------
  */
 
@@ -34,20 +37,23 @@ namespace api = ember::contracts::machines;
 using ember::test::SyncEventSink;
 using ember::test::waitFor;
 
-/** 合成的 ROM：prgUnits 个 16KB，复位向量指向 $C000，那里是一条原地跳转（32 个单位是 sb2000 的 512KB，64 个是 sb97 与裕兴的 1024KB）。 */
+/**
+ * 合成的 ROM：prgUnits 个 16KB，复位向量指向 $C000，
+ * 那里是一条原地跳转（32 个单位是 sb2000 的 512KB，64 个是 sb97 与裕兴的 1024KB）。
+ */
 std::vector<std::uint8_t> romFile(std::size_t prgUnits = 32) {
   std::vector<std::uint8_t> file(prgUnits * 16 * 1024, 0xEA);
   if (prgUnits == 32) {
     file[0x7FFC] = 0x00;
     file[0x7FFD] = 0xC0;
-    file[0x4000] = 0x4C;  // JMP $C000
+    file[0x4000] = 0x4C;  /* JMP $C000 */
     file[0x4001] = 0x00;
     file[0x4002] = 0xC0;
   } else if (prgUnits == 64) {
-    // sb97：第 0 页固定在 $C000，复位向量和原地跳转都在这一页。
+    /* sb97：第 0 页固定在 $C000，复位向量和原地跳转都在这一页。 */
     file[0x3FFC] = 0x00;
     file[0x3FFD] = 0xC0;
-    file[0x0000] = 0x4C;  // JMP $C000
+    file[0x0000] = 0x4C;  /* JMP $C000 */
     file[0x0001] = 0x00;
     file[0x0002] = 0xC0;
   }
@@ -478,4 +484,4 @@ TEST(MachineManager, InstallingZ80CardOnAMachineWithoutItIsRejected) {
   EXPECT_EQ(errorCodeOf([&] { rig.manager->setCard(params); }), api::ERROR_NOT_FOUND);
 }
 
-}  // namespace
+}  /* namespace */

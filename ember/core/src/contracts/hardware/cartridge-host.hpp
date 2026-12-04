@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：cartridge-host.hpp
- * 说明：硬件契约：主机给卡带用的接口：手柄口的集合（脚本经 ctx.pad 设置各口的按键）、磁带机的数据线、
+ * 说明：硬件契约：主机给卡带用的接口：
+ *       手柄口的集合（脚本经 ctx.pad 设置各口的按键）、磁带机的数据线、
  *       调度器与 CPU 时钟域（ctx.cycle、ctx.timer），以及卡带清单声明的设备（ctx.device）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
@@ -59,4 +60,4 @@ class CartridgeHost {
   }
 };
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

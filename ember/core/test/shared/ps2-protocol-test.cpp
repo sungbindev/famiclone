@@ -62,4 +62,4 @@ TEST(Ps2Protocol, AMovementPacketCarriesSignBitsAndOverflows) {
   EXPECT_EQ(ps2::movementPacket(0x00, 0, 256), (std::array<std::uint8_t, 3>{0x80, 0x00, 0x00}));
 }
 
-}  // namespace
+}  /* namespace */

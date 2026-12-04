@@ -76,7 +76,7 @@ class PrinterParallelDevice final : public hw::CartridgeDevice {
   hw::ParallelPort& port_;
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 没有选项，只核对路由里读写的寄存器名。 */
 std::string checkPrinterParallel(const hw::HardwareDevice& spec) {
@@ -90,4 +90,4 @@ std::unique_ptr<hw::CartridgeDevice> createPrinterParallel(const hw::HardwareDev
   return std::make_unique<PrinterParallelDevice>(environment.parallel);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

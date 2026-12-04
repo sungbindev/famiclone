@@ -25,7 +25,7 @@ inline constexpr std::uint8_t UP = 0x10;
 inline constexpr std::uint8_t DOWN = 0x20;
 inline constexpr std::uint8_t LEFT = 0x40;
 inline constexpr std::uint8_t RIGHT = 0x80;
-}  // namespace pad_button
+}  /* namespace pad_button */
 
 /** 按键输入：设置手柄当前按下的按键。 */
 class ButtonInput {
@@ -34,9 +34,10 @@ class ButtonInput {
 
   /**
    * 设置当前按下的按键。
-   * @param buttons 按键掩码，位见 pad_button；1 表示按下。上下、左右同时按下不做限制，由游戏自己处理。
+   * @param buttons 按键掩码，位见 pad_button；1 表示按下。
+   *   上下、左右同时按下不做限制，由游戏自己处理。
    */
   virtual void setButtons(std::uint8_t buttons) = 0;
 };
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

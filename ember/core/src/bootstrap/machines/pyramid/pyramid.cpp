@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -43,16 +44,16 @@ std::size_t paletteSlot(std::uint32_t address) {
   return index;
 }
 
-}  // namespace
+}  /* namespace */
 
-// ---------------------------------------------------------------- 手柄与键盘口
+/* ---------------------------------------------------------------- 手柄与键盘口 */
 
 hw::BusRead PyramidMachine::PrinterReadyLine::read(std::uint16_t address) {
   const bool ready = address == hardware::PORT_4017_ADDRESS && board_.model() == PyramidBoard::Model::Pec9588 && board_.printerReady();
   return ready ? hw::driveBus(PRINTER_READY_BIT_9588, PRINTER_READY_BIT_9588) : hw::releaseBus();
 }
 
-// ---------------------------------------------------------------- 装配
+/* ---------------------------------------------------------------- 装配 */
 
 PyramidMachine::PyramidMachine(PyramidBoard::Model model, std::vector<std::uint8_t> rom, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, hw::PrinterOutput* printerOutput,
                                hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive)
@@ -60,7 +61,7 @@ PyramidMachine::PyramidMachine(PyramidBoard::Model model, std::vector<std::uint8
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
       apu_(cpuBus_, scheduler_, irq_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE)),
-      // 精灵取色是否后移由主板决定；回调只在渲染时调用，那时主板已经建好。
+      /* 精灵取色是否后移由主板决定；回调只在渲染时调用，那时主板已经建好。 */
       ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, PPU_PHASE_TICKS,
            [this] {
              logic::hardware::Ppu2c02::Options options{logic::hardware::Ppu2c02::SCANLINES_PER_FRAME, true};
@@ -100,22 +101,22 @@ PyramidMachine::PyramidMachine(PyramidBoard::Model model, std::vector<std::uint8
 }
 
 PyramidMachine::~PyramidMachine() {
-  // 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。
+  /* 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。 */
   if (hasFloppy_) floppy_->detach(this);
   try {
     tapeDeck_->unbind(scheduler_);
   } catch (...) {
-    // 析构时无法再报告，录音文件保留已写入的部分。
+    /* 析构时无法再报告，录音文件保留已写入的部分。 */
   }
 }
 
 void PyramidMachine::powerOn() {
-  // 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。
+  /* 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。 */
   tapeDeck_->bind(scheduler_, MASTER_CLOCK_HZ);
   tapeDeck_->setAudioRate(logic::hardware::Apu2a03::SAMPLE_RATE);
   keyboard_.reset();
   keyboard_.releaseAll();
-  // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
+  /* 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。 */
   scheduler_.reset();
   ram_.fill(0);
   apu_.reset(true);
@@ -133,7 +134,7 @@ void PyramidMachine::powerOn() {
 
 void PyramidMachine::powerOff() {
   poweredOn_ = false;
-  // 断电时磁带机停止并断开，磁带留在里面；软驱马达停转。
+  /* 断电时磁带机停止并断开，磁带留在里面；软驱马达停转。 */
   tapeDeck_->unbind(scheduler_);
   disk2_.reset(true);
 }
@@ -184,11 +185,11 @@ void PyramidMachine::setButtons(unsigned port, std::uint8_t buttons) {
 }
 
 void PyramidMachine::input(const hw::InputEvent& event) {
-  // 键位表里没有的键与鼠标事件丢弃。
+  /* 键位表里没有的键与鼠标事件丢弃。 */
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) keyboard_.setKey(key->code, key->down);
 }
 
-// ---------------------------------------------------------------- 调试接口
+/* ---------------------------------------------------------------- 调试接口 */
 
 std::vector<hw::MemorySpace> PyramidMachine::memorySpaces() const {
   std::vector<hw::MemorySpace> spaces = {
@@ -247,7 +248,7 @@ void PyramidMachine::readMemory(std::string_view space, std::uint32_t address, s
 }
 
 void PyramidMachine::writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) {
-  // 调试写入不触发读写断点，也不进记录。
+  /* 调试写入不触发读写断点，也不进记录。 */
   const CpuDebugKit::Suspend suspend(debug_, true);
   const auto copyTo = [&](auto& target) {
     checkRange(space, target.size(), address, bytes.size());
@@ -378,4 +379,4 @@ hw::StepResult PyramidMachine::step(hw::StepUnit unit, std::uint64_t count, bool
   return result;
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

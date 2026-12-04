@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：speech-lpc-test.cpp
- * 说明：学习机语音芯片的测试：状态位、命令字节、缓冲、帧与采样的时间、播放结束与确认、数据不够时的等待、复位、输出的确定性。
+ * 说明：学习机语音芯片的测试：状态位、命令字节、缓冲、帧与采样的时间、
+ *       播放结束与确认、数据不够时的等待、复位、输出的确定性。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
@@ -102,7 +103,7 @@ TEST(SpeechLpc, ABogusCommandByteIsDiscarded) {
 
 TEST(SpeechLpc, ASilentStreamEndsAfterOneFrameAndTheAcknowledgeByteRestarts) {
   SpeechBench bench;
-  // $0A 命令，一个字节 $00 是两个静音帧，$0F 的低 4 位是结束帧。
+  /* $0A 命令，一个字节 $00 是两个静音帧，$0F 的低 4 位是结束帧。 */
   bench.send({0x0A, 0x00, 0x0F});
   EXPECT_TRUE(bench.speech.playing());
   EXPECT_FALSE(bench.speech.ended());
@@ -131,7 +132,7 @@ TEST(SpeechLpc, BytesAfterTheEndAreDroppedUntilTheAcknowledge) {
   EXPECT_EQ(bench.speech.pendingBytes(), 0U);
   bench.speech.write(PORT, 0x0F);
   EXPECT_FALSE(bench.speech.ended());
-  // 重新开始后需要新的命令字节。
+  /* 重新开始后需要新的命令字节。 */
   bench.send({0x0A, 0x00, 0x0F});
   bench.run(25);
   EXPECT_TRUE(bench.speech.ended());
@@ -164,7 +165,10 @@ TEST(SpeechLpc, WaitsForDataWhenTheNextFrameIsMissing) {
 TEST(SpeechLpc, VoicedFramesProduceSoundAtTenKilohertz) {
   SpeechBench bench;
   const auto frame = voicedFrameD6();
-  // 三个帧加结束帧：开头读两帧，第一帧合成完读第三帧，第二帧合成完读到结束帧，共合成两帧（40 毫秒）。
+  /*
+   * 三个帧加结束帧：开头读两帧，第一帧合成完读第三帧，
+   * 第二帧合成完读到结束帧，共合成两帧（40 毫秒）。
+   */
   bench.send(stream(0x0A, concat(concat(frame, frame), frame)));
   bench.run(19.5);
   EXPECT_EQ(bench.speech.framesSynthesized(), 0U);
@@ -241,7 +245,7 @@ struct BbgSpeechBench {
 TEST(SpeechLpcBbg, StatusAlwaysHasTheLowNibbleSetAndBitSevenMeansNotFull) {
   BbgSpeechBench bench;
   EXPECT_EQ(bench.speech.read(PORT).value, 0x8F);
-  // 没有命令字节时写入的字节被丢弃，缓冲不会满。
+  /* 没有命令字节时写入的字节被丢弃，缓冲不会满。 */
   for (unsigned index = 0; index < 20; ++index) bench.speech.write(PORT, 0x00);
   EXPECT_EQ(bench.speech.read(PORT).value, 0x8F);
 }
@@ -307,7 +311,7 @@ TEST(SpeechLpcYuxing, FramesAreReadWithThePeTablesWithoutAnyCommandByte) {
 TEST(SpeechLpcYuxing, TheStatusReadsBusyWhenEightOrMoreBytesAreWaiting) {
   YuxingSpeechBench bench;
   const auto frame = voicedFramePe();
-  // 开头两帧收齐之后开始播放，播放期间后面的字节留在缓冲里。
+  /* 开头两帧收齐之后开始播放，播放期间后面的字节留在缓冲里。 */
   std::vector<Field> frames;
   for (unsigned index = 0; index < 8; ++index) frames = concat(frames, frame);
   bench.send(yuxingStream(frames));
@@ -342,6 +346,26 @@ TEST(SpeechLpcYuxing, ResetStopsPlaybackAndSilencesTheOutput) {
   EXPECT_FALSE(bench.speech.playing());
   EXPECT_EQ(bench.speech.pendingBytes(), 0U);
   EXPECT_EQ(bench.levels.back(), 0.0);
+}
+
+TEST(SpeechLpcYuxing, TheScrambledWriteTakesPairsOfCxNibblesOnlyAfterTheStartByte) {
+  /* 两个 $C0 拼成 $00，异或 $41 后是浊音帧的第一个字节，一个字节凑不成一帧，留在缓冲里。 */
+  YuxingSpeechBench bench;
+  bench.speech.writeScrambledCommand(0xC0);
+  bench.speech.writeScrambledCommand(0xC0);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "没有收到 $FF 之前不接收";
+  bench.speech.writeScrambledCommand(0xFF);
+  bench.speech.writeScrambledCommand(0xC0);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "只有半个字节";
+  bench.speech.writeScrambledCommand(0x12);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "不是 $Cx 的值丢弃";
+  bench.speech.writeScrambledCommand(0xC0);
+  EXPECT_EQ(bench.speech.pendingBytes(), 1U);
+  bench.speech.writeScrambledCommand(0x00);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "$00 复位芯片";
+  bench.speech.writeScrambledCommand(0xC0);
+  bench.speech.writeScrambledCommand(0xC0);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "复位后要再收到 $FF 才接收";
 }
 
 /** 邦谷变体的测试台：数据按半个字节送入（低半在先）。 */
@@ -379,6 +403,21 @@ TEST(SpeechLpcBung, TwoNibblesMakeOneByteLowHalfFirst) {
   EXPECT_EQ(bench.speech.pendingBytes(), 1U);
 }
 
+TEST(SpeechLpcBung, TheNibbleCommandSendsTheLowHalfOfFiveXAndAnyOtherValueResets) {
+  BungSpeechBench bench;
+  bench.run(25);
+  bench.speech.writeNibbleCommand(0x5A);
+  bench.speech.writeNibbleCommand(0x55);
+  EXPECT_EQ(bench.speech.pendingBytes(), 1U) << "$5A、$55 拼成一个字节";
+  bench.speech.writeNibbleCommand(0x5A);
+  bench.speech.writeNibbleCommand(0x00);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "不是 $5x 的值复位芯片";
+  bench.speech.writeNibbleCommand(0x51);
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "复位时没凑满的半字节也清掉了";
+  bench.speech.writeNibbleCommand(0x52);
+  EXPECT_EQ(bench.speech.pendingBytes(), 1U);
+}
+
 TEST(SpeechLpcBung, FramesPlayWithThePeTablesAndNoCommandByte) {
   BungSpeechBench bench;
   bench.run(25);
@@ -413,4 +452,84 @@ TEST(SpeechLpcBung, TheStatusIsNotReadyOnceSixtyFourBitsAreWaiting) {
   EXPECT_EQ(bench.speech.read(PORT).value, 0x00);
 }
 
-}  // namespace
+/** 灵童变体的测试台。 */
+struct LingtongSpeechBench {
+  LingtongSpeechBench() : speech(scheduler, MASTER_HZ, SpeechLpc::Variant::Lingtong) {
+    speech.onLevel = [this](double level) { levels.push_back(level); };
+  }
+  void send(const std::vector<std::uint8_t>& bytes) {
+    for (const std::uint8_t byte : bytes) speech.write(PORT, byte);
+  }
+  void run(double ms) { scheduler.advance(milliseconds(ms)); }
+  MasterScheduler scheduler;
+  SpeechLpc speech;
+  std::vector<double> levels;
+};
+
+/** 灵童的一条记录：记录头（以 $FC 结尾），之后是一组帧与结束帧。 */
+std::vector<std::uint8_t> lingtongRecord(const std::vector<Field>& frames) {
+  std::vector<std::uint8_t> bytes = {0x12, 0x34, 0xFC};
+  const auto body = yuxingStream(frames);
+  bytes.insert(bytes.end(), body.begin(), body.end());
+  return bytes;
+}
+
+TEST(SpeechLpcLingtong, TheRecordHeaderIsSkippedUpToItsClosingByte) {
+  LingtongSpeechBench bench;
+  EXPECT_EQ(bench.speech.read(PORT).value, 0x80) << "能写时位 7 为 1";
+  bench.send({0x12, 0x34, 0x56});
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U) << "记录头的字节被丢弃";
+  EXPECT_FALSE(bench.speech.playing());
+  const auto frame = voicedFramePe();
+  bench.send({0xFC});
+  bench.send(yuxingStream(concat(frame, frame)));
+  EXPECT_TRUE(bench.speech.playing()) << "$FC 之后的帧开始播放";
+}
+
+TEST(SpeechLpcLingtong, FramesPlayAtEightKilohertzFromTheFirstFrame) {
+  LingtongSpeechBench bench;
+  const auto frame = voicedFramePe();
+  bench.send(lingtongRecord(concat(frame, concat(frame, frame))));
+  bench.run(24.5);
+  EXPECT_EQ(bench.speech.framesSynthesized(), 0U) << "一帧 200 个采样，8 kHz 时是 25 毫秒";
+  bench.run(1.0);
+  EXPECT_EQ(bench.speech.framesSynthesized(), 1U);
+  bench.run(60);
+  EXPECT_EQ(bench.speech.framesSynthesized(), 3U) << "三个帧都合成，第一帧也不跳过";
+  double peak = 0;
+  for (const double level : bench.levels) {
+    ASSERT_TRUE(std::isfinite(level));
+    ASSERT_LE(std::fabs(level), 1.0);
+    peak = std::max(peak, std::fabs(level));
+  }
+  EXPECT_GT(peak, 0.01) << "浊音帧有声音";
+  EXPECT_EQ(bench.levels.back(), 0.0) << "读到结束帧后静音";
+}
+
+TEST(SpeechLpcLingtong, AfterTheEndFrameTheNextSegmentWaitsForANewRecordHeader) {
+  LingtongSpeechBench bench;
+  const auto frame = voicedFramePe();
+  bench.send(lingtongRecord(concat(frame, frame)));
+  bench.run(80);
+  ASSERT_EQ(bench.speech.framesSynthesized(), 2U);
+  bench.send({0x00, 0x11, 0x88});
+  bench.run(80);
+  EXPECT_EQ(bench.speech.framesSynthesized(), 2U) << "没有 $FC 之前的字节都当作记录头丢弃";
+  EXPECT_EQ(bench.speech.pendingBytes(), 0U);
+  bench.send(lingtongRecord(concat(frame, frame)));
+  bench.run(80);
+  EXPECT_EQ(bench.speech.framesSynthesized(), 4U);
+}
+
+TEST(SpeechLpcLingtong, TheStatusIsNotReadyOnceNineBytesAreWaiting) {
+  LingtongSpeechBench bench;
+  const auto frame = voicedFramePe();
+  std::vector<Field> frames;
+  for (unsigned index = 0; index < 8; ++index) frames = concat(frames, frame);
+  bench.send(lingtongRecord(frames));
+  ASSERT_TRUE(bench.speech.playing());
+  ASSERT_GE(bench.speech.pendingBytes(), SpeechLpc::LINGTONG_READY_BYTES);
+  EXPECT_EQ(bench.speech.read(PORT).value, 0x00);
+}
+
+}  /* namespace */

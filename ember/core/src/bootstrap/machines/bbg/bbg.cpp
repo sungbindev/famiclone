@@ -5,8 +5,10 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-16
- * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU（经主板代理，写 $2000、$2001、$2005 时同步写系统工作区）、$4000-$4013 与 $4015 APU、
- *       $4014 精灵 DMA、$4016-$4017 手柄 1、键盘与鼠标（写 $4017 转给 APU 的帧计数器）、$4020-$FFFF 主板（存储与整机寄存器，见 bbg-board.hpp）；$4018-$401F 无设备（开放总线）；
+ * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF PPU（经主板代理，
+ *       写 $2000、$2001、$2005 时同步写系统工作区）、$4000-$4013 与 $4015 APU、
+ *       $4014 精灵 DMA、$4016-$4017 手柄 1、键盘与鼠标（写 $4017 转给 APU 的帧计数器）、
+ *       $4020-$FFFF 主板（存储与整机寄存器，见 bbg-board.hpp）；$4018-$401F 无设备（开放总线）；
  *       PPU 总线：$0000-$3EFF 由主板译码（字符 RAM 与名称表显存），调色板在 PPU 内。
  * ------------------------------------------------------------------------
  */
@@ -45,9 +47,9 @@ std::size_t paletteSlot(std::uint32_t address) {
   return index;
 }
 
-}  // namespace
+}  /* namespace */
 
-// ---------------------------------------------------------------- 装配
+/* ---------------------------------------------------------------- 装配 */
 
 BbgMachine::BbgMachine(const BbgVariant& variant, std::vector<std::uint8_t> bios, hw::PrinterOutput* printerOutput, hw::FloppyActivity* floppyActivity,
                        std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive, std::shared_ptr<logic::hardware::TapeDeck> tapeDeck)
@@ -89,20 +91,20 @@ BbgMachine::BbgMachine(const BbgVariant& variant, std::vector<std::uint8_t> bios
 }
 
 BbgMachine::~BbgMachine() {
-  // 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。
+  /* 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。 */
   floppy_->detach(this);
   try {
     tapeDeck_->unbind(scheduler_);
   } catch (...) {
-    // 析构时无法再报告，录音文件保留已写入的部分。
+    /* 析构时无法再报告，录音文件保留已写入的部分。 */
   }
 }
 
 void BbgMachine::powerOn() {
-  // 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。
+  /* 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。 */
   tapeDeck_->bind(scheduler_, MASTER_CLOCK_HZ);
   tapeDeck_->setAudioRate(logic::hardware::Apu2a03::SAMPLE_RATE);
-  // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
+  /* 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。 */
   scheduler_.reset();
   ram_.fill(0);
   keyboard_.reset();
@@ -127,7 +129,7 @@ void BbgMachine::powerOn() {
 void BbgMachine::powerOff() {
   poweredOn_ = false;
   board_.stopLineClock();
-  // 断电时磁带机停止并断开，磁带留在里面。
+  /* 断电时磁带机停止并断开，磁带留在里面。 */
   tapeDeck_->unbind(scheduler_);
 }
 
@@ -179,11 +181,11 @@ void BbgMachine::setButtons(unsigned port, std::uint8_t buttons) {
   joypad_.setButtons(buttons);
 }
 
-// ---------------------------------------------------------------- 输入
+/* ---------------------------------------------------------------- 输入 */
 
 void BbgMachine::input(const hw::InputEvent& event) {
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
-    // 键位表里没有的键丢弃。
+    /* 键位表里没有的键丢弃。 */
     keyboard_.setKey(key->code, key->down);
   } else if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) {
     applyMouse(*mouse);
@@ -200,7 +202,7 @@ void BbgMachine::applyMouse(const hw::MouseInput& mouse) {
   mouse_.move(step->dx, step->dy, buttons);
 }
 
-// ---------------------------------------------------------------- 调试接口
+/* ---------------------------------------------------------------- 调试接口 */
 
 std::vector<hw::MemorySpace> BbgMachine::memorySpaces() const {
   const BbgVariant& variant = board_.variant();
@@ -255,7 +257,7 @@ void BbgMachine::readMemory(std::string_view space, std::uint32_t address, std::
 }
 
 void BbgMachine::writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) {
-  // 调试写入不触发读写断点，也不进记录。
+  /* 调试写入不触发读写断点，也不进记录。 */
   const CpuDebugKit::Suspend suspend(debug_, true);
   const auto copyTo = [&](std::vector<std::uint8_t>& target) {
     checkRange(space, target.size(), address, bytes.size());
@@ -381,4 +383,4 @@ hw::StepResult BbgMachine::step(hw::StepUnit unit, std::uint64_t count, bool sto
   return result;
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

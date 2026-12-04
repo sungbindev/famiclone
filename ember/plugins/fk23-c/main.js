@@ -1,18 +1,27 @@
-/*
- * ------------------------------------------------------------------------
- * 名称：main.js
- * 说明：FK23C（mapper 176）的寄存器逻辑：$5010-$5013 的外部寄存器、$8000-$FFFF 的 MMC3 式寄存器（含扩展模式）、扫描线 IRQ 与子映射器 4 的语音芯片。
- * 作者：sungbin
- * 邮箱：sungbin@3578.cn
- * 日期：2026-12-04
- * 备注：寄存器写入后统一按状态重新计算各窗口；IRQ 按 PPU 地址线 A12 的上升沿计数，条件满足后延迟 2 个 CPU 周期拉低 IRQ。
- * ------------------------------------------------------------------------
- */
+// ------------------------------------------------------------------------
+// 名称：main.js
+// 说明：FK23C（mapper 176）的寄存器逻辑：$5010-$5013 的外部寄存器、
+//       $8000-$FFFF 的 MMC3 式寄存器（含扩展模式）、扫描线 IRQ 与子映射器 4 的语音芯片。
+// 作者：sungbin
+// 邮箱：sungbin@3578.cn
+// 日期：2026-12-04
+// 备注：寄存器写入后统一按状态重新计算各窗口；
+//       IRQ 按 PPU 地址线 A12 的上升沿计数，条件满足后延迟 2 个 CPU 周期拉低 IRQ。
+// ------------------------------------------------------------------------
 
 const PRG_WINDOWS = ['prg-8000', 'prg-a000', 'prg-c000', 'prg-e000'];
 const CHR_WINDOWS = ['chr-0000', 'chr-0400', 'chr-0800', 'chr-0c00', 'chr-1000', 'chr-1400', 'chr-1800', 'chr-1c00'];
 const MIRRORING = ['vertical', 'horizontal', 'single0', 'single1'];
 const INITIAL_REGISTERS = [0, 2, 4, 5, 6, 7, 0, 1, 0xfe, 0xff, 0xff, 0xff];
+/** 外部寄存器 $5010-$5013：地址里这些位都为 1 才译码到（低 2 位选寄存器）。 */
+const OUTER_REGISTER_BITS = 0x5010;
+/** 16M 的卡把写 $8000 的 $46 与 $47 互换。 */
+const SWAPPED_CARD_PRG_SIZE = 16384 * 1024;
+const SWAPPED_SELECT_A = 0x46;
+const SWAPPED_SELECT_B = 0x47;
+/** 程序与图案都是 1M 的卡上电时外层页就是 $20。 */
+const ONE_MEGABYTE = 1024 * 1024;
+const ONE_MEGABYTE_OUTER_PAGE = 0x20;
 /** 子映射器 4 是学习卡的板子：外层页的接线不同，收录的卡另带语音芯片。 */
 const LEARNING_VARIANT = 4;
 /** $A001 位 2 打开时读图案 RAM 的 1K 页数。 */
@@ -29,6 +38,7 @@ function prg16(ctx, slot, page) {
   prg8(ctx, slot * 2 + 1, page + 1);
 }
 
+/** 第 slot 个 1K 图案窗口接到第 page 个 1K 页（图案 ROM 或图案 RAM）。 */
 function chr1(ctx, slot, page) {
   ctx.window(CHR_WINDOWS[slot]).select(usesChrRam(ctx, page) ? 'chr-ram' : 'chr', page);
 }
@@ -43,6 +53,7 @@ function usesChrRam(ctx, page) {
   return state.selectChrRam !== 0 || (state.wramConfig !== 0 && state.chrRamFirst !== 0 && page < FIRST_RAM_PAGES);
 }
 
+/** 按 $5010 的程序模式重算 4 个 8K 程序窗口。 */
 function updatePrg(ctx) {
   const state = ctx.state;
   switch (state.prgMode) {
@@ -87,6 +98,7 @@ function updatePrg(ctx) {
   }
 }
 
+/** 按 MMC3 或 CNROM 模式重算 8 个 1K 图案窗口。 */
 function updateChr(ctx) {
   const state = ctx.state;
   if (!state.mmc3ChrMode) {
@@ -119,6 +131,7 @@ function updateChr(ctx) {
   chr1(ctx, 7 ^ swap, (state.r5 & innerMask) | outer);
 }
 
+/** 重算镜像、程序与图案窗口、工作 RAM 窗口。 */
 function updateState(ctx) {
   const state = ctx.state;
   ctx.nametable.set(MIRRORING[state.mirroring & (state.allowSingle ? 3 : 1)]);
@@ -164,8 +177,7 @@ function writeLow(ctx, addr, value) {
     return;
   }
   if (!state.fk23Regs && state.wramConfig) return;
-  const mask = 0x5010;
-  if ((addr & mask) !== mask) return;
+  if ((addr & OUTER_REGISTER_BITS) !== OUTER_REGISTER_BITS) return;
   switch (addr & 0x03) {
     case 0:
       state.prgMode = value & 0x07;
@@ -206,7 +218,7 @@ function writeHigh(ctx, addr, rawValue) {
   }
   switch (addr & 0xe001) {
     case 0x8000:
-      if (ctx.header.prgSize === 16384 * 1024 && (value === 0x46 || value === 0x47)) value ^= 1;
+      if (ctx.header.prgSize === SWAPPED_CARD_PRG_SIZE && (value === SWAPPED_SELECT_A || value === SWAPPED_SELECT_B)) value ^= 1;
       state.invertPrg = (value & 0x40) !== 0 ? 1 : 0;
       state.invertChr = (value & 0x80) !== 0 ? 1 : 0;
       state.curReg = value & 0x0f;
@@ -255,10 +267,12 @@ function writeHigh(ctx, addr, rawValue) {
 }
 
 export default {
+  /** 上电复位：寄存器回到初值并重算；软复位不改寄存器。 */
   reset(ctx, kind) {
     const state = ctx.state;
     if (kind !== 'power') {
-      // 软复位只在带电池、工作 RAM 分页设置与图案 RAM 都打开时回到第一个外层页，其他寄存器保持（语音芯片由宿主复位）。
+      // 软复位只在带电池、工作 RAM 分页设置与图案 RAM 都打开时回到第一个外层页，
+      // 其他寄存器保持（语音芯片由宿主复位）。
       if (state.wramConfig !== 0 && state.selectChrRam !== 0 && ctx.header.battery) {
         state.prgBase = 0;
         updateState(ctx);
@@ -267,16 +281,18 @@ export default {
     }
     state.prgMode = 0;
     state.mmc3ChrMode = 1;
-    state.prgBase = ctx.header.prgSize === 1024 * 1024 && ctx.header.prgSize === ctx.header.chrSize ? 0x20 : 0;
+    state.prgBase = ctx.header.prgSize === ONE_MEGABYTE && ctx.header.prgSize === ctx.header.chrSize ? ONE_MEGABYTE_OUTER_PAGE : 0;
     state.speech = declares(ctx, 'speech') ? 1 : 0;
     state.wramEnabled = isLearningBoard(ctx) ? 1 : 0;
     for (let index = 0; index < INITIAL_REGISTERS.length; index++) state['r' + index] = INITIAL_REGISTERS[index];
     updateState(ctx);
   },
+  /** 读：带语音的卡在地址位 11 为 1 时读语音芯片是否可写，其余不驱动数据线。 */
   read(ctx, bus, addr) {
     if (hasSpeech(ctx) && (addr & 0x800) !== 0) return ctx.device('speech').read('ready');
     return undefined;
   },
+  /** 写：$8000 以下是外部寄存器与语音，以上是 MMC3 式的寄存器。 */
   write(ctx, bus, addr, value) {
     if (addr < 0x8000) writeLow(ctx, addr, value);
     else writeHigh(ctx, addr, value);
@@ -288,6 +304,7 @@ export default {
     if (state.irqCounter === 0 && state.irqEnabled) ctx.timer.after('irq', 2);
     state.irqReload = 0;
   },
+  /** A12 计数到 0 两个周期后拉低中断。 */
   onTimer(ctx) {
     ctx.irq.assert();
   }

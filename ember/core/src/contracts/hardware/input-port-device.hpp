@@ -6,7 +6,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：输入口把每次读写交给接在上面的全部信号源，读数按 bootstrap/hardware/input-port.hpp 的规则合并；
+ * 备注：输入口把每次读写交给接在上面的全部信号源，
+ *       读数按 bootstrap/hardware/input-port.hpp 的规则合并；
  *       信号源只回答它驱动的位，其余位交给手柄口与其他信号源；
  *       插在手柄插座上的设备接通时占用这个插座（读数取代手柄），没接通时什么也不驱动。
  * ------------------------------------------------------------------------
@@ -66,7 +67,8 @@ class InputPortDevice {
   [[nodiscard]] virtual BusRead read(std::uint16_t address) = 0;
 
   /**
-   * 插在手柄插座上的设备给出插座与接通状态；接在单独信号线上的设备（默认）返回空，读数与手柄按线或合并。
+   * 插在手柄插座上的设备给出插座与接通状态；
+   * 接在单独信号线上的设备（默认）返回空，读数与手柄按线或合并。
    */
   [[nodiscard]] virtual std::optional<PadSocket> padSocket() const { return std::nullopt; }
 };

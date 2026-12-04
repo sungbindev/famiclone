@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：parallel-port.hpp
- * 说明：硬件契约：并口。主机把数据与控制线送给打印机，打印机把状态线送回主机；信号都用引脚电平表示（true 为高电平）。
+ * 说明：硬件契约：并口。主机把数据与控制线送给打印机，
+ *       打印机把状态线送回主机；信号都用引脚电平表示（true 为高电平）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
@@ -21,7 +22,9 @@ class ParallelPort {
  public:
   virtual ~ParallelPort() = default;
 
-  /** 主机把 8 位数据线设为 value；6576 写 $4025 时芯片自动产生选通，所以打印机在这时就收下这个字节。 */
+  /**
+   * 主机把 8 位数据线设为 value；6576 写 $4025 时芯片自动产生选通，所以打印机在这时就收下这个字节。
+   */
   virtual void writeData(std::uint8_t value) = 0;
 
   /** #Strobe 线的电平：只记录电平；6576 的数据在写数据寄存器时就被打印机收下。 */
@@ -75,4 +78,4 @@ class NullParallelPort final : public ParallelPort {
   [[nodiscard]] bool attached() const override { return false; }
 };
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

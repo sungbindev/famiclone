@@ -36,4 +36,4 @@ class VoiceMixer {
   contracts::hardware::MasterTime mixedUntil_{0};
 };
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

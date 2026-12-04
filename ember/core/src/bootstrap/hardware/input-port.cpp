@@ -58,6 +58,7 @@ void InputPort::write(std::uint16_t address, std::uint8_t value) {
   for (hw::InputPortDevice* layer : layers_) layer->write(address, value);
 }
 
+/** 接通的手柄插座设备，按叠加顺序列出。 */
 std::vector<hw::PadOccupancy> InputPort::occupancies() const {
   std::vector<hw::PadOccupancy> result;
   for (const hw::InputPortDevice* layer : layers_) {

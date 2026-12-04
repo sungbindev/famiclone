@@ -1,11 +1,15 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：cartridge-hardware-test.cpp
- * 说明：卡带声明的硬件的测试：设备目录认得的类型与清单检查、软驱控制器按寄存器名读写并以事件通知中断、键盘的键位表，以及经典 FC 主机按声明改制式、创建设备并按标识交出。
+ * 说明：卡带声明的硬件的测试：设备目录认得的类型、选项检查与创建、
+ *       软驱控制器按寄存器名读写并以事件通知中断、语音设备的各种写法、键盘的键位表，
+ *       以及经典 FC 主机按声明改制式、创建设备与打印机、把按键与鼠标交给设备、
+ *       混入设备的声音、上电与复位时复位设备。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：软驱用真实的驱动器与控制器模块；主机只用 FcMachine，不装卡带。
+ * 备注：软驱用真实的驱动器与控制器模块；主机只用 FcMachine，不装卡带；
+ *       主机交给设备的事件用只认得类型 spy 的替身目录与替身设备记录。
  * ------------------------------------------------------------------------
  */
 
@@ -27,6 +31,7 @@
 #include "contracts/hardware/hardware-catalog.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "contracts/hardware/parallel-port.hpp"
+#include "contracts/hardware/printer-output.hpp"
 #include "logic/hardware/floppy-drive/standard-floppy-drive.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
 #include "shared/errors/core-error.hpp"
@@ -75,15 +80,130 @@ TEST(HardwareCatalog, KnowsTheRegisteredTypesPerRole) {
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-subor"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-fc"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-pyramid"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "keyboard-xt"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "mouse-subor24"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "mouse-ps2"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Port, "printer-status-line"));
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "keyboard-bbg")) << "步步高键盘是 keyboard-subor 的一种键表";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "keyboard-zecheng")) << "泽诚键盘是 keyboard-pyramid 的一种协议";
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "speech-lpc"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "fdc-upd765"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "keyboard-bung"));
   EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "mouse-bung"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "disk2"));
+  EXPECT_TRUE(catalog.knows(hw::DeviceRole::Bus, "printer-parallel"));
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Bus, "keyboard-subor")) << "键盘只能接在输入口上";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Port, "fdc-upd765")) << "软驱控制器只能接在卡带地址范围内";
   EXPECT_FALSE(catalog.knows(hw::DeviceRole::Bus, "nothing"));
+}
+
+TEST(HardwareCatalog, EveryTypePassesTheCheckWithoutOptionsAndCanBeCreated) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  Floppy floppy;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, &floppy.bay, noPrinter};
+  for (const char* type : {"keyboard-subor", "keyboard-fc", "keyboard-pyramid", "keyboard-xt", "mouse-subor24", "mouse-ps2",
+                           "printer-status-line"}) {
+    EXPECT_EQ(catalog.check(hw::DeviceRole::Port, deviceSpec("device", type)), "") << type;
+    EXPECT_NE(catalog.createPort(deviceSpec("device", type), environment), nullptr) << type;
+  }
+  for (const char* type : {"speech-lpc", "fdc-upd765", "disk2", "printer-parallel", "keyboard-bung", "mouse-bung"}) {
+    EXPECT_EQ(catalog.check(hw::DeviceRole::Bus, deviceSpec("device", type)), "") << type;
+    EXPECT_NE(catalog.createBus(deviceSpec("device", type), environment), nullptr) << type;
+  }
+}
+
+/** 一个选项的一个取值与检查应当的结果。 */
+struct OptionCase {
+  hw::DeviceRole role;
+  const char* type;
+  const char* name;
+  hw::OptionValue value;
+  bool accepted;
+};
+
+TEST(HardwareCatalog, EveryOptionAcceptsItsValuesAndRejectsOthers) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  Floppy floppy;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, &floppy.bay, noPrinter};
+  using Role = hw::DeviceRole;
+  const OptionCase cases[] = {
+      {Role::Port, "keyboard-subor", "keys", std::string("bbg"), true},
+      {Role::Port, "keyboard-subor", "keys", std::string("mars"), false},
+      {Role::Port, "keyboard-subor", "layout", std::string("reduced"), true},
+      {Role::Port, "keyboard-subor", "layout", std::string("extended"), true},
+      {Role::Port, "keyboard-subor", "layout", std::string("bt686"), true},
+      {Role::Port, "keyboard-subor", "layout", std::string("mars"), false},
+      {Role::Port, "keyboard-subor", "altAtEnd", true, true},
+      {Role::Port, "keyboard-subor", "altAtEnd", std::int64_t{1}, false},
+      {Role::Port, "keyboard-pyramid", "protocol", std::string("zecheng"), true},
+      {Role::Port, "keyboard-pyramid", "protocol", std::string("kingwon"), true},
+      {Role::Port, "keyboard-pyramid", "protocol", std::string("mars"), false},
+      {Role::Port, "keyboard-xt", "layout", std::string("full"), false},
+      {Role::Port, "mouse-subor24", "invertCounts", true, true},
+      {Role::Port, "mouse-subor24", "port", std::int64_t{2}, true},
+      {Role::Port, "mouse-subor24", "port", std::int64_t{3}, false},
+      {Role::Port, "mouse-ps2", "xFirst", true, true},
+      {Role::Port, "mouse-ps2", "xFirst", std::string("yes"), false},
+      {Role::Port, "printer-status-line", "bit", std::int64_t{7}, true},
+      {Role::Port, "printer-status-line", "bit", std::int64_t{8}, false},
+      {Role::Port, "printer-status-line", "signal", std::string("ack"), true},
+      {Role::Port, "printer-status-line", "signal", std::string("mars"), false},
+      {Role::Port, "printer-status-line", "invert", true, true},
+      {Role::Bus, "speech-lpc", "variant", std::string("lingtong"), true},
+      {Role::Bus, "speech-lpc", "variant", std::string("bung"), true},
+      {Role::Bus, "disk2", "format", std::string("pyramid"), true},
+      {Role::Bus, "disk2", "format", std::string("mars"), false},
+      {Role::Bus, "printer-parallel", "port", std::int64_t{1}, false},
+      {Role::Bus, "keyboard-bung", "layout", std::string("full"), false},
+      {Role::Bus, "mouse-bung", "xFirst", true, false},
+  };
+  for (const OptionCase& item : cases) {
+    hw::HardwareDevice spec = deviceSpec("device", item.type);
+    spec.options[item.name] = item.value;
+    const std::string problem = catalog.check(item.role, spec);
+    EXPECT_EQ(problem.empty(), item.accepted) << item.type << " " << item.name << "：" << problem;
+    if (!item.accepted) continue;
+    if (item.role == Role::Port) EXPECT_NE(catalog.createPort(spec, environment), nullptr) << item.type << " " << item.name;
+    else EXPECT_NE(catalog.createBus(spec, environment), nullptr) << item.type << " " << item.name;
+  }
+}
+
+TEST(HardwareCatalog, TheSpeechDeviceNamesTheWaysOfWritingTheChip) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  hw::HardwareDevice spec = deviceSpec("speech", "speech-lpc");
+  spec.options["variant"] = std::string("subor");
+  const std::unique_ptr<hw::CartridgeDevice> subor = catalog.createBus(spec, environment);
+  subor->reset(true);
+  EXPECT_EQ(subor->readRegister("ready", true), 0x40) << "缓冲有空位时位 6 为 1";
+  subor->writeRegister("nibble", 0x0A);
+  subor->writeRegister("nibble", 0x00);
+  subor->writeRegister("nibble", 0x00);
+  subor->writeRegister("nibble", 0x00);
+  EXPECT_EQ(subor->state("playing"), 1U) << "半字节两个一组拼成命令字节 $0A 与一个数据字节";
+  subor->writeRegister("reset", 0);
+  EXPECT_EQ(subor->state("playing"), 0U);
+
+  spec.options["variant"] = std::string("bung");
+  const std::unique_ptr<hw::CartridgeDevice> bung = catalog.createBus(spec, environment);
+  bung->reset(true);
+  bung->writeRegister("pe", 0x5A);
+  bung->writeRegister("pe", 0x55);
+  EXPECT_EQ(bung->state("pending"), 1U) << "$5x 送半字节";
+  bung->writeRegister("pe", 0x00);
+  EXPECT_EQ(bung->state("pending"), 0U) << "其他值复位";
+
+  spec.options["variant"] = std::string("yuxing");
+  const std::unique_ptr<hw::CartridgeDevice> yuxing = catalog.createBus(spec, environment);
+  yuxing->reset(true);
+  yuxing->writeRegister("scrambled", 0xFF);
+  yuxing->writeRegister("scrambled", 0xC0);
+  yuxing->writeRegister("scrambled", 0xC0);
+  EXPECT_EQ(yuxing->state("pending"), 1U) << "$FF 之后两个 $Cx 拼成一个字节（异或 $41 后是一帧的开头）";
+  EXPECT_THROW(yuxing->writeRegister("mars", 0), std::out_of_range);
 }
 
 TEST(HardwareCatalog, ReportsTheTraitsOfEachType) {
@@ -212,7 +332,29 @@ TEST(HardwareCatalog, TheBungMouseHandsOverItsMotionAsAThreeByteReport) {
   EXPECT_EQ(mouse->readRegister("report2", true), 0xBE);
 }
 
-TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
+TEST(HardwareCatalog, TheDiskIiControllerDrivesTheHostsFloppyA) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  Floppy floppy;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, &floppy.bay, noPrinter};
+  const std::unique_ptr<hw::CartridgeDevice> disk = catalog.createBus(deviceSpec("disk", "disk2"), environment);
+  disk->reset(true);
+  EXPECT_EQ(disk->state("inserted"), 0U);
+  EXPECT_EQ(disk->state("motor"), 0U);
+  disk->writeRegister("r9", 0);
+  EXPECT_EQ(disk->state("motor"), 1U) << "r9 是马达开";
+  EXPECT_EQ(disk->readRegister("r12", false), 0) << "peek 不碰控制器";
+  EXPECT_THROW(disk->readRegister("r16", true), std::out_of_range);
+}
+
+TEST(HardwareCatalog, TheDiskIiControllerNeedsTheFloppyOfTheHost) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  const hw::DeviceEnvironment noFloppy{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  EXPECT_THROW(static_cast<void>(catalog.createBus(deviceSpec("disk", "disk2"), noFloppy)), ember::shared::CoreError);
+}
+
+TEST(HardwareCatalog, CheckRejectsUnknownOptionsAndBadFloppyRegisterNames) {
   const StandardHardwareCatalog catalog;
 
   hw::HardwareDevice fdc = busSpec("fdc", "fdc-upd765", {hw::RegisterRoute{0x4304, 0xFFFF, "r4", "r5"}});
@@ -224,7 +366,10 @@ TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
   EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("读寄存器只能是 r0、r1"), std::string::npos);
   fdc.routes = {hw::RegisterRoute{0x4304, 0xFFFF, "", "data"}};
   EXPECT_NE(catalog.check(hw::DeviceRole::Bus, fdc).find("写寄存器只能是 r0、r1"), std::string::npos);
+}
 
+TEST(HardwareCatalog, CheckRejectsBadSpeechRegisterNamesAndVariants) {
+  const StandardHardwareCatalog catalog;
   hw::HardwareDevice speech = busSpec("speech", "speech-lpc", {hw::RegisterRoute{0x4600, 0xFFFF, "status", "data"}});
   EXPECT_EQ(catalog.check(hw::DeviceRole::Bus, speech), "");
   speech.routes = {hw::RegisterRoute{0x4600, 0xFFFF, "status", "yuxing"}};
@@ -237,23 +382,14 @@ TEST(HardwareCatalog, CheckRejectsUnknownOptionsBadRegisterNamesAndBadKeymaps) {
   speech.routes = {hw::RegisterRoute{0x4600, 0xFFFF, "status", "data"}};
   speech.options["variant"] = std::string("mars");
   EXPECT_NE(catalog.check(hw::DeviceRole::Bus, speech).find("variant"), std::string::npos);
+}
 
+TEST(HardwareCatalog, CheckRejectsKeymapTargetsThatAreNotOnTheKeyboard) {
+  const StandardHardwareCatalog catalog;
   hw::HardwareDevice keyboard = deviceSpec("keyboard", "keyboard-subor");
   EXPECT_EQ(catalog.check(hw::DeviceRole::Port, keyboard), "");
   keyboard.keymap["KeyZ"] = "NoSuchKey";
   EXPECT_NE(catalog.check(hw::DeviceRole::Port, keyboard).find("不在这个键盘上"), std::string::npos);
-}
-
-TEST(HardwareCatalog, TheFloppyControllerNeedsTheFloppyOfTheHost) {
-  const StandardHardwareCatalog catalog;
-  MasterScheduler scheduler;
-  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
-  try {
-    static_cast<void>(catalog.createBus(deviceSpec("fdc", "fdc-upd765"), environment));
-    FAIL() << "主机没有软驱时应当抛出异常";
-  } catch (const ember::shared::CoreError& error) {
-    EXPECT_EQ(error.code(), hw::ERROR_FLOPPY_UNAVAILABLE);
-  }
 }
 
 TEST(HardwareCatalog, TheFloppyControllerReadsAndWritesRegistersByName) {
@@ -287,7 +423,7 @@ TEST(HardwareCatalog, TheFloppyControllerReportsTheDriveAndNotifiesInterruptsAsE
   EXPECT_EQ(fdc->state("inserted"), 1U) << "盘片留在驱动器里，随时可以插拔";
   EXPECT_EQ(fdc->state("cylinder"), 0U);
 
-  // 离开复位后控制器轮询驱动器，约 1000 步之后请求中断。
+  /* 离开复位后控制器轮询驱动器，约 1000 步之后请求中断。 */
   fdc->writeRegister("r2", 0x1C);
   EXPECT_EQ(fdc->state("motor"), 1U);
   scheduler.advance(1000 * FLOPPY_STEP);
@@ -318,6 +454,20 @@ TEST(HardwareCatalog, AKeyboardTakesItsKeymapIntoAccount) {
   EXPECT_THROW(keyboard->writeRegister("data", 0), std::out_of_range);
 }
 
+TEST(HardwareCatalog, PeekingAKeyboardRegisterDoesNotMoveItsScan) {
+  const StandardHardwareCatalog catalog;
+  MasterScheduler scheduler;
+  const hw::DeviceEnvironment environment{scheduler, FLOPPY_CLOCK_HZ, FRAMES_PER_SECOND, hw::ClockDomain{12}, nullptr, noPrinter};
+  const std::unique_ptr<hw::PortDevice> keyboard = catalog.createPort(deviceSpec("keyboard", "keyboard-pyramid"), environment);
+  keyboard->reset(true);
+  ASSERT_TRUE(keyboard->setKey("ShiftLeft", true)) << "第 0 行列 0";
+  const std::uint8_t first = keyboard->readRegister("data", false);
+  EXPECT_NE(first, 0);
+  EXPECT_EQ(keyboard->readRegister("data", false), first) << "peek 不推进列";
+  EXPECT_EQ(keyboard->readRegister("data", true), first);
+  EXPECT_EQ(keyboard->readRegister("data", false), 0) << "真正的读推进到列 1";
+}
+
 TEST(FcMachineHardware, ADendyDeclarationChangesTheFrameRate) {
   FcMachine ntsc;
   EXPECT_NEAR(ntsc.framesPerSecond(), 60.0988, 0.001);
@@ -334,12 +484,9 @@ TEST(FcMachineHardware, ADendyDeclarationChangesTheFrameRate) {
   EXPECT_NEAR(longFrame.framesPerSecond(), 49.847, 0.01) << "每帧 313 行";
 }
 
-TEST(FcMachineHardware, DeclaredDevicesAreFoundByIdAndAKeyboardBelongsToTheMachine) {
+TEST(FcMachineHardware, DeclaredDevicesAreFoundById) {
   Floppy floppy;
   FcMachine machine(nullptr, std::make_shared<const StandardHardwareCatalog>(), floppy.drive, nullptr);
-  EXPECT_FALSE(machine.keyboardIsMachineInput());
-  EXPECT_FALSE(machine.hasMouse());
-
   hw::CartridgeHardware hardware;
   hardware.ports.push_back(deviceSpec("keyboard", "keyboard-subor"));
   hardware.bus.push_back(busSpec("fdc", "fdc-upd765", {hw::RegisterRoute{0x4304, 0xFFFF, "r4", ""}}));
@@ -347,8 +494,16 @@ TEST(FcMachineHardware, DeclaredDevicesAreFoundByIdAndAKeyboardBelongsToTheMachi
   EXPECT_NE(machine.cartridgeDevice("keyboard"), nullptr);
   EXPECT_NE(machine.cartridgeDevice("fdc"), nullptr);
   EXPECT_EQ(machine.cartridgeDevice("nothing"), nullptr);
+}
+
+TEST(FcMachineHardware, ADeclaredKeyboardBelongsToTheMachine) {
+  FcMachine machine(nullptr, std::make_shared<const StandardHardwareCatalog>());
+  EXPECT_FALSE(machine.keyboardIsMachineInput());
+  hw::CartridgeHardware hardware;
+  hardware.ports.push_back(deviceSpec("keyboard", "keyboard-subor"));
+  machine.applyCartridgeHardware(hardware);
   EXPECT_TRUE(machine.keyboardIsMachineInput());
-  EXPECT_FALSE(machine.hasMouse());
+  EXPECT_FALSE(machine.hasMouse()) << "键盘不是鼠标";
 }
 
 TEST(FcMachineHardware, AFloppyControllerNeedsAMachineWithAFloppy) {
@@ -375,4 +530,158 @@ TEST(FcMachineHardware, ADeviceTypeThatIsNotInTheCatalogIsRejected) {
   }
 }
 
-}  // namespace
+/** 记录主机交来的复位、按键、鼠标事件，并往声音里加固定电平的设备。 */
+class SpyDevice final : public hw::CartridgeDevice {
+ public:
+  explicit SpyDevice(bool takesMouse) : takesMouse_(takesMouse) {}
+  void reset(bool power) override { resets.push_back(power); }
+  std::uint8_t readRegister(std::string_view /*name*/, bool /*sideEffects*/) override { return 0; }
+  void writeRegister(std::string_view /*name*/, std::uint8_t /*value*/) override {}
+  [[nodiscard]] std::uint32_t state(std::string_view /*name*/) const override { return 0; }
+  void mixAudio(std::vector<float>& samples) override {
+    for (float& sample : samples) sample += LEVEL;
+  }
+  bool setKey(std::string_view code, bool down) override {
+    keys.emplace_back(std::string(code), down);
+    return true;
+  }
+  bool mouse(const hw::MouseInput& /*input*/) override {
+    ++mice;
+    return takesMouse_;
+  }
+  void releaseAll() override { ++releases; }
+
+  /** 加进每个采样的电平。 */
+  static constexpr float LEVEL = 0.25F;
+  std::vector<bool> resets;
+  std::vector<std::pair<std::string, bool>> keys;
+  int mice{0};
+  int releases{0};
+
+ private:
+  bool takesMouse_;
+};
+
+/** 只认得类型 spy 的目录：特性由测试给出，创建的设备都记下来。 */
+class SpyCatalog final : public hw::HardwareCatalog {
+ public:
+  explicit SpyCatalog(hw::DeviceTraits traits) : traits_(traits) {}
+  [[nodiscard]] bool knows(hw::DeviceRole role, std::string_view type) const override {
+    return role == hw::DeviceRole::Bus && type == "spy";
+  }
+  [[nodiscard]] hw::DeviceTraits traits(hw::DeviceRole role, std::string_view type) const override {
+    return knows(role, type) ? traits_ : hw::DeviceTraits{};
+  }
+  [[nodiscard]] std::string check(hw::DeviceRole /*role*/, const hw::HardwareDevice& /*spec*/) const override { return {}; }
+  [[nodiscard]] std::unique_ptr<hw::PortDevice> createPort(const hw::HardwareDevice& /*spec*/,
+                                                           const hw::DeviceEnvironment& /*environment*/) const override {
+    throw ember::shared::CoreError(hw::ERROR_DEVICE_UNKNOWN, "没有输入口设备");
+  }
+  [[nodiscard]] std::unique_ptr<hw::CartridgeDevice> createBus(const hw::HardwareDevice& /*spec*/,
+                                                               const hw::DeviceEnvironment& /*environment*/) const override {
+    auto device = std::make_unique<SpyDevice>(traits_.mouse);
+    created.push_back(device.get());
+    return device;
+  }
+
+  /** 创建过的设备，按创建顺序。 */
+  mutable std::vector<SpyDevice*> created;
+
+ private:
+  hw::DeviceTraits traits_;
+};
+
+/** 记录收到的页、给出用户所选打印机的输出方。 */
+class PageCollector final : public hw::PrinterOutput {
+ public:
+  void outputPage(hw::PrintedPage page) override { pages.push_back(std::move(page)); }
+  [[nodiscard]] hw::PrinterModel model() const override { return hw::PrinterModel::NinePin; }
+  std::vector<hw::PrintedPage> pages;
+};
+
+/** 声明一个 spy 设备的硬件。 */
+hw::CartridgeHardware spyHardware() {
+  hw::CartridgeHardware hardware;
+  hardware.bus.push_back(busSpec("spy", "spy", {}));
+  return hardware;
+}
+
+TEST(FcMachineHardware, APrinterIsCreatedOnlyForADeviceThatUsesItAndWhenThereIsAnOutput) {
+  PageCollector output;
+  FcMachine withOutput(nullptr, std::make_shared<const StandardHardwareCatalog>(), nullptr, nullptr, &output);
+  EXPECT_EQ(withOutput.printer(), nullptr) << "没有声明设备时没有打印机";
+  hw::CartridgeHardware hardware;
+  hardware.bus.push_back(busSpec("printer", "printer-parallel", {hw::RegisterRoute{0x4304, 0xFFFF, "", "data"}}));
+  withOutput.applyCartridgeHardware(hardware);
+  ASSERT_NE(withOutput.printer(), nullptr);
+  EXPECT_FALSE(withOutput.printer()->pageHasContent());
+
+  FcMachine withoutOutput(nullptr, std::make_shared<const StandardHardwareCatalog>());
+  withoutOutput.applyCartridgeHardware(hardware);
+  EXPECT_EQ(withoutOutput.printer(), nullptr) << "没有输出方时主机不接打印机";
+
+  FcMachine noPrinterDevice(nullptr, std::make_shared<const StandardHardwareCatalog>(), nullptr, nullptr, &output);
+  hw::CartridgeHardware keyboardOnly;
+  keyboardOnly.ports.push_back(deviceSpec("keyboard", "keyboard-subor"));
+  noPrinterDevice.applyCartridgeHardware(keyboardOnly);
+  EXPECT_EQ(noPrinterDevice.printer(), nullptr) << "没有用到打印机的设备时不接打印机";
+}
+
+TEST(FcMachineHardware, KeysGoOnlyToTheDevicesWhenAKeyboardIsDeclared) {
+  auto catalog = std::make_shared<const SpyCatalog>(hw::DeviceTraits{true, false, false});
+  FcMachine machine(nullptr, catalog);
+  machine.applyCartridgeHardware(spyHardware());
+  ASSERT_EQ(catalog->created.size(), 1U);
+  EXPECT_TRUE(machine.keyboardIsMachineInput());
+  machine.input(hw::KeyInput{"KeyA", true});
+  machine.input(hw::KeyInput{"KeyA", false});
+  EXPECT_EQ(catalog->created[0]->keys, (std::vector<std::pair<std::string, bool>>{{"KeyA", true}, {"KeyA", false}}));
+}
+
+TEST(FcMachineHardware, ADeclaredMouseMakesTheMachineHaveAMouseAndTakesItsEvents) {
+  auto catalog = std::make_shared<const SpyCatalog>(hw::DeviceTraits{false, true, false});
+  FcMachine machine(nullptr, catalog);
+  EXPECT_FALSE(machine.hasMouse());
+  machine.applyCartridgeHardware(spyHardware());
+  EXPECT_TRUE(machine.hasMouse());
+  EXPECT_FALSE(machine.keyboardIsMachineInput()) << "只有鼠标时键盘不属于机器";
+  hw::MouseInput input{};
+  input.kind = hw::MouseKind::Move;
+  input.dx = 1;
+  machine.input(input);
+  EXPECT_EQ(catalog->created[0]->mice, 1);
+}
+
+TEST(FcMachineHardware, BusDevicesAreMixedIntoTheMachinesSound) {
+  auto catalog = std::make_shared<const SpyCatalog>(hw::DeviceTraits{});
+  FcMachine plain(nullptr, catalog);
+  FcMachine withDevice(nullptr, catalog);
+  withDevice.applyCartridgeHardware(spyHardware());
+  std::vector<float> without;
+  std::vector<float> with;
+  for (auto [machine, samples] : {std::pair{&plain, &without}, std::pair{&withDevice, &with}}) {
+    machine->powerOn();
+    machine->runFrame();
+    machine->takeAudio(*samples);
+  }
+  ASSERT_FALSE(with.empty());
+  ASSERT_EQ(with.size(), without.size());
+  for (std::size_t index = 0; index < with.size(); ++index) {
+    EXPECT_NEAR(with[index] - without[index], SpyDevice::LEVEL, 1e-6) << "第 " << index << " 个采样加上了设备的电平";
+  }
+}
+
+TEST(FcMachineHardware, PowerOnAndResetResetTheDevicesAndReleaseTheirKeys) {
+  auto catalog = std::make_shared<const SpyCatalog>(hw::DeviceTraits{true, false, false});
+  FcMachine machine(nullptr, catalog);
+  machine.applyCartridgeHardware(spyHardware());
+  SpyDevice& device = *catalog->created[0];
+  machine.powerOn();
+  EXPECT_EQ(device.resets, (std::vector<bool>{true}));
+  EXPECT_EQ(device.releases, 1);
+  machine.softReset();
+  EXPECT_EQ(device.resets, (std::vector<bool>{true, false}));
+  EXPECT_EQ(device.releases, 2);
+}
+
+}  /* namespace */

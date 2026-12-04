@@ -1,14 +1,20 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：sb97.hpp
- * 说明：主机型号 sb97（小霸王 97 学习机，Dendy 制式）的装配：2A03 的 CPU 与 APU、2C02 的 PPU、精灵 DMA、手柄口 1、键盘、软驱控制器、语音芯片与主板。
+ * 说明：主机型号 sb97（小霸王 97 学习机，Dendy 制式）的装配：2A03 的 CPU 与 APU、
+ *       2C02 的 PPU、精灵 DMA、手柄口 1、键盘、软驱控制器、语音芯片与主板。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-17
- * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行、vblank 从第 291 行起（50 Hz）；
- *       CPU 总线与 PPU 总线的译码见 sb97.cpp 与 sb97-board.hpp；整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
- *       软驱控制器的中断接 CPU 的 IRQ 线；APU 的帧 IRQ 在上电与复位时被禁止（写 $4017=$C0）；没有鼠标、没有打印机；
- *       语音芯片的输出按主时钟时间混进 APU 的声音；PPU 的背景图案表选择由主板按 $5200 与名称表序号决定；
+ * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），
+ *       PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、
+ *       每帧 312 行、vblank 从第 291 行起（50 Hz）；
+ *       CPU 总线与 PPU 总线的译码见 sb97.cpp 与 sb97-board.hpp；
+ *       整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
+ *       软驱控制器的中断接 CPU 的 IRQ 线；
+ *       APU 的帧 IRQ 在上电与复位时被禁止（写 $4017=$C0）；没有鼠标、没有打印机；
+ *       语音芯片的输出按主时钟时间混进 APU 的声音；
+ *       PPU 的背景图案表选择由主板按 $5200 与名称表序号决定；
  *       具体实现只在这里创建并连线，模块之间不互相引用。
  * ------------------------------------------------------------------------
  */
@@ -71,8 +77,10 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   /**
    * @param bios BIOS ROM 的内容，大小必须是 1MB（不含 iNES 文件头）。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
-   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
-   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它，机器的声音经它播放磁带、录进磁带；为空时主机自己带一台（测试用）。
+   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
+   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机通电时接上它，机器的声音经它播放磁带、录进磁带；为空时主机自己带一台（测试用）。
    * @throws shared::CoreError hardware.invalidArgument：BIOS 大小不对。
    */
   explicit Sb97Machine(std::vector<std::uint8_t> bios, contracts::hardware::FloppyActivity* floppyActivity = nullptr, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr,
@@ -109,7 +117,7 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   contracts::hardware::FloppyDrive* floppyDrive(unsigned index) override { return index == 0 ? floppy_.get() : nullptr; }
   contracts::hardware::TapeControl* tape() override { return tapeDeck_.get(); }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::Ppu2c02& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::Ppu2c02& ppu() const { return ppu_; }
   [[nodiscard]] logic::hardware::Apu2a03& apu() { return apu_; }
@@ -124,7 +132,7 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   std::uint8_t peekCpuBus(std::uint16_t address) { return cpuBus_.peek(address); }
 
  private:
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -197,4 +205,4 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   bool poweredOn_{false};
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

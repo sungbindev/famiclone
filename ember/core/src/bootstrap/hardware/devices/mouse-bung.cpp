@@ -72,7 +72,7 @@ class MouseBungDevice final : public hw::CartridgeDevice {
   std::array<std::uint8_t, MouseBung::REPORT_BYTES> report_{MouseBung::encode(MouseBung::Report{})};
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 没有选项，只核对路由里读写的寄存器名。 */
 std::string checkMouseBung(const hw::HardwareDevice& spec) {
@@ -87,4 +87,4 @@ std::unique_ptr<hw::CartridgeDevice> createMouseBung(const hw::HardwareDevice& s
   return std::make_unique<MouseBungDevice>();
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

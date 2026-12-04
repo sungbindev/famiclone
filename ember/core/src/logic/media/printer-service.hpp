@@ -1,11 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：printer-service.hpp
- * 说明：打印机输出的接收：虚拟打印机输出一页时，按首选项里的保存位置存成 PNG 文件，发 media.printed；保存失败时丢弃这一页，发 media.printFailed 并写错误日志。
+ * 说明：打印机输出的接收：虚拟打印机输出一页时，按首选项里的保存位置存成 PNG 文件，
+ *       发 media.printed；保存失败时丢弃这一页，发 media.printFailed 并写错误日志。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
- * 备注：文件名是 printer-YYYYMMDD-HHMMSS（按输出时的本机日期时间）加扩展名，同一秒输出多页时由保存实现加 -2、-3……；
+ * 备注：文件名是 printer-YYYYMMDD-HHMMSS（按输出时的本机日期时间）
+ *       加扩展名，同一秒输出多页时由保存实现加 -2、-3……；
  *       本对象在模拟线程上被调用，记录（页数、最近的文件名）可以在请求线程上读取。
  * ------------------------------------------------------------------------
  */
@@ -64,4 +66,4 @@ class PrinterService final : public contracts::hardware::PrinterOutput, public c
   std::atomic<contracts::hardware::PrinterModel> model_{contracts::hardware::PrinterModel::None};
 };
 
-}  // namespace ember::logic::media
+}  /* namespace ember::logic::media */

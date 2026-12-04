@@ -1,8 +1,10 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：plugin-registry-test.cpp
- * 说明：插件登记的测试：安装与列表、详情、按卡带描述匹配（条件数、冲突、停用）、主机型号与设备检查、安装时的脚本试加载、
- *       预装与用户目录的版本优先、卸载与预装只读、停用状态的保存、重新加载与不合格包的跳过、事件、按文件安装、创建卡带、并发使用。
+ * 说明：插件登记的测试：安装与列表、详情、按卡带描述匹配（条件数、
+ *       冲突、停用）、主机型号与设备检查、安装时的脚本试加载、
+ *       预装与用户目录的版本优先、卸载与预装只读、停用状态的保存、
+ *       重新加载与不合格包的跳过、事件、按文件安装、创建卡带、并发使用。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
@@ -176,7 +178,7 @@ TEST(PluginRegistryMatch, MoreWrittenConditionsWinAndDisablingResolvesAConflict)
   json specific = manifestFor("plug-c", 7);
   specific["match"] = json::parse(R"([{ "mapper": 7, "variant": 1 }])");
   static_cast<void>(registry.installPackage(package(specific)));
-  EXPECT_EQ(registry.match(described(7, 1)).pluginId, "plug-c");  // 两项条件胜过一项
+  EXPECT_EQ(registry.match(described(7, 1)).pluginId, "plug-c");  /* 两项条件胜过一项 */
   expectError([&] { static_cast<void>(registry.match(described(7, 0))); }, api::ERROR_CONFLICT);
 
   EXPECT_FALSE(registry.setEnabled("plug-b", false).plugin.enabled);
@@ -196,7 +198,7 @@ TEST(PluginRegistryMatch, TheBestConditionOfAMultiRulePluginCounts) {
   api::CartridgeDescription description = described(7);
   description.prgSize = 16384;
   description.chrSize = 8192;
-  EXPECT_EQ(registry.match(description).pluginId, "many-rules");  // 3 项条件胜过 1 项
+  EXPECT_EQ(registry.match(description).pluginId, "many-rules");  /* 3 项条件胜过 1 项 */
   description.chrSize = 0;
   expectError([&] { static_cast<void>(registry.match(description)); }, api::ERROR_CONFLICT);
 }
@@ -296,11 +298,11 @@ TEST(PluginRegistryInstall, TheHigherVersionWinsAndTheUserWinsATie) {
   EXPECT_EQ(registry.list().plugins[0].source, "bundled");
 
   static_cast<void>(registry.installPackage(package(manifestFor("ver-test", 7, "0.9.0"))));
-  EXPECT_EQ(registry.list().plugins[0].source, "bundled");  // 预装的版本更高
+  EXPECT_EQ(registry.list().plugins[0].source, "bundled");  /* 预装的版本更高 */
   static_cast<void>(registry.installPackage(package(manifestFor("ver-test", 7, "1.0.0"))));
-  EXPECT_EQ(registry.list().plugins[0].source, "user");  // 版本相同时用户安装的优先
+  EXPECT_EQ(registry.list().plugins[0].source, "user");  /* 版本相同时用户安装的优先 */
   static_cast<void>(registry.installPackage(package(manifestFor("ver-test", 7, "10.0.0"))));
-  EXPECT_EQ(registry.list().plugins[0].version, "10.0.0");  // 版本按数字比较，不按文字
+  EXPECT_EQ(registry.list().plugins[0].version, "10.0.0");  /* 版本按数字比较，不按文字 */
   EXPECT_EQ(registry.list().plugins.size(), 1U);
   EXPECT_EQ(registry.info("ver-test").plugin.summary.version, "10.0.0");
 }
@@ -333,7 +335,7 @@ TEST(PluginRegistryManage, UninstallRemovesUserPluginsAndRefusesBundledOnes) {
   EXPECT_EQ(idsOf(registry.list()), std::vector<std::string>{"nrom"});
   expectError([&] { registry.uninstall("nrom"); }, api::ERROR_BUNDLED_READONLY, "只能停用");
   expectError([&] { registry.uninstall("missing"); }, api::ERROR_NOT_FOUND, "missing");
-  // 预装的插件可以停用。
+  /* 预装的插件可以停用。 */
   EXPECT_FALSE(registry.setEnabled("nrom", false).plugin.enabled);
   expectError([&] { static_cast<void>(registry.setEnabled("missing", true)); }, api::ERROR_NOT_FOUND);
 }
@@ -353,7 +355,7 @@ TEST(PluginRegistryManage, TheDisabledStateIsSavedAndForgottenWhenThePluginIsUni
   PluginRegistry restarted(options);
   ASSERT_EQ(restarted.list().plugins.size(), 1U);
   EXPECT_FALSE(restarted.list().plugins[0].enabled);
-  // 同标识的插件再次安装时，不受已卸载插件的停用状态影响。
+  /* 同标识的插件再次安装时，不受已卸载插件的停用状态影响。 */
   EXPECT_TRUE(restarted.installPackage(package(manifestFor("dropped", 8))).enabled);
 }
 
@@ -440,7 +442,7 @@ TEST(PluginRegistryCreate, CreatesACartridgeFromTheMatchedPluginUntilItIsRemoved
   EXPECT_NE(registry.create(match, image, irq, pads), nullptr);
   registry.uninstall("nrom");
   expectError([&] { static_cast<void>(registry.create(match, image, irq, pads)); }, api::ERROR_NOT_FOUND);
-  // 已创建的卡带不受卸载影响：它持有插件。
+  /* 已创建的卡带不受卸载影响：它持有插件。 */
   EXPECT_EQ(cartridge->cpuSide().read(0xFFFF).value, 0x5A);
 }
 
@@ -478,4 +480,4 @@ TEST(PluginRegistryConcurrency, ListMatchInstallAndCreateCanRunTogether) {
   EXPECT_EQ(failures.load(), 0);
 }
 
-}  // namespace
+}  /* namespace */

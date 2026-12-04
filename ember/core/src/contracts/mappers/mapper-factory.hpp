@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：分两步：先匹配得到插件与主机型号，调用方据此装配主机；再把主机卡槽上的 IRQ 引脚交给 create 创建卡带。
+ * 备注：分两步：先匹配得到插件与主机型号，调用方据此装配主机；
+ *       再把主机卡槽上的 IRQ 引脚交给 create 创建卡带。
  * ------------------------------------------------------------------------
  */
 
@@ -47,7 +48,8 @@ class MapperFactory {
 
   /**
    * 按描述匹配已启用的插件：写出条件更多的优先。
-   * @throws shared::CoreError mappers.noMatch：没有匹配；mappers.conflict：条件数相同的插件不止一个；mappers.hostUnknown：插件要求的主机型号都不存在。
+   * @throws shared::CoreError mappers.noMatch：没有匹配；mappers.conflict：
+   *   条件数相同的插件不止一个；mappers.hostUnknown：插件要求的主机型号都不存在。
    */
   [[nodiscard]] virtual MapperMatch match(const CartridgeDescription& description) const = 0;
 
@@ -57,9 +59,10 @@ class MapperFactory {
    * @param image 卡带映像，数据被复制，调用后可释放。
    * @param irq 主机卡槽上的 IRQ 引脚，必须活到卡带销毁。
    * @param pads 主机上的手柄口，脚本经 ctx.pad 设置按键，必须活到卡带销毁。
-   * @throws shared::CoreError mappers.notFound：插件已被卸载；mappers.invalidPackage、mappers.limitExceeded：脚本加载失败。
+   * @throws shared::CoreError mappers.notFound：插件已被卸载；
+   *   mappers.invalidPackage、mappers.limitExceeded：脚本加载失败。
    */
   [[nodiscard]] virtual std::unique_ptr<MapperCartridge> create(const MapperMatch& match, const CartridgeImage& image, hardware::IrqOutput& irq, hardware::CartridgeHost& pads) = 0;
 };
 
-}  // namespace ember::contracts::mappers
+}  /* namespace ember::contracts::mappers */

@@ -1,21 +1,36 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：mapper-vectors-test.cpp
- * 说明：官方 mapper 插件的测试向量运行器：读取 core/test/data/mapper-vectors/ 下的每个 JSON 文件，用打好的 .emap 包匹配并创建卡带，依次执行写入、复位、读取与断言。
+ * 说明：官方 mapper 插件的测试向量运行器：读取 core/test/data/mapper-vectors/ 下的每个 JSON 文件，
+ *       用打好的 .emap 包匹配并创建卡带，依次执行写入、复位、读取与断言。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-17
- * 备注：向量文件是 { plugin, image, steps }：plugin 等于文件名（同一插件的多个向量用 <标识>.<后缀>.json）；image 给 mapper、variant、crc32Prg（十六进制文字，用于按程序区 CRC32 匹配的插件）、prgKiB（或 prgSize）、prgFill（PRG 的填充字节，默认 0）、chrKiB（或 chrSize）、mirroring、battery；
- *       steps 的每一步可含 cycles（先让时间走过这么多个 CPU 周期，卡带的计时事件在其中触发）、reset（power、soft）、write 加 value（bus 默认 cpu；after 是写入后让时间走过的 CPU 周期数，默认 4，相当于一条指令，所以连续两次写入的间隔默认不会小于 2 个周期）、read 加可选的 expect（不写表示没有驱动总线）、
- *       expectMap（地址落到哪块存储区的哪个偏移，或 unmapped）、expectState、expectNametable（地址、a10、enable）、expectIrq。
- *       steps 还可以含 a12（让 PPU 地址线 A12 出现这么多次上升沿，每次先有几次 A12 为低的访问再有一次为高的访问，
- *       只对观察 PPU 地址的卡带有效）；video（地址数组，让 PPU 依次访问这些显存地址，同样只对观察 PPU 地址的卡带有效）。
- *       清单 hardware 声明的设备由记录读写的替身代替：steps 可以含 deviceValues（{设备: {寄存器: 值}}，设定读寄存器的结果）、
+ * 备注：向量文件是 { plugin, image, steps }：
+ *       plugin 等于文件名（同一插件的多个向量用 <标识>.<后缀>.json）；image 给 mapper、
+ *       variant、crc32Prg（十六进制文字，用于按程序区 CRC32 匹配的插件）、prgKiB（或 prgSize）、
+ *       prgFill（PRG 的填充字节，默认 0）、chrKiB（或 chrSize）、mirroring、battery；
+ *       steps 的每一步可含 cycles（先让时间走过这么多个 CPU 周期，
+ *       卡带的计时事件在其中触发）、reset（power、soft）、
+ *       write 加 value（bus 默认 cpu；after 是写入后让时间走过的 CPU 周期数，
+ *       默认 4，相当于一条指令，所以连续两次写入的间隔默认不会小于 2 个周期）、
+ *       read 加可选的 expect（不写表示没有驱动总线）、
+ *       expectMap（地址落到哪块存储区的哪个偏移，或 unmapped）、
+ *       expectState、expectNametable（地址、a10、enable）、expectIrq。
+ *       steps 还可以含 a12（让 PPU 地址线 A12 出现这么多次上升沿，
+ *       每次先有几次 A12 为低的访问再有一次为高的访问，
+ *       只对观察 PPU 地址的卡带有效）；video（地址数组，
+ *       让 PPU 依次访问这些显存地址，同样只对观察 PPU 地址的卡带有效）。
+ *       清单 hardware 声明的设备由记录读写的替身代替：
+ *       steps 可以含 deviceValues（{设备: {寄存器: 值}}，设定读寄存器的结果）、
  *       deviceStates（{设备: {状态: 值}}）、deviceEvent（{device, event}，设备发出事件）、
- *       expectDeviceWrites（{设备: [[寄存器, 值], ...]}）与 expectDeviceReads（{设备: [寄存器, ...]}，只记带副作用的读）；
+ *       expectDeviceWrites（{设备: [[寄存器, 值], ...]}）
+ *       与 expectDeviceReads（{设备: [寄存器, ...]}，只记带副作用的读）；
  *       读写断言比较的是上次断言之后的记录，比较后清空。
- *       image 还可以给 nes20、prgRamKiB、prgNvramKiB、chrRamKiB、chrNvramKiB（文件头里的 RAM 大小，写了 nes20 才按 NES 2.0 解释）。
- *       地址与值可以写整数、"$8000" 或 "0x80"。断言地址落点用 describeAddress（不回调脚本、不依赖 ROM 内容），所以映像的 PRG、CHR 内容全为 0，只有大小有意义。
+ *       image 还可以给 nes20、prgRamKiB、prgNvramKiB、chrRamKiB、
+ *       chrNvramKiB（文件头里的 RAM 大小，写了 nes20 才按 NES 2.0 解释）。
+ *       地址与值可以写整数、"$8000" 或 "0x80"。断言地址落点用 describeAddress（不回调脚本、
+ *       不依赖 ROM 内容），所以映像的 PRG、CHR 内容全为 0，只有大小有意义。
  * ------------------------------------------------------------------------
  */
 
@@ -118,21 +133,24 @@ TEST_P(MapperVectors, FollowTheirSteps) {
     SCOPED_TRACE("第 " + std::to_string(stepNumber) + " 步：" + step.dump());
     if (step.contains("cycles")) pads.runCycles(static_cast<std::int64_t>(number(step["cycles"])));
     if (step.contains("a12")) {
-      // 每个边沿：先有足够多次 A12 为低的显存访问，再有一次 A12 为高。
+      /* 每个边沿：先有足够多次 A12 为低的显存访问，再有一次 A12 为高。 */
       for (std::uint64_t edge = 0; edge < number(step["a12"]); ++edge) {
         for (int low = 0; low < 5; ++low) cartridge->onVideoAddress(0x0000);
         cartridge->onVideoAddress(0x1000);
       }
     }
     if (step.contains("video")) {
-      // 依次让 PPU 访问这些显存地址（观察地址线的卡带据此切页）。
+      /* 依次让 PPU 访问这些显存地址（观察地址线的卡带据此切页）。 */
       for (const json& address : step["video"]) cartridge->onVideoAddress(static_cast<std::uint16_t>(number(address)));
     }
     if (step.contains("reset")) cartridge->reset(step["reset"].get<std::string>() == "power");
-    for (const auto& [id, registers] : step.value("deviceValues", json::object()).items()) {
+    /* items() 只引用对象，先把 step.value() 的结果留在局部变量里，再遍历。 */
+    const json deviceValues = step.value("deviceValues", json::object());
+    for (const auto& [id, registers] : deviceValues.items()) {
       for (const auto& [name, value] : registers.items()) pads.device(id).values[name] = static_cast<std::uint8_t>(number(value));
     }
-    for (const auto& [id, states] : step.value("deviceStates", json::object()).items()) {
+    const json deviceStates = step.value("deviceStates", json::object());
+    for (const auto& [id, states] : deviceStates.items()) {
       for (const auto& [name, value] : states.items()) pads.device(id).states[name] = static_cast<std::uint32_t>(number(value));
     }
     if (step.contains("deviceEvent")) {
@@ -176,14 +194,16 @@ TEST_P(MapperVectors, FollowTheirSteps) {
     }
     if (step.contains("expectIrq")) EXPECT_EQ(irq.active(), step["expectIrq"].get<bool>());
     /* 替身设备的读写：与上次断言之后记录的比较，比较后清空。 */
-    for (const auto& [id, expected] : step.value("expectDeviceWrites", json::object()).items()) {
+    const json expectedWrites = step.value("expectDeviceWrites", json::object());
+    for (const auto& [id, expected] : expectedWrites.items()) {
       ember::test::RecordingDevice& device = pads.device(id);
       std::vector<std::pair<std::string, std::uint8_t>> wanted;
       for (const json& item : expected) wanted.emplace_back(item.at(0).get<std::string>(), static_cast<std::uint8_t>(number(item.at(1))));
       EXPECT_EQ(device.writes, wanted) << id;
       device.writes.clear();
     }
-    for (const auto& [id, expected] : step.value("expectDeviceReads", json::object()).items()) {
+    const json expectedReads = step.value("expectDeviceReads", json::object());
+    for (const auto& [id, expected] : expectedReads.items()) {
       ember::test::RecordingDevice& device = pads.device(id);
       EXPECT_EQ(device.reads, expected.get<std::vector<std::string>>()) << id;
       device.reads.clear();
@@ -201,4 +221,4 @@ INSTANTIATE_TEST_SUITE_P(Plugins, MapperVectors, ::testing::ValuesIn(vectorFiles
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MapperVectors);
 
-}  // namespace
+}  /* namespace */

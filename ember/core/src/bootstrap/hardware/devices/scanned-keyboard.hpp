@@ -1,12 +1,15 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：scanned-keyboard.hpp
- * 说明：接在输入口上的扫描式键盘设备：写 $4016 选行列，读 $4017 的几位得到键状态；各种键盘共用这一份包装。
+ * 说明：接在输入口上的扫描式键盘设备：写 $4016 选行列，
+ *       读 $4017 的几位得到键状态；各种键盘共用这一份包装。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：键盘模块要有 write、read、setKey、releaseAll、reset 与 DATA_MASK；读会推进扫描位置的键盘还要有
- *       peek（无副作用的读）；Traits 给出设备类型名与状态读取：TYPE（设备类型名）、state(键盘, 状态名)。
+ * 备注：键盘模块要有 write、read、setKey、releaseAll、
+ *       reset 与 DATA_MASK；读会推进扫描位置的键盘还要有
+ *       peek（无副作用的读）；Traits 给出设备类型名与状态读取：
+ *       TYPE（设备类型名）、state(键盘, 状态名)。
  *       寄存器：scan（写，对应写 $4016）、data（读，对应读 $4017）。
  * ------------------------------------------------------------------------
  */
@@ -98,4 +101,4 @@ std::string checkKeymap(const contracts::hardware::HardwareDevice& spec, Keyboar
   return {};
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

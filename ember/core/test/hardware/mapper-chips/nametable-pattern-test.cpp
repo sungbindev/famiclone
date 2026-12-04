@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：nametable-pattern-test.cpp
- * 说明：名称表图案选择电路的测试：开关位 n 为 1 时，落在名称表 n 的背景图块读图案表 1；精灵与开关为 0 的名称表不改写。
+ * 说明：名称表图案选择电路的测试：开关位 n 为 1 时，
+ *       落在名称表 n 的背景图块读图案表 1；精灵与开关为 0 的名称表不改写。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -61,4 +62,4 @@ TEST(NametablePattern, OnlyTheLowFourSwitchBitsCount) {
   EXPECT_EQ(chip.remapVideoRead(0x0020), 0x0020U);
 }
 
-}  // namespace
+}  /* namespace */

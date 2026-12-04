@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：包里是 1 的位把位 0 驱动为 1，是 0 的位不驱动；鼠标插在手柄插座上，界面捕获鼠标期间占用插座，
+ * 备注：包里是 1 的位把位 0 驱动为 1，是 0 的位不驱动；
+ *       鼠标插在手柄插座上，界面捕获鼠标期间占用插座，
  *       这个口的手柄位读作 0。
  * ------------------------------------------------------------------------
  */
@@ -97,7 +98,7 @@ class MouseSubor24Device final : public hw::PortDevice {
   bool connected_{false};
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 先核对选项名与类型，再核对 port 的取值。 */
 std::string checkMouseSubor24(const hw::HardwareDevice& spec) {
@@ -116,4 +117,4 @@ std::unique_ptr<hw::PortDevice> createMouseSubor24(const hw::HardwareDevice& spe
   return std::make_unique<MouseSubor24Device>(spec);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

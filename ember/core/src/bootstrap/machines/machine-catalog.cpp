@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -46,4 +47,4 @@ std::unique_ptr<contracts::hardware::Machine> MachineCatalog::createWithRom(cons
   throw shared::CoreError(contracts::runtime::ERROR_HOST_UNSUPPORTED, "程序里还没有实现整机机型：" + machine);
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：mouse-subor24-test.cpp
- * 说明：小霸王学习卡 24 位串口鼠标的测试：包的位、位移累积与分包、方向与快速位、按键、计数反相、读完后无位。
+ * 说明：小霸王学习卡 24 位串口鼠标的测试：包的位、
+ *       位移累积与分包、方向与快速位、按键、计数反相、读完后无位。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -105,4 +106,4 @@ TEST(MouseSubor24, ResetClearsThePacketTheMovementAndTheButtons) {
   EXPECT_EQ(latchAndRead(mouse), 0U);
 }
 
-}  // namespace
+}  /* namespace */

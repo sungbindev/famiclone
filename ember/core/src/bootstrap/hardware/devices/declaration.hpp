@@ -28,7 +28,8 @@ namespace ember::bootstrap::hardware {
  * @tparam T 选项的类型：bool、std::int64_t 或 std::string。
  * @param spec 设备声明。
  * @param key 选项名。
- * @param fallback 没有写这个选项、或写的值不是 T 时的取值（类型由检查函数 checkOptionType 先行拒绝）。
+ * @param fallback 没有写这个选项、
+ *   或写的值不是 T 时的取值（类型由检查函数 checkOptionType 先行拒绝）。
  * @return 选项的值。
  */
 template <typename T>
@@ -86,6 +87,7 @@ class KeyMap {
   [[nodiscard]] std::string_view resolve(std::string_view code) const;
 
  private:
+  /** 物理键位名到设备键位名。 */
   std::map<std::string, std::string> entries_;
 };
 
@@ -98,4 +100,4 @@ class KeyMap {
  */
 [[noreturn]] void unknownRegister(std::string_view device, std::string_view name);
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

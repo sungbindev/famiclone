@@ -96,7 +96,7 @@ class MousePs2Device final : public hw::PortDevice {
   bool connected_{false};
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 核对选项名与类型。 */
 std::string checkMousePs2(const hw::HardwareDevice& spec) {
@@ -109,4 +109,4 @@ std::unique_ptr<hw::PortDevice> createMousePs2(const hw::HardwareDevice& spec, c
   return std::make_unique<MousePs2Device>(spec, environment);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

@@ -1,7 +1,8 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：motion-accumulator.hpp
- * 说明：鼠标位移的累积器：累加送来的位移，按次取走一份（每个方向限在给定范围内），取不完的留到下一次。
+ * 说明：鼠标位移的累积器：累加送来的位移，
+ *       按次取走一份（每个方向限在给定范围内），取不完的留到下一次。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -57,8 +58,9 @@ class MotionAccumulator {
   [[nodiscard]] int y() const { return y_; }
 
  private:
+  /** 还没取走的横向与纵向位移。 */
   int x_{0};
   int y_{0};
 };
 
-}  // namespace ember::shared
+}  /* namespace ember::shared */

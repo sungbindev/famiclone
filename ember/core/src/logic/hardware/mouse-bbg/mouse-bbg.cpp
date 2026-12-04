@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-16
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -31,7 +32,7 @@ constexpr std::uint8_t WRITE_BIT_DATA = 0x01;
 /** 命令字节取收到的低 8 位。 */
 constexpr std::uint32_t COMMAND_BYTE_MASK = 0xFF;
 
-}  // namespace
+}  /* namespace */
 
 void MouseBbg::reset() {
   active_ = false;
@@ -68,7 +69,7 @@ void MouseBbg::write(std::uint8_t value) {
     }
   } else if (state_ == State::ReceiveCommand) {
     if ((value & WRITE_BIT_VALID) == 0) return;
-    // 命令位取反，低位在前。
+    /* 命令位取反，低位在前。 */
     if ((value & WRITE_BIT_DATA) == 0) command_ |= std::uint32_t{1} << commandBits_;
     if (++commandBits_ == COMMAND_BITS) finishCommand();
   }
@@ -111,7 +112,7 @@ std::uint8_t MouseBbg::readLine() {
         lineReads_ = 0;
         --framesLeft_;
         if (framesLeft_ > 0) {
-          // 应答之后依次发 3 个数据字节。
+          /* 应答之后依次发 3 个数据字节。 */
           frame_ = encodeFrame(data_[3 - framesLeft_]);
         } else {
           active_ = false;
@@ -130,7 +131,7 @@ void MouseBbg::move(int dx, int dy, std::uint8_t buttons) {
 }
 
 std::uint32_t MouseBbg::encodeFrame(std::uint8_t data) {
-  // 起始 4 位：1、1、0、1。
+  /* 起始 4 位：1、1、0、1。 */
   std::uint32_t frame = 0x0B;
   std::uint32_t mask = 0x10;
   bool parity = false;
@@ -149,4 +150,4 @@ std::uint32_t MouseBbg::encodeFrame(std::uint8_t data) {
   return frame;
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

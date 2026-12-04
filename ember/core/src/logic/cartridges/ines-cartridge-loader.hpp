@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -36,4 +37,4 @@ class InesCartridgeLoader final : public contracts::cartridges::CartridgeLoader 
   std::shared_ptr<contracts::mappers::MapperFactory> factory_;
 };
 
-}  // namespace ember::logic::cartridges
+}  /* namespace ember::logic::cartridges */

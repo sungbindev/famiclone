@@ -72,4 +72,4 @@ void unknownRegister(std::string_view device, std::string_view name) {
   throw std::out_of_range(std::string(device) + " 没有这个寄存器：" + std::string(name));
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

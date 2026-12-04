@@ -55,7 +55,8 @@ struct KeyPosition {
 };
 
 /**
- * 金字塔写法的键位表。第 0 行是修饰键与空格、Esc（左右 Shift、Ctrl、Alt 各占同一个位置），第 1 行是功能键，
+ * 金字塔写法的键位表。第 0 行是修饰键与空格、Esc（左右 Shift、
+ * Ctrl、Alt 各占同一个位置），第 1 行是功能键，
  * 第 2 至 9 行是字母、数字与小键盘，第 10 行是 F9 至 F12 与小键盘减号，第 11 行是编辑与光标键，
  * 第 12 行是 Print Screen、Scroll Lock、Page Up、Home 与 Pause。
  */
@@ -119,7 +120,7 @@ std::span<const KeyPosition> keyTable(KeyboardPyramid::Protocol protocol) {
 /** 下一行的行号：过了最后一行回到第 0 行。 */
 unsigned nextRow(unsigned row) { return row >= LAST_ROW ? 0 : row + 1; }
 
-}  // namespace
+}  /* namespace */
 
 /** 三种写法各按自己的命令字移动行与列，不认识的值不动。 */
 void KeyboardPyramid::write(std::uint8_t value) {
@@ -228,4 +229,4 @@ std::uint8_t KeyboardPyramid::output(bool pressed) const {
   return pressed != activeLow ? DATA_MASK : 0;
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

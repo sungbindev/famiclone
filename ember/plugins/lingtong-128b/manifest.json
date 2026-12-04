@@ -12,7 +12,11 @@
   "hardware": {
     "timing": { "region": "dendy" },
     "ports": [{ "id": "keyboard", "device": "keyboard-pyramid" }],
-    "bus": [{ "id": "printer", "device": "printer-parallel" }]
+    "bus": [
+      { "id": "printer", "device": "printer-parallel" },
+      { "id": "speech", "device": "speech-lpc", "options": { "variant": "lingtong" } },
+      { "id": "disk", "device": "disk2" }
+    ]
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

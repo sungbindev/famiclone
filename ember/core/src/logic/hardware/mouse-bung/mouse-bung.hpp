@@ -60,4 +60,4 @@ class MouseBung final {
   std::uint8_t buttons_{0};
 };
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

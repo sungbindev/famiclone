@@ -84,7 +84,7 @@ class KeyboardXtDevice final : public hw::PortDevice {
   logic::hardware::KeyboardXt keyboard_;
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 没有选项。 */
 std::string checkKeyboardXt(const hw::HardwareDevice& spec) {
@@ -99,4 +99,4 @@ std::unique_ptr<hw::PortDevice> createKeyboardXt(const hw::HardwareDevice& spec,
   return std::make_unique<KeyboardXtDevice>(environment);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

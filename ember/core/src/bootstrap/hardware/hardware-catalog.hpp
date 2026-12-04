@@ -40,4 +40,4 @@ class StandardHardwareCatalog final : public contracts::hardware::HardwareCatalo
       const contracts::hardware::DeviceEnvironment& environment) const override;
 };
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

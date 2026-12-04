@@ -1,11 +1,14 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：media-manager-test.cpp
- * 说明：介质服务的测试：没有主机也能操作软驱、软盘镜像的插入（含文件错误）、取出、保存（写回文件并清除已修改标志）、状态、换主机不丢盘片、各种故障注入，以及 media.changed 事件。
+ * 说明：介质服务的测试：没有主机也能操作软驱、
+ *       软盘镜像的插入（含文件错误）、取出、保存（写回文件并清除已修改标志）、
+ *       状态、换主机不丢盘片、各种故障注入，以及 media.changed 事件。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-16
- * 备注：用真实的运行服务、sb2000 主机（合成的 ROM，断电状态）与磁盘上的镜像文件；文件写在临时目录里。
+ * 备注：用真实的运行服务、sb2000 主机（合成的 ROM，
+ *       断电状态）与磁盘上的镜像文件；文件写在临时目录里。
  * ------------------------------------------------------------------------
  */
 
@@ -51,7 +54,10 @@ std::vector<std::uint8_t> makeImage(std::size_t size = 1440 * 1024) {
   return image;
 }
 
-/** 真实的介质服务加运行服务；还没有装主机。打印页保存到临时目录里的 printed。镜像的自动写回与文件监视默认关闭，专门的用例用 autoSave 打开。 */
+/**
+ * 真实的介质服务加运行服务；还没有装主机。打印页保存到临时目录里的 printed。
+ * 镜像的自动写回与文件监视默认关闭，专门的用例用 autoSave 打开。
+ */
 struct Rig {
   explicit Rig(std::shared_ptr<api::FloppyImageStore> floppyStore = std::make_shared<ember::infra::media::DiskFloppyImageStore>(), bool autoSave = false,
                std::shared_ptr<ember::platform::FileWatchFactory> watchFactory = nullptr, std::chrono::milliseconds retryInterval = std::chrono::seconds(5)) {
@@ -319,7 +325,7 @@ TEST(MediaManager, SaveWritesTheImageBackAndClearsTheModifiedFlag) {
   rig.bootMachine();
   const auto path = rig.write("sys.img", makeImage());
   rig.manager->floppyInsert(Rig::insertParams(path));
-  // 学习机写盘：直接改驱动器里的镜像。
+  /* 学习机写盘：直接改驱动器里的镜像。 */
   rig.runtime->useMachine([](ember::contracts::hardware::Machine& machine) { machine.floppyDrive(0)->writeByte(1000, 0xEE); });
   EXPECT_TRUE(rig.manager->floppyStatus().drives[0].modified);
   api::MediaFloppySaveParams save;
@@ -663,7 +669,7 @@ TEST(MediaPrinter, PagesWithinTheSameSecondGetASerialSuffix) {
 
 TEST(MediaPrinter, ASavingFailureDiscardsThePageAndReportsIt) {
   Rig rig;
-  // 保存目录是一个已经存在的普通文件：无法在里面建文件。
+  /* 保存目录是一个已经存在的普通文件：无法在里面建文件。 */
   rig.printDirectory = rig.write("not-a-directory", {1, 2, 3});
   rig.bootMachine();
   rig.runtime->powerOn(false);
@@ -685,4 +691,4 @@ TEST(MediaPrinter, PoweringOffOutputsTheOpenPage) {
   EXPECT_EQ(rig.manager->printerStatus().status.pages, 1) << "硬复位时打印机把已经画的页输出";
 }
 
-}  // namespace
+}  /* namespace */

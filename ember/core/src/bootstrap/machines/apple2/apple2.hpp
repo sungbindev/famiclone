@@ -131,7 +131,7 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
   contracts::hardware::TapeControl* tape() override { return tapeDeck_.get(); }
   contracts::hardware::PrinterControl* printer() override { return printer_.get(); }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] Apple2Board& board() { return board_; }
   [[nodiscard]] const Apple2Board& board() const { return board_; }
   [[nodiscard]] logic::hardware::KeyboardApple2& keyboard() { return keyboard_; }
@@ -141,7 +141,7 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
   std::uint8_t peekCpuBus(std::uint16_t address) { return cpuBus_.peek(address); }
 
  private:
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -212,4 +212,4 @@ class Apple2Machine final : public contracts::hardware::Machine, private contrac
   void advanceCpu(contracts::hardware::MasterTime ticks);
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

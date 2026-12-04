@@ -1,11 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：ppu-2c02-test.cpp
- * 说明：2C02 PPU 的单元测试：寄存器读写与镜像、读缓冲与调色板、滚动寄存器、vblank 与 NMI、精灵评估与命中、帧缓冲格式、帧长度。
+ * 说明：2C02 PPU 的单元测试：寄存器读写与镜像、读缓冲与调色板、
+ *       滚动寄存器、vblank 与 NMI、精灵评估与命中、帧缓冲格式、帧长度。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：测试台只接 PPU、调度器、NMI 线与一块 16K 的平面显存，不用 CPU；每次推进一个点（4 个主时钟周期）再追赶。
+ * 备注：测试台只接 PPU、调度器、NMI 线与一块 16K 的平面显存，
+ *       不用 CPU；每次推进一个点（4 个主时钟周期）再追赶。
  * ------------------------------------------------------------------------
  */
 
@@ -97,15 +99,15 @@ std::array<std::uint8_t, 4> pixelBytes(const hw::FrameBuffer& frame, std::size_t
   return bytes;
 }
 
-// ---------------------------------------------------------------- 寄存器
+/* ---------------------------------------------------------------- 寄存器 */
 
 TEST(Ppu2c02Registers, AddressesMirrorEveryEightBytes) {
   PpuRig rig;
-  // $3FFB 是 $2003 的镜像，$200C 是 $2004 的镜像。
+  /* $3FFB 是 $2003 的镜像，$200C 是 $2004 的镜像。 */
   rig.write(0x3FFB, 0x10);
   rig.write(0x200C, 0x77);
   EXPECT_EQ(rig.ppu.oam()[0x10], 0x77);
-  // 写 $2004 后地址加 1，读 $2004 经镜像地址读出，不改变地址。
+  /* 写 $2004 后地址加 1，读 $2004 经镜像地址读出，不改变地址。 */
   rig.write(0x2003, 0x10);
   EXPECT_EQ(rig.read(0x2FFC), 0x77);
   EXPECT_EQ(rig.read(0x2004), 0x77);
@@ -139,11 +141,11 @@ TEST(Ppu2c02Registers, DataReadsAreBufferedAndPaletteReadsAreNot) {
   rig.writeVram(0x2000, 0x11);
   rig.writeVram(0x2001, 0x22);
   rig.setAddress(0x2000);
-  EXPECT_EQ(rig.read(0x2007), 0x00);  // 缓冲里的旧值
+  EXPECT_EQ(rig.read(0x2007), 0x00);  /* 缓冲里的旧值 */
   EXPECT_EQ(rig.read(0x2007), 0x11);
   EXPECT_EQ(rig.read(0x2007), 0x22);
 
-  // 调色板直接读出，不经缓冲；缓冲里装入的是调色板下面的名称表（$2F00 起）。
+  /* 调色板直接读出，不经缓冲；缓冲里装入的是调色板下面的名称表（$2F00 起）。 */
   rig.writeVram(0x2F00, 0x33);
   rig.writeVram(0x3F00, 0x15);
   rig.setAddress(0x3F00);
@@ -160,12 +162,12 @@ TEST(Ppu2c02Registers, PaletteMirrors) {
   rig.writeVram(0x3F04, 0x12);
   rig.setAddress(0x3F14);
   EXPECT_EQ(rig.read(0x2007), 0x12);
-  // $3F05 与 $3F15 是不同的项。
+  /* $3F05 与 $3F15 是不同的项。 */
   rig.writeVram(0x3F05, 0x05);
   rig.writeVram(0x3F15, 0x15);
   rig.setAddress(0x3F05);
   EXPECT_EQ(rig.read(0x2007), 0x05);
-  // $3F20 起每 32 字节镜像一次。
+  /* $3F20 起每 32 字节镜像一次。 */
   rig.setAddress(0x3F20);
   EXPECT_EQ(rig.read(0x2007), 0x21);
 }
@@ -191,16 +193,16 @@ TEST(Ppu2c02Registers, OamDataWriteIncrementsTheAddressAndReadMasksTheAttributeB
   EXPECT_EQ(rig.read(0x2004), 0xFF);
 }
 
-// ---------------------------------------------------------------- 滚动
+/* ---------------------------------------------------------------- 滚动 */
 
 TEST(Ppu2c02Scroll, ControlAndScrollWritesFollowTheLoopyModel) {
   PpuRig rig;
   rig.write(0x2000, 0x03);
   EXPECT_EQ(rig.ppu.tempAddress(), 0x0C00);
-  rig.write(0x2005, 0x7D);  // 粗 X=15，精细 X=5
+  rig.write(0x2005, 0x7D);  /* 粗 X=15，精细 X=5 */
   EXPECT_EQ(rig.ppu.fineX(), 5);
   EXPECT_TRUE(rig.ppu.writeToggle());
-  rig.write(0x2005, 0x5E);  // 精细 Y=6，粗 Y=11
+  rig.write(0x2005, 0x5E);  /* 精细 Y=6，粗 Y=11 */
   EXPECT_FALSE(rig.ppu.writeToggle());
   EXPECT_EQ(rig.ppu.tempAddress(), 0x6000 | 0x0C00 | (11 << 5) | 15);
 }
@@ -236,17 +238,20 @@ TEST(Ppu2c02Scroll, HorizontalBitsAreCopiedAtDot257AndVerticalBitsInThePreRender
 TEST(Ppu2c02Scroll, CoarseXWrapsIntoTheNextNametableAndFineYIncrementsAtDot256) {
   PpuRig rig;
   rig.write(0x2001, 0x08);
-  // 第 8、16……256 点各递增一次粗 X，共 32 次：回到 0 并翻到下一个名称表；第 256 点同时递增精细 Y。
+  /*
+   * 第 8、16……256 点各递增一次粗 X，共 32 次：
+   * 回到 0 并翻到下一个名称表；第 256 点同时递增精细 Y。
+   */
   rig.runTo(0, 257);
   EXPECT_EQ(rig.ppu.vramAddress(), 0x1400);
-  // 第 257 点从 t 复制横向位。
+  /* 第 257 点从 t 复制横向位。 */
   rig.runTo(0, 258);
   EXPECT_EQ(rig.ppu.vramAddress(), 0x1000);
 }
 
 TEST(Ppu2c02Scroll, CoarseYWrapsAt29IntoTheNextNametableRow) {
   PpuRig rig;
-  // 精细 Y=7、粗 Y=29：递增一行后粗 Y 回到 0，精细 Y 回到 0，并翻转纵向名称表。
+  /* 精细 Y=7、粗 Y=29：递增一行后粗 Y 回到 0，精细 Y 回到 0，并翻转纵向名称表。 */
   rig.write(0x2005, 0x00);
   rig.write(0x2005, 0xEF);
   EXPECT_EQ(rig.ppu.tempAddress(), 0x7000 | (29 << 5));
@@ -263,12 +268,12 @@ TEST(Ppu2c02Scroll, DataAccessWhileRenderingIncrementsCoarseXAndY) {
   rig.runTo(50, 150);
   const std::uint16_t before = rig.ppu.vramAddress();
   rig.read(0x2007);
-  // 渲染期间访问 $2007 不是加 1，而是同时递增粗 X 与 Y。
+  /* 渲染期间访问 $2007 不是加 1，而是同时递增粗 X 与 Y。 */
   EXPECT_NE(rig.ppu.vramAddress(), static_cast<std::uint16_t>(before + 1));
   EXPECT_EQ((rig.ppu.vramAddress() >> 12) & 7, ((before >> 12) & 7) + 1);
 }
 
-// ---------------------------------------------------------------- vblank 与 NMI
+/* ---------------------------------------------------------------- vblank 与 NMI */
 
 TEST(Ppu2c02Vblank, FlagIsSetAtDot1OfLine241AndClearedAtDot1OfThePreRenderLine) {
   PpuRig rig;
@@ -285,13 +290,13 @@ TEST(Ppu2c02Vblank, FlagIsSetAtDot1OfLine241AndClearedAtDot1OfThePreRenderLine) 
 TEST(Ppu2c02Vblank, NmiLineFollowsVblankAndTheEnableBit) {
   PpuRig rig;
   rig.runTo(241, 2);
-  EXPECT_FALSE(rig.nmi.active());  // 没有使能
+  EXPECT_FALSE(rig.nmi.active());  /* 没有使能 */
   rig.write(0x2000, 0x80);
-  EXPECT_TRUE(rig.nmi.active());  // 在 vblank 期间使能：立即有效
+  EXPECT_TRUE(rig.nmi.active());  /* 在 vblank 期间使能：立即有效 */
   rig.write(0x2000, 0x00);
   EXPECT_FALSE(rig.nmi.active());
   rig.write(0x2000, 0x80);
-  rig.read(0x2002);  // 读 $2002 清 vblank，NMI 线随之无效
+  rig.read(0x2002);  /* 读 $2002 清 vblank，NMI 线随之无效 */
   EXPECT_FALSE(rig.nmi.active());
   rig.runTo(261, 2);
   EXPECT_FALSE(rig.nmi.active());
@@ -310,12 +315,12 @@ TEST(Ppu2c02Vblank, ReadingStatusOneDotBeforeVblankSuppressesTheFlagAndTheNmi) {
   PpuRig rig;
   rig.write(0x2000, 0x80);
   rig.runTo(241, 1);
-  // 此时下一个要执行的点正是 (241,1)：读到 0，且本帧不置位。
+  /* 此时下一个要执行的点正是 (241,1)：读到 0，且本帧不置位。 */
   EXPECT_EQ(rig.read(0x2002) & 0x80, 0);
   rig.step();
   EXPECT_FALSE(rig.ppu.vblankFlag());
   EXPECT_FALSE(rig.nmi.active());
-  // 下一帧恢复正常。
+  /* 下一帧恢复正常。 */
   rig.runTo(0, 5);
   rig.runTo(241, 2);
   EXPECT_TRUE(rig.ppu.vblankFlag());
@@ -325,7 +330,7 @@ TEST(Ppu2c02Vblank, ReadingStatusOneDotBeforeVblankSuppressesTheFlagAndTheNmi) {
 TEST(Ppu2c02Vblank, SchedulerEventsRaiseAndLowerTheNmiLineWithoutAnyRegisterAccess) {
   PpuRig rig;
   rig.write(0x2000, 0x80);
-  // 不经 PPU 的寄存器访问，只推进时钟：调度事件会在 vblank 起止的点上改变 NMI 线。
+  /* 不经 PPU 的寄存器访问，只推进时钟：调度事件会在 vblank 起止的点上改变 NMI 线。 */
   rig.scheduler.advance(4 * (241 * 341 + 1) + 2);
   EXPECT_TRUE(rig.nmi.active());
   rig.scheduler.advance(4 * (20 * 341));
@@ -351,14 +356,14 @@ TEST(Ppu2c02Frame, LengthIs89342DotsAndOddFramesWithBackgroundAre89341) {
   };
   for (const hw::MasterTime length : measure(0x00)) EXPECT_EQ(length, 89342);
   const std::vector<hw::MasterTime> withBackground = measure(0x08);
-  // 两帧一个周期：奇数帧少一个点。
+  /* 两帧一个周期：奇数帧少一个点。 */
   EXPECT_EQ(withBackground[0] + withBackground[1], 89342 + 89341);
   EXPECT_EQ(withBackground[0], withBackground[2]);
-  // 只开精灵时不跳点。
+  /* 只开精灵时不跳点。 */
   for (const hw::MasterTime length : measure(0x10)) EXPECT_EQ(length, 89342);
 }
 
-// ---------------------------------------------------------------- 精灵
+/* ---------------------------------------------------------------- 精灵 */
 
 /** 把一个精灵写进 OAM（渲染关闭时）。 */
 void writeSprite(PpuRig& rig, int index, std::uint8_t y, std::uint8_t tile, std::uint8_t attribute, std::uint8_t x) {
@@ -367,7 +372,7 @@ void writeSprite(PpuRig& rig, int index, std::uint8_t y, std::uint8_t tile, std:
   rig.write(0x2004, tile);
   rig.write(0x2004, attribute);
   rig.write(0x2004, x);
-  // 评估从 OAM 地址指向的精灵开始，所以写完后把地址清零。
+  /* 评估从 OAM 地址指向的精灵开始，所以写完后把地址清零。 */
   rig.write(0x2003, 0x00);
 }
 
@@ -390,7 +395,7 @@ TEST(Ppu2c02Sprites, EvaluationCopiesSpritesInRangeToTheSecondaryOam) {
   rig.runTo(12, 258);
   EXPECT_EQ(rig.ppu.lineSpriteCount(), 2);
   EXPECT_EQ(rig.ppu.secondaryOam()[4], 12);
-  // 8 行高：Y=10 的精灵在第 10-17 行被评估，Y=12 的在第 12-19 行。
+  /* 8 行高：Y=10 的精灵在第 10-17 行被评估，Y=12 的在第 12-19 行。 */
   rig.runTo(18, 258);
   EXPECT_EQ(rig.ppu.lineSpriteCount(), 1);
   rig.runTo(20, 258);
@@ -422,7 +427,7 @@ TEST(Ppu2c02Sprites, NineSpritesOnALineKeepEightAndSetTheOverflowFlag) {
   rig9.runTo(50, 258);
   EXPECT_EQ(rig9.ppu.lineSpriteCount(), 8);
   EXPECT_TRUE(rig9.ppu.spriteOverflow());
-  // 溢出标志在预渲染行清除。
+  /* 溢出标志在预渲染行清除。 */
   rig9.runTo(261, 2);
   EXPECT_FALSE(rig9.ppu.spriteOverflow());
 }
@@ -434,7 +439,7 @@ void prepareSolidBackground(PpuRig& rig) {
   rig.writeVram(0x3F00, 0x0F);
   rig.writeVram(0x3F01, 0x30);
   rig.writeVram(0x3F11, 0x16);
-  // 装入调色板后把 v 与 t 清零，否则渲染会从调色板地址开始取数。
+  /* 装入调色板后把 v 与 t 清零，否则渲染会从调色板地址开始取数。 */
   rig.setAddress(0x0000);
 }
 
@@ -443,7 +448,7 @@ TEST(Ppu2c02Sprites, SpriteZeroHitIsSetWhenTheOpaquePixelsOverlap) {
   prepareSolidBackground(rig);
   writeSprite(rig, 0, 30, 1, 0, 40);
   rig.write(0x2001, 0x1E);
-  rig.runTo(31, 41);  // 下一个要执行的点画第 40 列
+  rig.runTo(31, 41);  /* 下一个要执行的点画第 40 列 */
   EXPECT_FALSE(rig.ppu.spriteZeroHit());
   rig.step();
   EXPECT_TRUE(rig.ppu.spriteZeroHit());
@@ -456,10 +461,10 @@ TEST(Ppu2c02Sprites, LeftClippingHidesTheHitInTheFirstEightColumns) {
   PpuRig rig;
   prepareSolidBackground(rig);
   writeSprite(rig, 0, 30, 1, 0, 4);
-  rig.write(0x2001, 0x18);  // 背景与精灵开启，左 8 列被遮罩
+  rig.write(0x2001, 0x18);  /* 背景与精灵开启，左 8 列被遮罩 */
   rig.runTo(31, 9);
   EXPECT_FALSE(rig.ppu.spriteZeroHit());
-  rig.runTo(31, 10);  // 第 8 列起不再遮罩
+  rig.runTo(31, 10);  /* 第 8 列起不再遮罩 */
   EXPECT_TRUE(rig.ppu.spriteZeroHit());
 }
 
@@ -477,14 +482,14 @@ TEST(Ppu2c02Sprites, ASpriteWithYZeroIsFirstDrawnOnLineOne) {
   prepareSolidBackground(rig);
   writeSprite(rig, 0, 0, 1, 0, 40);
   rig.write(0x2001, 0x1E);
-  // 精灵在第 0 行被评估，到第 1 行才画；预渲染行不评估精灵，所以第 0 行没有精灵。
+  /* 精灵在第 0 行被评估，到第 1 行才画；预渲染行不评估精灵，所以第 0 行没有精灵。 */
   rig.runTo(0, 258);
   EXPECT_EQ(rig.ppu.lineSpriteCount(), 1);
   rig.runTo(261, 258);
   EXPECT_EQ(rig.ppu.lineSpriteCount(), 0);
 }
 
-// ---------------------------------------------------------------- 帧缓冲格式
+/* ---------------------------------------------------------------- 帧缓冲格式 */
 
 TEST(Ppu2c02FrameBuffer, HasNoFrameBeforeTheFirstOneIsComplete) {
   PpuRig rig;
@@ -531,7 +536,10 @@ TEST(Ppu2c02FrameBuffer, PixelsAreRgbaBytesWithOpaqueAlpha) {
   frame = rig.ppu.frame();
   EXPECT_EQ(pixelBytes(frame, 12345), (std::array<std::uint8_t, 4>{0, 0, 0, 255}));
 
-  // 红色系的颜色号 $16：内存字节顺序为 R、G、B、A，所以第 0 个字节（R）大于第 2 个字节（B）；蓝色系 $12 相反。
+  /*
+   * 红色系的颜色号 $16：内存字节顺序为 R、G、B、A，
+   * 所以第 0 个字节（R）大于第 2 个字节（B）；蓝色系 $12 相反。
+   */
   const auto red = backdropPixel(0x16, 0x00);
   EXPECT_GT(red[0], red[2]);
   EXPECT_EQ(red[3], 255);
@@ -548,7 +556,7 @@ TEST(Ppu2c02FrameBuffer, FramesAreDoubleBuffered) {
   const std::uint32_t* firstData = first.pixels.data();
   ASSERT_EQ(pixelBytes(first, 0), (std::array<std::uint8_t, 4>{255, 255, 255, 255}));
 
-  // 改背景色后开始画下一帧：已发布的那一帧保持不变。
+  /* 改背景色后开始画下一帧：已发布的那一帧保持不变。 */
   setBackdrop(rig, 0x0F);
   rig.runTo(120, 0);
   EXPECT_EQ(rig.ppu.frame().pixels.data(), firstData);
@@ -559,10 +567,10 @@ TEST(Ppu2c02FrameBuffer, FramesAreDoubleBuffered) {
 }
 
 TEST(Ppu2c02FrameBuffer, GrayscaleAndEmphasisChangeTheColors) {
-  // 灰度：颜色号与 $30 相与，$16 变成 $10。
+  /* 灰度：颜色号与 $30 相与，$16 变成 $10。 */
   EXPECT_EQ(backdropPixel(0x16, 0x01), backdropPixel(0x10, 0x00));
   EXPECT_NE(backdropPixel(0x16, 0x00), backdropPixel(0x10, 0x00));
-  // 颜色强调：$30 白色被衰减；$0F 黑色不受影响。
+  /* 颜色强调：$30 白色被衰减；$0F 黑色不受影响。 */
   EXPECT_NE(backdropPixel(0x30, 0x20), backdropPixel(0x30, 0x00));
   EXPECT_NE(backdropPixel(0x30, 0xE0), backdropPixel(0x30, 0x20));
   EXPECT_EQ(backdropPixel(0x0F, 0xE0), backdropPixel(0x0F, 0x00));
@@ -571,36 +579,36 @@ TEST(Ppu2c02FrameBuffer, GrayscaleAndEmphasisChangeTheColors) {
 TEST(Ppu2c02FrameBuffer, SpritesAreDrawnInFrontOfOrBehindTheBackgroundAndFlipHorizontally) {
   PpuRig rig;
   prepareSolidBackground(rig);
-  // 精灵图块 2：只有最左边一列有像素（颜色 1），水平翻转后在最右边一列。
+  /* 精灵图块 2：只有最左边一列有像素（颜色 1），水平翻转后在最右边一列。 */
   for (int i = 0; i < 8; ++i) rig.vram.bytes[32 + static_cast<std::size_t>(i)] = 0x80;
-  writeSprite(rig, 1, 100, 2, 0x00, 100);  // 在背景前
-  writeSprite(rig, 2, 100, 2, 0x40, 120);  // 水平翻转
-  writeSprite(rig, 3, 100, 2, 0x20, 140);  // 在背景后
+  writeSprite(rig, 1, 100, 2, 0x00, 100);  /* 在背景前 */
+  writeSprite(rig, 2, 100, 2, 0x40, 120);  /* 水平翻转 */
+  writeSprite(rig, 3, 100, 2, 0x20, 140);  /* 在背景后 */
   rig.write(0x2001, 0x1E);
   runOneFrame(rig);
   runOneFrame(rig);
   const hw::FrameBuffer frame = rig.ppu.frame();
-  const auto white = pixelBytes(frame, 105 * 256 + 50);  // 背景（$3F01，白）
-  // 精灵颜色 $3F11（$16，红）与背景色比较。
+  const auto white = pixelBytes(frame, 105 * 256 + 50);  /* 背景（$3F01，白） */
+  /* 精灵颜色 $3F11（$16，红）与背景色比较。 */
   PpuRig reference;
   setBackdrop(reference, 0x16);
   runOneFrame(reference);
   const auto red = pixelBytes(reference.ppu.frame(), 0);
   ASSERT_NE(red, white);
 
-  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 100), red);    // 精灵最左一列
-  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 107), white);  // 精灵最右一列是透明的
-  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 120), white);  // 翻转后最左一列透明
-  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 127), red);    // 翻转后最右一列
-  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 140), white);  // 在背景后：背景不透明，看到背景
+  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 100), red);    /* 精灵最左一列 */
+  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 107), white);  /* 精灵最右一列是透明的 */
+  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 120), white);  /* 翻转后最左一列透明 */
+  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 127), red);    /* 翻转后最右一列 */
+  EXPECT_EQ(pixelBytes(frame, 105 * 256 + 140), white);  /* 在背景后：背景不透明，看到背景 */
 }
 
-// ---------------------------------------------------------------- 变体：PAL 时序
+/* ---------------------------------------------------------------- 变体：PAL 时序 */
 
 TEST(Ppu2c02Variants, PalFramesHave312LinesAndNeverSkipADot) {
   PpuRig rig(Ppu2c02::Options{312, false});
-  rig.write(0x2001, 0x08);  // 背景开启：NTSC 的奇数帧会少一个点
-  // 测试台的第一次推进会连续执行时刻 0 与 4 的两个点，第 0 帧的步数因此少 1，不计入。
+  rig.write(0x2001, 0x08);  /* 背景开启：NTSC 的奇数帧会少一个点 */
+  /* 测试台的第一次推进会连续执行时刻 0 与 4 的两个点，第 0 帧的步数因此少 1，不计入。 */
   for (int frame = 0; frame < 4; ++frame) {
     int steps = 0;
     do {
@@ -676,9 +684,12 @@ TEST(Ppu2c02Variants, ANewFrameLengthTakesEffectAtOnceOnResetAndIsChecked) {
   EXPECT_THROW(rig.ppu.setTiming(291, 291, false), ember::shared::CoreError);
 }
 
-// ---------------------------------------------------------------- 变体：精灵取色后移
+/* ---------------------------------------------------------------- 变体：精灵取色后移 */
 
-/** 只开精灵：图块 2 最左一列是颜色 1，图块 3 最左一列是颜色 2；背景色黑，精灵调色板 0 的第 1、2、3 项是红、绿、蓝。返回两个精灵最左一列的像素。 */
+/**
+ * 只开精灵：图块 2 最左一列是颜色 1，图块 3 最左一列是颜色 2；背景色黑，
+ * 精灵调色板 0 的第 1、2、3 项是红、绿、蓝。返回两个精灵最左一列的像素。
+ */
 std::array<std::array<std::uint8_t, 4>, 2> spriteColumns(const Ppu2c02::Options& options) {
   PpuRig rig(options);
   for (int i = 0; i < 8; ++i) {
@@ -719,10 +730,10 @@ TEST(Ppu2c02Variants, SpritePaletteShiftMovesTheSpriteColorsByTwoEntries) {
   EXPECT_EQ(spriteColumns(options), plain) << "回调返回 false 时与不设回调一样";
 }
 
-// ---------------------------------------------------------------- 变体：渲染期间的 $2007 写入
+/* ---------------------------------------------------------------- 变体：渲染期间的 $2007 写入 */
 
 TEST(Ppu2c02Variants, DropVramWriteWhileRenderingDiscardsTheDataWrittenWhileTheScreenIsDrawn) {
-  // 在第 line 行第 150 点经 $2006、$2007 向名称表写 $77，返回写入后那个字节的值。
+  /* 在第 line 行第 150 点经 $2006、$2007 向名称表写 $77，返回写入后那个字节的值。 */
   const auto written = [](bool drop, int line, std::uint8_t mask) {
     Ppu2c02::Options options{262, true};
     options.dropVramWriteWhileRendering = drop;
@@ -747,4 +758,4 @@ TEST(Ppu2c02Variants, DropVramWriteWhileRenderingDiscardsTheDataWrittenWhileTheS
   EXPECT_EQ(rig.ppu.palette()[1], 0x16) << "调色板区的写入不受影响";
 }
 
-}  // namespace
+}  /* namespace */

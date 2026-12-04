@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
- * 备注：寄存器 r0 到 r7 读写，就是控制器的寄存器号：0 状态 A、2 数字输出、3 磁带驱动、4 主状态、5 数据、7 数据率与盘片更换；
+ * 备注：寄存器 r0 到 r7 读写，就是控制器的寄存器号：0 状态 A、
+ *       2 数字输出、3 磁带驱动、4 主状态、5 数据、7 数据率与盘片更换；
  *       状态 irq、dmaRequest、motor、inserted、cylinder；事件 irq（控制器请求中断，不直接接 CPU，
  *       需要中断的卡带由脚本的 onDevice 经 ctx.irq 自己拉低）。
  * ------------------------------------------------------------------------
@@ -34,4 +35,4 @@ std::unique_ptr<contracts::hardware::CartridgeDevice> createFdcUpd765(
     const contracts::hardware::HardwareDevice& spec,
     const contracts::hardware::DeviceEnvironment& environment);
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

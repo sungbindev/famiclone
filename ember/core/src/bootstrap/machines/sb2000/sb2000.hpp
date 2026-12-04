@@ -1,16 +1,23 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：sb2000.hpp
- * 说明：主机型号 sb2000（小霸王 2000 学习机，PAL）的装配：标准 6502、6576 的 PPU 与 PSG 及全部功能模块、内部 RAM、外部 RAM、BIOS ROM、扩展 RAM、显存、键盘、鼠标、手柄口、并口。
+ * 说明：主机型号 sb2000（小霸王 2000 学习机，PAL）的装配：
+ *       标准 6502、6576 的 PPU 与 PSG 及全部功能模块、内部 RAM、
+ *       外部 RAM、BIOS ROM、扩展 RAM、显存、键盘、鼠标、手柄口、并口。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
- * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行（50 Hz）；
- *       CPU 分频以真机 hwtest 实测为准：定时器选 CPU 时钟、预分频 16、预置 $FF 时 120 帧下溢约 1040 次（16 分频只有 975 次）；
- *       CPU 总线的译码见 sb2000.cpp；整机机型没有卡带，Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
+ * 备注：时钟：主时钟 26,601,712 Hz，CPU 15 分频（约 1.7734 MHz），
+ *       PPU 5 分频（每个 CPU 周期 3 个点），每行 341 点、每帧 312 行（50 Hz）；
+ *       CPU 分频以真机 hwtest 实测为准：定时器选 CPU 时钟、预分频 16、
+ *       预置 $FF 时 120 帧下溢约 1040 次（16 分频只有 975 次）；
+ *       CPU 总线的译码见 sb2000.cpp；整机机型没有卡带，
+ *       Machine 契约要求的卡槽是一个空的、不挂载的卡槽；
  *       并口接一台虚拟针式打印机（有输出方时），打印机 10 秒没有数据就输出当前页；
- *       FC 兼容模式（向 $4301 写 $55 进入，只有硬复位才回到 6576 模式，见 docs/02 第 6.8 节）：PPU 换成标准 PPU（PAL 312 行），
- *       声音换成标准 APU（PAL），程序窗口与显存换成 MMC3 映射（主板自己的逻辑，见 sb2000-fc-board.hpp），CPU 仍是同一个，在写 $4301 的指令结束后复位；
+ *       FC 兼容模式（向 $4301 写 $55 进入，只有硬复位才回到 6576 模式，
+ *       见 docs/02 第 6.8 节）：PPU 换成标准 PPU（PAL 312 行），
+ *       声音换成标准 APU（PAL），程序窗口与显存换成 MMC3 映射（主板自己的逻辑，
+ *       见 sb2000-fc-board.hpp），CPU 仍是同一个，在写 $4301 的指令结束后复位；
  *       具体实现只在这里创建并连线，模块之间不互相引用。
  * ------------------------------------------------------------------------
  */
@@ -87,8 +94,10 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
    * @param bios BIOS ROM 的内容，必须是 BIOS_SIZE 字节（不含 iNES 文件头）。
    * @param printerOutput 打印机输出的页交给它，必须活到主机销毁；为空时并口不接打印机。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
-   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
-   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它，机器的声音经它播放磁带、录进磁带；为空时主机自己带一台（测试用）。
+   * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
+   * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，
+   *   主机通电时接上它，机器的声音经它播放磁带、录进磁带；为空时主机自己带一台（测试用）。
    * @throws shared::CoreError hardware.invalidArgument：BIOS 大小不对。
    */
   explicit Sb2000Machine(std::vector<std::uint8_t> bios, contracts::hardware::PrinterOutput* printerOutput = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
@@ -126,7 +135,7 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   contracts::hardware::PrinterControl* printer() override { return printer_.get(); }
   contracts::hardware::TapeControl* tape() override { return tapeDeck_.get(); }
 
-  // 测试与调试用
+  /* 测试与调试用 */
   [[nodiscard]] logic::hardware::PpuUm6576& ppu() { return ppu_; }
   [[nodiscard]] const logic::hardware::PpuUm6576& ppu() const { return ppu_; }
   /** FC 兼容模式的标准 PPU、APU 与 MMC3 映射器（进入 FC 模式之前不运行）。 */
@@ -150,12 +159,12 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   std::uint8_t peekCpuBus(std::uint16_t address) { return cpuBus_.peek(address); }
 
  private:
-  // DmaMemory
+  /* DmaMemory */
   std::uint8_t readSource(bool extendedRam, std::uint32_t offset) override;
   void writeVideo(std::uint16_t address, std::uint8_t value) override { videoBus_.write(address, value); }
   void writeWork(std::uint16_t address, std::uint8_t value) override;
 
-  // MachineDebugger
+  /* MachineDebugger */
   [[nodiscard]] std::vector<contracts::hardware::MemorySpace> memorySpaces() const override;
   void readMemory(std::string_view space, std::uint32_t address, std::span<std::uint8_t> out) override;
   void writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) override;
@@ -239,7 +248,10 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   logic::hardware::PagingUm6576 paging_;
   Sb2000ProgramMemory program_;
   logic::hardware::SysinitUm6576 sysinit_;
-  /** FC 模式用的 mapper 电路：MMC3（主板上的实现，由本机型号创建，经 MapperCircuit 契约交给 mmc3_）。 */
+  /**
+   * FC 模式用的 mapper 电路：MMC3（主板上的实现，
+   * 由本机型号创建，经 MapperCircuit 契约交给 mmc3_）。
+   */
   logic::hardware::mapper_chips::Mmc3 mmc3Chip_;
   Sb2000FcMapper mmc3_;
   Sb2000WorkWindow workWindow_;
@@ -290,4 +302,4 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   bool poweredOn_{false};
 };
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

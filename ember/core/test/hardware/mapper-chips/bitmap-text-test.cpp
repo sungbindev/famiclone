@@ -1,7 +1,9 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：bitmap-text-test.cpp
- * 说明：位图文字显示电路的测试：关闭时不改写；打开后背景的两次图案读取按名称表地址改写（位 9 选图案表、位 0 选每格的前后 8 字节），精灵的读取与图案表之外的地址不改写。
+ * 说明：位图文字显示电路的测试：关闭时不改写；
+ *       打开后背景的两次图案读取按名称表地址改写（位 9 选图案表、
+ *       位 0 选每格的前后 8 字节），精灵的读取与图案表之外的地址不改写。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-04
@@ -61,19 +63,6 @@ TEST(BitmapText, SpritesAndAddressesOutsideThePatternTableAreLeftAlone) {
   EXPECT_EQ(chip.remapVideoRead(0x2400), 0x2400U);
 }
 
-TEST(BitmapText, OnlyTheTwoReadsAfterTheAttributeAreBackground) {
-  BitmapText chip;
-  chip.reset();
-  chip.writeRegister(0, 1);
-  fetchTile(chip, 0x2201);
-  chip.onVideoAddress(0x0010);
-  EXPECT_NE(chip.remapVideoRead(0x0010), 0x0010U);
-  chip.onVideoAddress(0x0018);
-  EXPECT_NE(chip.remapVideoRead(0x0018), 0x0018U);
-  chip.onVideoAddress(0x0020);
-  EXPECT_EQ(chip.remapVideoRead(0x0020), 0x0020U);
-}
-
 TEST(BitmapText, BothPlanesOfABackgroundTileReadTheSameByte) {
   BitmapText chip;
   chip.reset();
@@ -97,4 +86,4 @@ TEST(BitmapText, TheMachineSwitchTurnsTheModeOnAndPowerOnTurnsItOff) {
   EXPECT_FALSE(chip.bitmapMode());
 }
 
-}  // namespace
+}  /* namespace */

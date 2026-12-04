@@ -5,8 +5,10 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：先按结构读出各字段（不认识的字段、类型不对、长度越界直接拒绝），再做跨字段检查：标识唯一、窗口引用的存储区存在、
- *       窗口大小等于地址范围、同一总线上窗口互不重叠、寄存器范围互不重叠、指向 ROM 的窗口只读、设置项默认值合法。
+ * 备注：先按结构读出各字段（不认识的字段、类型不对、
+ *       长度越界直接拒绝），再做跨字段检查：标识唯一、窗口引用的存储区存在、
+ *       窗口大小等于地址范围、同一总线上窗口互不重叠、
+ *       寄存器范围互不重叠、指向 ROM 的窗口只读、设置项默认值合法。
  * ------------------------------------------------------------------------
  */
 
@@ -42,7 +44,10 @@ constexpr std::size_t MAX_REGISTERS = 64;
 constexpr std::size_t MAX_STATE = 64;
 constexpr std::size_t MAX_TABLES = 16;
 constexpr std::size_t MAX_CIRCUITS = 4;
-/** 硬件声明的上限：输入口设备、卡带地址范围内的设备、寄存器路由、键位、设备选项、命名配置的项数，以及帧行数的范围。 */
+/**
+ * 硬件声明的上限：输入口设备、卡带地址范围内的设备、
+ * 寄存器路由、键位、设备选项、命名配置的项数，以及帧行数的范围。
+ */
 constexpr std::size_t MAX_PORT_DEVICES = 4;
 constexpr std::size_t MAX_BUS_DEVICES = 8;
 constexpr std::size_t MAX_DEVICE_ROUTES = 64;
@@ -588,7 +593,10 @@ bool routeReachable(const AddressRange& range, const hw::RegisterRoute& route) {
   return false;
 }
 
-/** 一个硬件设备声明：输入口设备（id、device、options、keymap）或卡带内的设备（id、device、options，再加 range 与 map；两者都不写时设备只经脚本访问）。 */
+/**
+ * 一个硬件设备声明：输入口设备（id、device、options、keymap）或卡带内的设备（id、
+ * device、options，再加 range 与 map；两者都不写时设备只经脚本访问）。
+ */
 hw::HardwareDevice readHardwareDevice(const json& item, const std::string& path, bool bus) {
   json_fields::requireObject(item, path);
   if (bus) json_fields::rejectUnknown(item, path, {"id", "device", "options", "range", "map"});
@@ -686,7 +694,9 @@ void resolveTables(Manifest& manifest) {
   }
 }
 
-/** 检查一份硬件声明：设备标识不重复，卡带地址范围内的设备互不重叠，也不与 CPU 侧的窗口、寄存器重叠。 */
+/**
+ * 检查一份硬件声明：设备标识不重复，卡带地址范围内的设备互不重叠，也不与 CPU 侧的窗口、寄存器重叠。
+ */
 void checkHardware(const Manifest& manifest, const hw::CartridgeHardware& hardware, const std::string& path) {
   std::set<std::string> ids;
   for (const hw::HardwareDevice& device : hardware.ports) {
@@ -885,7 +895,7 @@ Manifest build(const json& root) {
   return manifest;
 }
 
-}  // namespace
+}  /* namespace */
 
 int MatchRule::conditionCount() const noexcept {
   return 1 + (variant ? 1 : 0) + (prgSize ? 1 : 0) + (chrSize ? 1 : 0) + (crc32Prg ? 1 : 0) + (crc32All ? 1 : 0) + (chrPresent ? 1 : 0);
@@ -952,4 +962,4 @@ std::string_view nametableName(NametableMode mode) noexcept {
   return "header";
 }
 
-}  // namespace ember::infra::mappers
+}  /* namespace ember::infra::mappers */

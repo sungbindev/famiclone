@@ -65,7 +65,8 @@ class CartridgeDevice {
 
   /**
    * 设置事件通知：设备发生事件（如软驱控制器请求中断）时调用 listener(事件名)，空函数表示取消；
-   * 不产生事件的设备不用重写。事件名由设备类型规定；通知只在模拟线程上发生，listener 不能保存到设备销毁之后。
+   * 不产生事件的设备不用重写。事件名由设备类型规定；
+   * 通知只在模拟线程上发生，listener 不能保存到设备销毁之后。
    */
   virtual void setEventListener(std::function<void(std::string_view)> listener) { static_cast<void>(listener); }
 
@@ -86,7 +87,7 @@ class CartridgeDevice {
    * 鼠标事件；不是鼠标的设备不用重写。
    *
    * @param input 界面送来的鼠标事件。
-   * @return 设备收下了这个事件返回 true（之后不再交给脚本）。
+   * @return 设备收下了这个事件返回 true（主机就不把它交给脚本）。
    */
   virtual bool mouse(const MouseInput& input) {
     static_cast<void>(input);
@@ -100,4 +101,4 @@ class CartridgeDevice {
 /** 接在输入口 $4016-$4017 上的设备：键盘、鼠标、打印机状态线；读写见 InputPortDevice。 */
 class PortDevice : public CartridgeDevice, public InputPortDevice {};
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

@@ -1,11 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：manifest-test.cpp
- * 说明：插件清单检查的测试：合格的清单与各字段的解析，以及缺字段、不认识的字段、类型与范围不对、窗口重叠与越界、存储区与窗口的搭配、寄存器、状态、设置项等错误。
+ * 说明：插件清单检查的测试：合格的清单与各字段的解析，以及缺字段、不认识的字段、
+ *       类型与范围不对、窗口重叠与越界、存储区与窗口的搭配、寄存器、状态、设置项等错误。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：错误用例都在合格清单的基础上改一处，保证每个用例只因这一处被拒绝；错误码为 mappers.invalidPackage，说明里指出出错的字段。
+ * 备注：错误用例都在合格清单的基础上改一处，保证每个用例只因这一处被拒绝；
+ *       错误码为 mappers.invalidPackage，说明里指出出错的字段。
  * ------------------------------------------------------------------------
  */
 
@@ -237,10 +239,10 @@ TEST(ManifestErrors, RejectsBadAddressRanges) {
 
 TEST(ManifestErrors, RejectsRangesOutsideTheBusAreas) {
   json manifest = base();
-  manifest["windows"][0]["range"] = "$4000-$7FFF";  // 低于卡带的起点 $4020
+  manifest["windows"][0]["range"] = "$4000-$7FFF";  /* 低于卡带的起点 $4020 */
   expectInvalid(manifest, "$4020-$FFFF");
   manifest = base();
-  manifest["windows"][2]["range"] = "$0000-$3FFF";  // PPU 侧只能到 $1FFF
+  manifest["windows"][2]["range"] = "$0000-$3FFF";  /* PPU 侧只能到 $1FFF */
   manifest["windows"][2]["size"] = 16384;
   expectInvalid(manifest, "$0000-$1FFF");
   manifest = base();
@@ -297,7 +299,7 @@ TEST(ManifestErrors, ARomWindowCannotBeWritableUnlessTheStorageHasARamFallback) 
   json manifest = base();
   manifest["windows"][0]["access"] = "rw";
   expectInvalid(manifest, "窗口 prg-low 指向 ROM，access 只能是 r");
-  // chr 有 RAM 后备，可以是 rw（文件里没有 CHR 时它是 RAM，有 CHR 时写入被 ROM 拒绝）。
+  /* chr 有 RAM 后备，可以是 rw（文件里没有 CHR 时它是 RAM，有 CHR 时写入被 ROM 拒绝）。 */
   EXPECT_NO_THROW(static_cast<void>(parseManifest(base().dump())));
 }
 
@@ -368,7 +370,7 @@ TEST(Manifest, ParsesDeclaredRegistersTablesStateInitialsAndTape) {
   EXPECT_FALSE(parsed.state[1].initial.has_value());
   ASSERT_EQ(parsed.tables.size(), 1U);
   EXPECT_TRUE(parsed.needsTables());
-  EXPECT_EQ(parsed.tables[0].indexBits, 15U);  // 状态 8 + 地址 2 + 数据 4 + 磁带 1
+  EXPECT_EQ(parsed.tables[0].indexBits, 15U);  /* 状态 8 + 地址 2 + 数据 4 + 磁带 1 */
   EXPECT_EQ(parsed.tables[0].bits, 8U);
   EXPECT_EQ(parsed.tables[0].index[0].bits, 8U);
   ASSERT_TRUE(parsed.tape.has_value());
@@ -398,7 +400,7 @@ TEST(ManifestErrors, RejectsBadRegisterDeclarations) {
   expectInvalid(manifest, "registers 的第 0 项与第 1 项的地址范围重叠");
   manifest["registers"] = json::parse(R"([{ "bus": "cpu", "range": "$8000-$8FFF", "write": 1 }])");
   expectInvalid(manifest, "registers[0].write");
-  // 寄存器范围可以与窗口重叠。
+  /* 寄存器范围可以与窗口重叠。 */
   manifest["registers"] = json::parse(R"([{ "bus": "cpu", "range": "$8000-$FFFF", "write": true }])");
   EXPECT_NO_THROW(static_cast<void>(parseManifest(manifest.dump())));
 }
@@ -692,4 +694,4 @@ TEST(ManifestErrors, RejectsBadNewFields) {
   expectInvalid(manifest, "busConflict");
 }
 
-}  // namespace
+}  /* namespace */

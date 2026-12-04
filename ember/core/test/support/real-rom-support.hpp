@@ -1,11 +1,13 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：real-rom-support.hpp
- * 说明：用真实 ROM 做端到端测试的公共部分：找 reference 目录里的文件、装配运行服务与卡带、敲键、取画面与比较画面的行、把画面存成 PPM。
+ * 说明：用真实 ROM 做端到端测试的公共部分：找 reference 目录里的文件、
+ *       装配运行服务与卡带、敲键、取画面与比较画面的行、把画面存成 PPM。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
- * 备注：ROM 与磁带在仓库的 reference 目录，找不到时用例跳过；设置环境变量 EMBER_REAL_ROM_DUMP 为目录时，把关键时刻的画面存成 PPM 供人工查看。
+ * 备注：ROM 与磁带在仓库的 reference 目录，找不到时用例跳过；
+ *       设置环境变量 EMBER_REAL_ROM_DUMP 为目录时，把关键时刻的画面存成 PPM 供人工查看。
  * ------------------------------------------------------------------------
  */
 
@@ -119,7 +121,10 @@ inline std::vector<unsigned> differingRows(const contracts::runtime::FrameImage&
 /** 两个画面是否完全相同。 */
 inline bool sameFrame(const contracts::runtime::FrameImage& first, const contracts::runtime::FrameImage& second) { return first.width == second.width && first.height == second.height && first.rgba == second.rgba; }
 
-/** 在 later 画面里，比 original 的 rows 行低 8 的整数倍的位置上，有几处与 original 里的 rows 行完全一样（包括原来的位置，所以至少是 1）。 */
+/**
+ * 在 later 画面里，比 original 的 rows 行低 8 的整数倍的位置上，
+ * 有几处与 original 里的 rows 行完全一样（包括原来的位置，所以至少是 1）。
+ */
 inline unsigned countRepeats(const contracts::runtime::FrameImage& original, const contracts::runtime::FrameImage& later, const std::vector<unsigned>& rows) {
   unsigned count = 0;
   for (unsigned shift = 0; rows.back() + shift < later.height; shift += 8) {
@@ -210,4 +215,4 @@ struct RealRomBench {
   std::unique_ptr<logic::runtime::SimulationRuntime> runtime;
 };
 
-}  // namespace ember::test
+}  /* namespace ember::test */

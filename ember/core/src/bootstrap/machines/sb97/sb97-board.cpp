@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-17
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -43,7 +44,7 @@ constexpr unsigned FDC_PORT_FROM_5500 = 7;
 /** 逻辑名称表的个数（镜像之前）。 */
 constexpr unsigned NAMETABLE_COUNT = 4;
 
-}  // namespace
+}  /* namespace */
 
 Sb97Board::Sb97Board(std::vector<std::uint8_t> rom, hw::IrqLine& irq, logic::hardware::FdcUpd765& fdc, logic::hardware::SpeechLpc& speech)
     : irq_(irq),
@@ -94,7 +95,7 @@ bool Sb97Board::backgroundUsesTableOne(unsigned nametable) const {
   return nametable != 0 && tableSwitch();
 }
 
-// ---------------------------------------------------------------- 存储译码
+/* ---------------------------------------------------------------- 存储译码 */
 
 Sb97Board::CpuLocation Sb97Board::locate(std::uint16_t address) const {
   using Kind = CpuLocation::Kind;
@@ -136,7 +137,7 @@ hw::BusRead Sb97Board::readCpu(std::uint16_t address, bool sideEffects) {
         if (sideEffects) refreshFdcInterrupt();
         return hw::driveBus(value);
       }
-      // 只写的寄存器没有读通路
+      /* 只写的寄存器没有读通路 */
       return hw::releaseBus();
     case CpuLocation::Kind::None:
       break;
@@ -174,7 +175,7 @@ void Sb97Board::writeCpu(std::uint16_t address, std::uint8_t value) {
   }
 }
 
-// ---------------------------------------------------------------- PPU 侧
+/* ---------------------------------------------------------------- PPU 侧 */
 
 std::size_t Sb97Board::nametableOffset(std::uint16_t address) const {
   const unsigned slot = (address >> 10) & 3U;
@@ -210,7 +211,7 @@ void Sb97Board::VideoSide::write(std::uint16_t address, std::uint8_t value) {
   else board_.nametable_[offset] = value;
 }
 
-// ---------------------------------------------------------------- CPU 侧总线设备
+/* ---------------------------------------------------------------- CPU 侧总线设备 */
 
 hw::BusRead Sb97Board::CpuSide::read(std::uint16_t address) { return board_.readCpu(address, true); }
 
@@ -218,4 +219,4 @@ hw::BusRead Sb97Board::CpuSide::peek(std::uint16_t address) { return board_.read
 
 void Sb97Board::CpuSide::write(std::uint16_t address, std::uint8_t value) { board_.writeCpu(address, value); }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

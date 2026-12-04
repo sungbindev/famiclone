@@ -55,4 +55,4 @@ constexpr contracts::hardware::MasterTime printerTimeoutTicks(double masterClock
   return static_cast<contracts::hardware::MasterTime>(PRINTER_TIMEOUT_SECONDS * masterClockHz + 0.5);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

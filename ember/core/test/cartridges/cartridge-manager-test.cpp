@@ -1,7 +1,9 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：cartridge-manager-test.cpp
- * 说明：卡带服务的测试：从磁盘加载 NES 文件并运行、powerOn 与 resume 参数、cartridges.loaded 事件、取出与卡带信息、各种错误路径（文件不存在、不是普通文件、不是 iNES、被截断、没有匹配的插件、文件太大）及失败时原有卡带保持不变。
+ * 说明：卡带服务的测试：从磁盘加载 NES 文件并运行、powerOn 与 resume 参数、
+ *       cartridges.loaded 事件、取出与卡带信息、各种错误路径（文件不存在、不是普通文件、
+ *       不是 iNES、被截断、没有匹配的插件、文件太大）及失败时原有卡带保持不变。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
@@ -141,7 +143,7 @@ TEST(CartridgeManager, PowerOnAndResumeParametersControlTheStateAfterLoading) {
 TEST(CartridgeManager, EjectingEmptiesTheSlotAndInfoReportsIt) {
   Rig rig;
   EXPECT_EQ(errorCodeOf([&] { static_cast<void>(rig.manager->info()); }), api::ERROR_EMPTY);
-  EXPECT_EQ(rig.manager->eject().state.power, "off");  // 空槽取出没有效果
+  EXPECT_EQ(rig.manager->eject().state.power, "off");  /* 空槽取出没有效果 */
 
   rig.manager->load(loadParams(rig.write("idle.nes", Rig::idleRom())));
   const auto ejected = rig.manager->eject();
@@ -167,10 +169,10 @@ TEST(CartridgeManager, FailedLoadsReportTheReasonAndKeepTheCurrentCartridge) {
   truncated.resize(100);
   EXPECT_EQ(errorCodeOf([&] { rig.manager->load(loadParams(rig.write("short.nes", truncated))); }), api::ERROR_TRUNCATED);
 
-  // mapper 4 没有插件。
+  /* mapper 4 没有插件。 */
   EXPECT_EQ(errorCodeOf([&] { rig.manager->load(loadParams(rig.write("mmc3.nes", Rig::idleRom(4)))); }), "mappers.noMatch");
 
-  // 失败都没有改动正在运行的卡带，也没有发多余的事件。
+  /* 失败都没有改动正在运行的卡带，也没有发多余的事件。 */
   EXPECT_EQ(rig.runtime->status().cartridge->path, good);
   EXPECT_EQ(rig.runtime->status().mode, "running");
   EXPECT_EQ(rig.events->count("cartridges.loaded"), 1);
@@ -183,4 +185,4 @@ TEST(CartridgeManager, FilesTooLargeToBeCartridgesAreRejectedWithoutReadingThem)
   EXPECT_EQ(errorCodeOf([&] { rig.manager->load(loadParams(path)); }), api::ERROR_UNSUPPORTED_FORMAT);
 }
 
-}  // namespace
+}  /* namespace */

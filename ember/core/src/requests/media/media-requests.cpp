@@ -5,6 +5,7 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
+ * 备注：无
  * ------------------------------------------------------------------------
  */
 
@@ -76,4 +77,4 @@ void addMediaRequests(platform::RequestRouter& router, std::shared_ptr<contract:
   });
 }
 
-}  // namespace ember::requests::media
+}  /* namespace ember::requests::media */

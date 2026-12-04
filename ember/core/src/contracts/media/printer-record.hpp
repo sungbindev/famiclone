@@ -5,7 +5,8 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
- * 备注：记录在模拟线程上更新、在请求线程上读取，实现自己保证线程安全；打印机默认不接，外壳启动时把保存的选择送来。
+ * 备注：记录在模拟线程上更新、在请求线程上读取，
+ *       实现自己保证线程安全；打印机默认不接，外壳启动时把保存的选择送来。
  * ------------------------------------------------------------------------
  */
 
@@ -42,4 +43,4 @@ class PrinterRecord {
   virtual void setModel(hardware::PrinterModel model) = 0;
 };
 
-}  // namespace ember::contracts::media
+}  /* namespace ember::contracts::media */

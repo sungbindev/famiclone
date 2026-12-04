@@ -1,24 +1,26 @@
-/*
- * ------------------------------------------------------------------------
- * 名称：main.js
- * 说明：八通 BT-686 的寄存器逻辑：锁存器、$4500 页号、$8000-$FFFF 的来源（内置 ROM、系统卡、RAM 卡）、镜像与分带。
- * 作者：sungbin
- * 邮箱：sungbin@3578.cn
- * 日期：2026-12-04
- * 备注：程序区的前 512K 是内置 ROM，其后是系统卡（槽 2），系统卡在时 RAM 卡（槽 3）也在；
- *       锁存器 0 与 1 选 $8000-$FFFF：都为 0 内置 ROM，仅 1 为 1 系统卡槽，仅 0 为 1 RAM 卡槽，都为 1 什么也没有；
- *       锁存器 2（或旧主板的锁存器 11）为 1 时分带，锁存器 3 为 1 时水平镜像，锁存器 4 为 1 时写 $8000-$FFFF 装入 $4500；
- *       锁存器 5 为 1 时 RAM 卡的 $C000-$FFFF 固定在卡的最后 16K；
- *       RAM 卡映射在 $8000-$FFFF 时，写这个范围的数据经寄存器截获后由脚本写进 RAM 卡；
- *       软驱控制器由清单声明（$4200 起写、$4300 起读）；
- *       $4600 是语音芯片（裕兴的 LPC 解码器，字节没有被异或打乱），读出位 7 为 1 表示可以写；
- *       一段语音的第一次写决定送法：“半字节”（$C0 加半字节，低半在先，$00 结束一段）
- *       或“整字节”（文件头到 $FC 为止被跳过，之后是帧数据，连续 4 个 $FF 结束一段）；
- *       旧主板（内置 ROM 校验值 B4300B49）只收整字节；
- *       打印机：向 $4700 写 8 次，每次把写入值的位 7 移进一个字节，锁存器 7 从 1 变 0 时把这个字节送给打印机；
- *       $4017 位 0 是打印机的就绪线，由清单声明的状态线设备接上。
- * ------------------------------------------------------------------------
- */
+// ------------------------------------------------------------------------
+// 名称：main.js
+// 说明：八通 BT-686 的寄存器逻辑：锁存器、$4500 页号、
+//       $8000-$FFFF 的来源（内置 ROM、系统卡、RAM 卡）、镜像与分带。
+// 作者：sungbin
+// 邮箱：sungbin@3578.cn
+// 日期：2026-12-04
+// 备注：程序区的前 512K 是内置 ROM，其后是系统卡（槽 2），系统卡在时 RAM 卡（槽 3）也在；
+//       锁存器 0 与 1 选 $8000-$FFFF：都为 0 内置 ROM，
+//       仅 1 为 1 系统卡槽，仅 0 为 1 RAM 卡槽，都为 1 什么也没有；
+//       锁存器 2（或旧主板的锁存器 11）为 1 时分带，
+//       锁存器 3 为 1 时水平镜像，锁存器 4 为 1 时写 $8000-$FFFF 装入 $4500；
+//       锁存器 5 为 1 时 RAM 卡的 $C000-$FFFF 固定在卡的最后 16K；
+//       RAM 卡映射在 $8000-$FFFF 时，写这个范围的数据经寄存器截获后由脚本写进 RAM 卡；
+//       软驱控制器由清单声明（$4200 起写、$4300 起读）；
+//       $4600 是语音芯片（裕兴的 LPC 解码器，字节没有被异或打乱），读出位 7 为 1 表示可以写；
+//       一段语音的第一次写决定送法：“半字节”（$C0 加半字节，低半在先，$00 结束一段）
+//       或“整字节”（文件头到 $FC 为止被跳过，之后是帧数据，连续 4 个 $FF 结束一段）；
+//       旧主板（内置 ROM 校验值 B4300B49）只收整字节；
+//       打印机：向 $4700 写 8 次，每次把写入值的位 7 移进一个字节，
+//       锁存器 7 从 1 变 0 时把这个字节送给打印机；
+//       $4017 位 0 是打印机的就绪线，由清单声明的状态线设备接上。
+// ------------------------------------------------------------------------
 
 const MASK_ROM_SIZE = 0x80000;
 const PAGE_BYTES = 0x8000;
@@ -39,6 +41,10 @@ const SPEECH_RESET = 0x00;
 const SPEECH_END = 0xdf;
 /** 读 $4600 的位 7：语音芯片可以写；设备寄存器 ready 不为 0 表示可以写。 */
 const SPEECH_WRITABLE = 0x80;
+/** 半字节送法：高半字节为 $C 的字节带一个半字节。 */
+const NIBBLE_TAG_MASK = 0xf0;
+const NIBBLE_TAG = 0xc0;
+const NIBBLE_MASK = 0x0f;
 
 /** 内置 ROM 的校验值是不是旧主板的（宿主给的校验值是数字）。 */
 function isOlderBoard(ctx) {
@@ -56,9 +62,9 @@ function endSpeechPhrase(ctx) {
 
 /** 半字节送法：$C0 加半字节（低半在先），$00 结束一段，其他字节丢弃。 */
 function writeSpeechHalf(ctx, value) {
-  if ((value & 0xf0) === 0xc0) {
-    ctx.device('speech').write('nibble', value & 0x0f);
-  } else if (value === 0x00) {
+  if ((value & NIBBLE_TAG_MASK) === NIBBLE_TAG) {
+    ctx.device('speech').write('nibble', value & NIBBLE_MASK);
+  } else if (value === SPEECH_RESET) {
     endSpeechPhrase(ctx);
   }
 }
@@ -73,7 +79,7 @@ function writeSpeechWhole(ctx, value) {
     }
     return;
   }
-  if (value === 0xff) {
+  if (value === SPEECH_PAD) {
     state.speechStops += 1;
     if (state.speechStops === STOPS_TO_END) {
       endSpeechPhrase(ctx);
@@ -94,12 +100,13 @@ function writeSpeech(ctx, value) {
   const state = ctx.state;
   if (state.speechFormat === FORMAT_UNKNOWN) {
     if (value === SPEECH_PAD || value === SPEECH_RESET || value === SPEECH_END) return;
-    state.speechFormat = (value & 0xf0) === 0xc0 && !isOlderBoard(ctx) ? FORMAT_HALF : FORMAT_WHOLE;
+    state.speechFormat = (value & NIBBLE_TAG_MASK) === NIBBLE_TAG && !isOlderBoard(ctx) ? FORMAT_HALF : FORMAT_WHOLE;
   }
   if (state.speechFormat === FORMAT_HALF) writeSpeechHalf(ctx, value);
   else writeSpeechWhole(ctx, value);
 }
 
+/** 锁存器 number（0 到 15）现在的值，0 或 1。 */
 function latch(ctx, number) {
   return number < 8 ? (ctx.state.latches >> number) & 1 : (ctx.state.latches2 >> (number - 8)) & 1;
 }
@@ -115,6 +122,9 @@ function showRom(ctx, low, high) {
   ctx.state.ramActive = 0;
 }
 
+/**
+ * 把 $8000-$FFFF 接到 128K RAM 卡：低 16K 按 $4500 选，高 16K 由锁存器 5 定在最后 16K 或跟着页号。
+ */
 function showRam(ctx) {
   const page = ctx.state.page & 0x0f;
   const lower = ((page & 0x03) * PAGE_BYTES + ((page & 0x04) !== 0 ? HALF_BYTES : 0)) % RAM_SIZE;
@@ -132,6 +142,7 @@ function showRam(ctx) {
   ctx.state.ramHigh = upper;
 }
 
+/** 按锁存器与 $4500 重算 $8000-$FFFF 看的是内置 ROM、系统卡槽还是 RAM 卡，以及镜像与分带。 */
 function update(ctx) {
   const romSize = ctx.storage('prg').size;
   const cardPages = romSize > MASK_ROM_SIZE ? (romSize - MASK_ROM_SIZE) / PAGE_BYTES : 0;
@@ -167,6 +178,7 @@ function update(ctx) {
   ctx.circuit('band').write(0, latch(ctx, 2) !== 0 || (isOlderBoard(ctx) && latch(ctx, 11) !== 0) ? 1 : 0);
 }
 
+/** 访问 $4100-$41FF 设置一个锁存器：地址位 1-3 选锁存器，位 4 选第二组，位 0 是新值。 */
 function setLatch(ctx, addr) {
   const bit = 1 << ((addr >> 1) & 0x07);
   const key = (addr & 0x10) !== 0 ? 'latches2' : 'latches';
@@ -180,6 +192,7 @@ function setLatch(ctx, addr) {
 }
 
 export default {
+  /** 复位：锁存器、页号与打印、语音的送法状态回到初值。 */
   reset(ctx) {
     ctx.state.latches = 0;
     ctx.state.latches2 = 0;
@@ -190,6 +203,7 @@ export default {
     ctx.state.speechStops = 0;
     update(ctx);
   },
+  /** 读寄存器：读 $4100-$41FF 也设置锁存器（读出地址高字节），$4600 读语音芯片是否可写。 */
   read(ctx, bus, addr) {
     if (addr <= 0x41ff) {
       setLatch(ctx, addr);
@@ -197,6 +211,10 @@ export default {
     }
     return addr === 0x4600 ? (ctx.device('speech').read('ready') !== 0 ? SPEECH_WRITABLE : 0) : 0;
   },
+  /**
+   * 写寄存器：锁存器、$4500 页号、$4600 语音、$4700 打印移位；
+   * $8000 以上在锁存器 4 为 1 时选页，否则写 RAM 卡。
+   */
   write(ctx, bus, addr, value) {
     if (addr >= 0x8000) {
       if (latch(ctx, 4) !== 0) {

@@ -108,7 +108,7 @@ class KeyboardBungDevice final : public hw::CartridgeDevice, private hw::EventLi
   std::function<void(std::string_view)> listener_;
 };
 
-}  // namespace
+}  /* namespace */
 
 /** 没有选项，只核对路由里读写的寄存器名。 */
 std::string checkKeyboardBung(const hw::HardwareDevice& spec) {
@@ -124,4 +124,4 @@ std::unique_ptr<hw::CartridgeDevice> createKeyboardBung(const hw::HardwareDevice
   return std::make_unique<KeyboardBungDevice>(environment);
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

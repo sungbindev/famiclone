@@ -30,4 +30,4 @@ class FloppyBay {
   virtual void detach(const void* owner) = 0;
 };
 
-}  // namespace ember::contracts::hardware
+}  /* namespace ember::contracts::hardware */

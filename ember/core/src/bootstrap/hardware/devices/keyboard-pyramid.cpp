@@ -44,7 +44,7 @@ std::optional<Keyboard::Protocol> protocolOf(const hw::HardwareDevice& spec) {
   return std::nullopt;
 }
 
-}  // namespace
+}  /* namespace */
 
 /** 核对选项名与取值，再按所选写法的键位表核对键位表。 */
 std::string checkKeyboardPyramid(const hw::HardwareDevice& spec) {
@@ -63,4 +63,4 @@ std::unique_ptr<hw::PortDevice> createKeyboardPyramid(const hw::HardwareDevice& 
       spec, Keyboard(protocolOf(spec).value_or(Keyboard::Protocol::Pyramid)));
 }
 
-}  // namespace ember::bootstrap::hardware
+}  /* namespace ember::bootstrap::hardware */

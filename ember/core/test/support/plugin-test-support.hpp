@@ -1,13 +1,16 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：plugin-test-support.hpp
- * 说明：mapper 插件测试的公共辅助：读文件、用 miniz 生成 .emap 包、读取官方插件包与测试插件、假的 IRQ 引脚、
+ * 说明：mapper 插件测试的公共辅助：读文件、
+ *       用 miniz 生成 .emap 包、读取官方插件包与测试插件、假的 IRQ 引脚、
  *       假的主机（带替身设备）、测试用的主机型号目录。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-14
- * 备注：官方插件包由 npm run plugins:pack 打到 build/ember/plugins（core:test 会先打包），路径经编译参数 EMBER_PLUGIN_DIR 传入；
- *       测试插件的源文件在 core/test/data/test-plugins/<名称>/，测试时现场打包，只用于测试，不随程序发布。
+ * 备注：官方插件包由 npm run plugins:pack 打到 build/ember/plugins（core:test 会先打包），
+ *       路径经编译参数 EMBER_PLUGIN_DIR 传入；
+ *       测试插件的源文件在 core/test/data/test-plugins/<名称>/，
+ *       测试时现场打包，只用于测试，不随程序发布。
  * ------------------------------------------------------------------------
  */
 
@@ -79,7 +82,9 @@ inline std::vector<std::uint8_t> makeEmap(const std::vector<PackageFile>& files)
 /** 官方插件包的内容：build/ember/plugins/<id>.emap。 */
 inline std::vector<std::uint8_t> officialPluginPackage(const std::string& id) { return readBinaryFile(std::string(EMBER_PLUGIN_DIR) + "/" + id + ".emap"); }
 
-/** 测试插件：把 core/test/data/test-plugins/<名称>/ 下的 manifest.json 与（有的话）main.js 打成包。 */
+/**
+ * 测试插件：把 core/test/data/test-plugins/<名称>/ 下的 manifest.json 与（有的话）main.js 打成包。
+ */
 inline std::vector<std::uint8_t> testPluginPackage(const std::string& name) {
   const std::string directory = std::string(EMBER_TEST_DATA_DIR) + "/test-plugins/" + name + "/";
   std::vector<PackageFile> files{{"manifest.json", readTextFile(directory + "manifest.json")}};
@@ -277,4 +282,4 @@ inline std::string minimalManifest(const std::string& id = "test-plugin", int ma
 })";
 }
 
-}  // namespace ember::test
+}  /* namespace ember::test */

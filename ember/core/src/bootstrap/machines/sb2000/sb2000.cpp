@@ -5,13 +5,19 @@
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
- * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、$2000-$3FFF 图形端口（$2000-$2008、调色板 $2040-$207F）、
- *       $4000-$4013 与 $4015 PSG、$4014 精灵 DMA、$4016-$4017 手柄口、$4020-$4022 键盘、$4023-$4024 鼠标、$4025 并口数据、$4026 扩展 I/O、$4027 DAC、
- *       $4031 初始设置、$4032-$4033 中断、$4034-$4036 定时器、$4040-$4047 程序分页、$4048-$404F 通用 DMA、$4080-$4081 实时时钟、
- *       $4100-$43FF 超级 I/O（显存页、FC 模式开关、语音端口 $4302）、$4400-$5FFF 工作窗口、$6000-$7FFF 外部 RAM（8K）、$8000-$FFFF 程序窗口（分页到 BIOS ROM 或扩展 RAM）；
+ * 备注：CPU 总线：$0000-$1FFF 内部 RAM（2K 镜像）、
+ *       $2000-$3FFF 图形端口（$2000-$2008、调色板 $2040-$207F）、
+ *       $4000-$4013 与 $4015 PSG、$4014 精灵 DMA、$4016-$4017 手柄口、
+ *       $4020-$4022 键盘、$4023-$4024 鼠标、$4025 并口数据、$4026 扩展 I/O、$4027 DAC、
+ *       $4031 初始设置、$4032-$4033 中断、$4034-$4036 定时器、
+ *       $4040-$4047 程序分页、$4048-$404F 通用 DMA、$4080-$4081 实时时钟、
+ *       $4100-$43FF 超级 I/O（显存页、FC 模式开关、语音端口 $4302）、$4400-$5FFF 工作窗口、
+ *       $6000-$7FFF 外部 RAM（8K）、$8000-$FFFF 程序窗口（分页到 BIOS ROM 或扩展 RAM）；
  *       没有器件的地址（如 $4018-$401F）读到总线上最近的值；
  *       显存总线（16 位）：$0000-$7FFF 字符 RAM，$8000-$FFFF 扩展显存的 32K 窗口；
- *       FC 兼容模式（$4301 写 $55）下 $2000-$3FFF 是标准 PPU、$4000-$4015 是标准 APU、$8000-$FFFF 是 MMC3 映射的程序窗口，显存总线是另一条 14 位的总线（见 sb2000-fc-board.hpp）。
+ *       FC 兼容模式（$4301 写 $55）下 $2000-$3FFF 是标准 PPU、
+ *       $4000-$4015 是标准 APU、$8000-$FFFF 是 MMC3 映射的程序窗口，
+ *       显存总线是另一条 14 位的总线（见 sb2000-fc-board.hpp）。
  * ------------------------------------------------------------------------
  */
 
@@ -55,7 +61,7 @@ void requireBios(const std::vector<std::uint8_t>& bios) {
   }
 }
 
-}  // namespace
+}  /* namespace */
 
 Sb2000Machine::Sb2000Machine(std::vector<std::uint8_t> bios, hw::PrinterOutput* printerOutput, hw::FloppyActivity* floppyActivity, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive,
                              std::shared_ptr<logic::hardware::TapeDeck> tapeDeck)
@@ -99,7 +105,7 @@ Sb2000Machine::Sb2000Machine(std::vector<std::uint8_t> bios, hw::PrinterOutput* 
       programSwitch_(fcMode_, program_, fcProgram_),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {
-  // FC 兼容模式用点精度的 2C02，6576 模式按行处理。
+  /* FC 兼容模式用点精度的 2C02，6576 模式按行处理。 */
   debug_.setVideoPosition([this] { return fcMode_ ? fcPpu_.positionAt(scheduler_.now()) : ppu_.position(); });
   requireBios(bios_);
 
@@ -135,18 +141,20 @@ Sb2000Machine::Sb2000Machine(std::vector<std::uint8_t> bios, hw::PrinterOutput* 
   expio_.onMouseReset = [this] { mouseDevice_.pulseControl(); };
   expio_.onSpeechReset = [this] { speech_.reset(false); };
   speech_.onLevel = [this](double level) { psg_.setVoiceLevel(level); };
-  // $4301 写 $55 发生在 CPU 的总线访问里，只记下要求，等这条指令结束后再切换（见 runInstruction）。
+  /*
+   * $4301 写 $55 发生在 CPU 的总线访问里，只记下要求，等这条指令结束后再切换（见 runInstruction）。
+   */
   superIo_.onFcMode = [this] { fcSwitchPending_ = true; };
   workWindow_.onWindowSelect = [this](std::uint8_t value) { mmc3_.selectWindow(value); };
 }
 
 Sb2000Machine::~Sb2000Machine() {
-  // 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。
+  /* 软驱与磁带机在主机之外继续存在：只解除自己的接入，盘片与磁带留在里面。 */
   floppy_->detach(this);
   try {
     tapeDeck_->unbind(scheduler_);
   } catch (...) {
-    // 析构时无法再报告，录音文件保留已写入的部分。
+    /* 析构时无法再报告，录音文件保留已写入的部分。 */
   }
 }
 
@@ -173,12 +181,15 @@ void Sb2000Machine::resetDevices(bool power) {
 }
 
 void Sb2000Machine::powerOn() {
-  // 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。
+  /* 磁带机重新接到本机的调度器（先停止，录音在这里写完），它的时间基准随时钟一起归零。 */
   tapeDeck_->bind(scheduler_, MASTER_CLOCK_HZ);
   tapeDeck_->setAudioRate(logic::hardware::Apu2a03::SAMPLE_RATE);
-  // 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。
+  /* 时钟先归零并丢弃旧事件，各设备复位时再登记自己的事件；CPU 最后复位，复位序列会推进时钟。 */
   scheduler_.reset();
-  // 上电总是 6576 模式：FC 模式的芯片静默（旧事件已随调度器清掉，这里只释放它们在线上的来源），MMC3 回到初始值。
+  /*
+   * 上电总是 6576 模式：FC 模式的芯片静默（旧事件已随调度器清掉，
+   * 这里只释放它们在线上的来源），MMC3 回到初始值。
+   */
   fcMode_ = false;
   fcSwitchPending_ = false;
   frameOffset_ = 0;
@@ -200,14 +211,17 @@ void Sb2000Machine::powerOn() {
 
 void Sb2000Machine::powerOff() {
   poweredOn_ = false;
-  // 断电时磁带机停止并断开，磁带留在里面。
+  /* 断电时磁带机停止并断开，磁带留在里面。 */
   tapeDeck_->unbind(scheduler_);
 }
 
 void Sb2000Machine::softReset() {
   if (!poweredOn_) return;
   if (fcMode_) {
-    // FC 兼容模式：只复位 CPU、手柄口、DMA、APU 与 PPU，模式、MMC3 寄存器与全部存储保持（游戏中软复位不会回到 DOS）。
+    /*
+     * FC 兼容模式：只复位 CPU、手柄口、DMA、APU 与 PPU，模式、
+     * MMC3 寄存器与全部存储保持（游戏中软复位不会回到 DOS）。
+     */
     dma_.reset(false);
     pad_.reset(false);
     fcApu_.reset(false);
@@ -222,8 +236,11 @@ void Sb2000Machine::softReset() {
 void Sb2000Machine::enterFcMode() {
   fcSwitchPending_ = false;
   frameOffset_ = completedFrames();
-  // 6576 的外设寄存器复位：初始设置识别进度清零（$4400-$5FFF 变回没有 6576 模式时的样子）、中断、定时器、键盘口、鼠标口、扩展 I/O、DAC；
-  // 软驱、实时时钟、程序分页寄存器、通用 DMA 与 PSG 不动。
+  /*
+   * 6576 的外设寄存器复位：初始设置识别进度清零（$4400-$5FFF 变回没有 6576 模式时的样子）、
+   * 中断、定时器、键盘口、鼠标口、扩展 I/O、DAC；
+   * 软驱、实时时钟、程序分页寄存器、通用 DMA 与 PSG 不动。
+   */
   sysinit_.reset(true);
   irqController_.reset(false);
   timer_.reset(false);
@@ -231,13 +248,13 @@ void Sb2000Machine::enterFcMode() {
   mousePort_.reset(false);
   expio_.reset(false);
   dac_.reset(false);
-  // 换成标准 PPU 与 APU：6576 的 PPU 不再产生帧与 NMI。
+  /* 换成标准 PPU 与 APU：6576 的 PPU 不再产生帧与 NMI。 */
   ppu_.halt();
   fcMode_ = true;
   mmc3_.resetIrq();
   fcApu_.reset(true);
   fcPpu_.reset(true);
-  // CPU 从新程序窗口末尾的复位向量重新开始。
+  /* CPU 从新程序窗口末尾的复位向量重新开始。 */
   cpu_.reset(false);
 }
 
@@ -258,7 +275,7 @@ void Sb2000Machine::catchUpAudio() {
 void Sb2000Machine::run(hw::MasterTime ticks) {
   if (!poweredOn_ || ticks <= 0) return;
   const hw::MasterTime cycles = (ticks + CPU_TICKS_PER_CYCLE - 1) / CPU_TICKS_PER_CYCLE;
-  // 逐条指令运行，使写 $4301 的指令结束后能立即切换。
+  /* 逐条指令运行，使写 $4301 的指令结束后能立即切换。 */
   for (std::uint32_t done = 0; done < static_cast<std::uint32_t>(cycles);) {
     done += cpu_.run(1);
     if (fcSwitchPending_) enterFcMode();
@@ -292,11 +309,11 @@ void Sb2000Machine::setButtons(unsigned port, std::uint8_t buttons) {
   joypads_[port].setButtons(buttons);
 }
 
-// ---------------------------------------------------------------- 输入
+/* ---------------------------------------------------------------- 输入 */
 
 void Sb2000Machine::input(const hw::InputEvent& event) {
   if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
-    // 键盘只接在学习机上：物理键位换成扫描码，不认识的键丢弃。
+    /* 键盘只接在学习机上：物理键位换成扫描码，不认识的键丢弃。 */
     if (const auto code = logic::hardware::KeyboardSb2000::scanCodeFor(key->code)) keyboardDevice_.setKey(*code, key->down);
   } else if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) {
     applyMouse(*mouse);
@@ -313,7 +330,7 @@ void Sb2000Machine::applyMouse(const hw::MouseInput& mouse) {
   mouseDevice_.move(step->dx, step->dy, buttons);
 }
 
-// ---------------------------------------------------------------- 通用 DMA 的存储
+/* ---------------------------------------------------------------- 通用 DMA 的存储 */
 
 std::uint8_t Sb2000Machine::readSource(bool extendedRam, std::uint32_t offset) {
   const std::vector<std::uint8_t>& source = extendedRam ? program_.extendedRam() : bios_;
@@ -321,11 +338,11 @@ std::uint8_t Sb2000Machine::readSource(bool extendedRam, std::uint32_t offset) {
 }
 
 void Sb2000Machine::writeWork(std::uint16_t address, std::uint8_t value) {
-  // 真机实测：目标在程序窗口（$8000 以上）时写不进去。
+  /* 真机实测：目标在程序窗口（$8000 以上）时写不进去。 */
   if (address < 0x8000U) cpuBus_.write(address, value);
 }
 
-// ---------------------------------------------------------------- 调试接口
+/* ---------------------------------------------------------------- 调试接口 */
 
 std::vector<hw::MemorySpace> Sb2000Machine::memorySpaces() const {
   return {
@@ -384,7 +401,7 @@ void Sb2000Machine::readMemory(std::string_view space, std::uint32_t address, st
 }
 
 void Sb2000Machine::writeMemory(std::string_view space, std::uint32_t address, std::span<const std::uint8_t> bytes) {
-  // 调试写入不触发读写断点，也不进记录。
+  /* 调试写入不触发读写断点，也不进记录。 */
   const CpuDebugKit::Suspend suspend(debug_, true);
   const auto copyTo = [&](std::vector<std::uint8_t>& target) {
     checkRange(space, target.size(), address, bytes.size());
@@ -539,4 +556,4 @@ hw::StepResult Sb2000Machine::step(hw::StepUnit unit, std::uint64_t count, bool 
   return result;
 }
 
-}  // namespace ember::bootstrap
+}  /* namespace ember::bootstrap */

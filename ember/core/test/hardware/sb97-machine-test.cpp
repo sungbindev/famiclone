@@ -1,12 +1,17 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：sb97-machine-test.cpp
- * 说明：主机型号 sb97（小霸王 97 学习机）的测试：BIOS 大小、程序窗口的页寄存器（16K 模式、32K 模式、程序 RAM 模式）、工作 RAM、整机寄存器的读写、软驱寄存器的地址、名称表镜像、字符 RAM、背景图案表的选择与键盘；以及用真实 BIOS 开机的测试（小霸王画面、按键后进菜单、菜单下半屏、DOS 与读盘、F-BASIC）。
+ * 说明：主机型号 sb97（小霸王 97 学习机）的测试：BIOS 大小、程序窗口的页寄存器（16K 模式、
+ *       32K 模式、程序 RAM 模式）、工作 RAM、整机寄存器的读写、软驱寄存器的地址、
+ *       名称表镜像、字符 RAM、背景图案表的选择与键盘；以及用真实 BIOS 开机的测试（小霸王画面、
+ *       按键后进菜单、菜单下半屏、DOS 与读盘、F-BASIC）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-17
- * 备注：存储译码用合成的 BIOS 检查：每页的第一个字节写页号（第 0 页写 $A5），复位向量指向第 0 页里的原地跳转；
- *       真实 BIOS 在仓库的 ember/roms/sb97.rom（1MB 的纯 BIOS，没有文件头），文件不存在时跳过这些测试。
+ * 备注：存储译码用合成的 BIOS 检查：
+ *       每页的第一个字节写页号（第 0 页写 $A5），复位向量指向第 0 页里的原地跳转；
+ *       真实 BIOS 在仓库的 ember/roms/sb97.rom（1MB 的纯 BIOS，
+ *       没有文件头），文件不存在时跳过这些测试。
  * ------------------------------------------------------------------------
  */
 
@@ -123,10 +128,10 @@ TEST(Sb97Machine, ProgramRamModeReplacesTheWindowWithWritableRamInSixteenKilobyt
   EXPECT_EQ(peek(rig.machine, 0x8000), 0x5A) << "RAM 页号只取低 3 位";
   poke(rig.machine, 0x5000, 0x83);
   EXPECT_EQ(peek(rig.machine, 0x8000), 0) << "另一个 16K 是空的";
-  // $C000 起仍是 ROM，写入被忽略。
+  /* $C000 起仍是 ROM，写入被忽略。 */
   poke(rig.machine, 0xC000, 0x11);
   EXPECT_EQ(peek(rig.machine, 0xC000), PAGE_ZERO_MARK);
-  // 回到 ROM 模式后看到的是 ROM。
+  /* 回到 ROM 模式后看到的是 ROM。 */
   poke(rig.machine, 0x5000, 2);
   EXPECT_EQ(peek(rig.machine, 0x8000), 2);
 }
@@ -175,7 +180,7 @@ TEST(Sb97Machine, TheRegistersAreWriteOnlyAndUnusedAddressesDoNotDriveTheBus) {
   EXPECT_EQ(board.cpuSide().peek(0x5FFF).drivenMask, 0);
   EXPECT_EQ(board.cpuSide().peek(0x4020).drivenMask, 0xFF) << "$4020-$40FF 读出 0";
   EXPECT_EQ(board.cpuSide().peek(0x4020).value, 0);
-  poke(rig.machine, 0x480D, 0x02);  // 键盘灯等没有器件的地址：写入忽略
+  poke(rig.machine, 0x480D, 0x02);  /* 键盘灯等没有器件的地址：写入忽略 */
   EXPECT_EQ(board.registers().programPage, 0);
 }
 
@@ -209,13 +214,13 @@ TEST(Sb97Machine, FloppyControllerRegistersAreAtFiveFiveZeroZeroAndFiveSixZeroZe
 
 TEST(Sb97Machine, NametableMirroringFollowsBitZeroOfFiveTwoHundred) {
   PoweredMachine rig;
-  // 垂直镜像：名称表 0 与 2 相同，1 与 3 相同。
+  /* 垂直镜像：名称表 0 与 2 相同，1 与 3 相同。 */
   pokePpu(rig.machine, 0x2000, 0x11);
   pokePpu(rig.machine, 0x2400, 0x22);
   EXPECT_EQ(readPpu(rig.machine, 0x2800), 0x11);
   EXPECT_EQ(readPpu(rig.machine, 0x2C00), 0x22);
   EXPECT_EQ(readPpu(rig.machine, 0x3000), 0x11) << "$3000 起镜像 $2000";
-  // 水平镜像：0 与 1 相同，2 与 3 相同。
+  /* 水平镜像：0 与 1 相同，2 与 3 相同。 */
   poke(rig.machine, 0x5200, 0x01);
   pokePpu(rig.machine, 0x2000, 0x33);
   pokePpu(rig.machine, 0x2800, 0x44);
@@ -292,7 +297,7 @@ TEST(Sb97Machine, KeyboardEventsReachTheMatrixAndScanWritesGoToTheKeyboard) {
   EXPECT_EQ(rig.machine.keyboard().read(), 0x1A) << "KeyA 在位置 6 的后半边";
   rig.machine.input(hw::KeyInput{"KeyA", false});
   EXPECT_EQ(rig.machine.keyboard().read(), 0x1E);
-  rig.machine.input(hw::KeyInput{"F13", true});  // 键位表里没有的键丢弃
+  rig.machine.input(hw::KeyInput{"F13", true});  /* 键位表里没有的键丢弃 */
   EXPECT_EQ(rig.machine.keyboard().read(), 0x1E);
 }
 
@@ -302,7 +307,7 @@ TEST(Sb97Machine, OnlyOneJoypadPortExists) {
   EXPECT_THROW(rig.machine.setButtons(1, 0x01), ember::shared::CoreError);
 }
 
-// ---------------------------------------------------------------- 真实 BIOS
+/* ---------------------------------------------------------------- 真实 BIOS */
 
 /** 读仓库里的文件；不存在时返回空。 */
 std::vector<std::uint8_t> readReferenceFile(const std::filesystem::path& relative) {
@@ -319,7 +324,10 @@ std::vector<std::uint8_t> realBios() {
   return file;
 }
 
-/** 画面里白色像素的个数：调色板的两个白项，$20（浅灰白，菜单按钮用）与 $30（纯白，标志的字用），取值从调色板表推导。 */
+/**
+ * 画面里白色像素的个数：调色板的两个白项，$20（浅灰白，
+ * 菜单按钮用）与 $30（纯白，标志的字用），取值从调色板表推导。
+ */
 std::size_t whitePixels(const hw::FrameBuffer& picture, int firstRow = 0, int lastRow = 239) {
   static const std::array<std::uint32_t, 512> palette = ember::logic::hardware::buildPpuPalette();
   const std::uint32_t whites[2] = {palette[0x20] & 0xFFFFFFU, palette[0x30] & 0xFFFFFFU};
@@ -386,7 +394,7 @@ TEST(Sb97Machine, RealBiosMenuShowsTheLowerHalfWithTheItemsBelowTheMiddle) {
   if (bios.empty()) GTEST_SKIP() << "没有找到 ember/roms/sb97.rom";
   Sb97Machine machine(std::move(bios));
   bootToMenu(machine);
-  // 菜单下半屏有“音乐之窗”“WPS”“认知码”三个八边形按钮，在第 140-200 行。
+  /* 菜单下半屏有“音乐之窗”“WPS”“认知码”三个八边形按钮，在第 140-200 行。 */
   EXPECT_GT(whitePixels(machine.frame(), 140, 200), 800U);
 }
 
@@ -411,7 +419,7 @@ TEST(Sb97Machine, RealBiosFBasicStartsTheBasicPromptNotAnotherProgram) {
   if (bios.empty()) GTEST_SKIP() << "没有找到 ember/roms/sb97.rom";
   Sb97Machine machine(std::move(bios));
   bootToMenu(machine);
-  // 菜单顺时针转：指法训练、打字游戏、五笔字型、认知码、WPS、音乐之窗、计算器、F-BASIC。
+  /* 菜单顺时针转：指法训练、打字游戏、五笔字型、认知码、WPS、音乐之窗、计算器、F-BASIC。 */
   for (int step = 0; step < 7; ++step) tap(machine, "ArrowRight");
   tap(machine, "Enter");
   run(machine, 400);
@@ -448,4 +456,4 @@ TEST(Sb97Machine, RealBiosDosListsTheFilesOnTheFloppyDisk) {
   EXPECT_GT(whitePixels(machine.frame()), beforeDir) << "dir 之后屏幕上应该多出文件列表";
 }
 
-}  // namespace
+}  /* namespace */

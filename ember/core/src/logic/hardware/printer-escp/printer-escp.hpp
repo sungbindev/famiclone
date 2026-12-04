@@ -1,21 +1,32 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：printer-escp.hpp
- * 说明：虚拟针式打印机模块（Epson ESC/P 子集）：接在并口上，收到的字节被画成 A4 的黑白页，输出给输出方（保存成图片），不连接真实打印机。
+ * 说明：虚拟针式打印机模块（Epson ESC/P 子集）：接在并口上，
+ *       收到的字节被画成 A4 的黑白页，输出给输出方（保存成图片），不连接真实打印机。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-15
- * 备注：命令：ESC @ 复位并开始一页、ESC * 选点密度并打印位图、ESC K 60 点密度位图、ESC L 120 点密度位图、ESC 3 与 ESC A 设置行距、ESC J 进纸、ESC C 与 ESC N 读入页长与下边距（忽略）、ESC < 打印头回左端、CR、LF（下移一个行距，同时打印头回左端）、FF；其余字节忽略；
+ * 备注：命令：ESC @ 复位并开始一页、ESC * 选点密度并打印位图、
+ *       ESC K 60 点密度位图、ESC L 120 点密度位图、ESC 3 与 ESC A 设置行距、
+ *       ESC J 进纸、ESC C 与 ESC N 读入页长与下边距（忽略）、ESC < 打印头回左端、
+ *       CR、LF（下移一个行距，同时打印头回左端）、FF；其余字节忽略；
  *       收到数据时没有页就开一页（不要求先有 ESC @）；
- *       页面：A4，按 200 点/英寸画成 1660x2340 像素，左边距 60、上边距 96，9 针与 24 针都按 200 点/英寸近似；
- *       输出时机：收到 FF；复位线出现上升沿；复位（断电或硬复位）；一段时间（10 秒，主时钟计）没有收到数据或控制线变化；写满一页（先输出再开新页）；控制方要求立即输出；
+ *       页面：A4，按 200 点/英寸画成 1660x2340 像素，左边距 60、
+ *       上边距 96，9 针与 24 针都按 200 点/英寸近似；
+ *       输出时机：收到 FF；复位线出现上升沿；复位（断电或硬复位）；一段时间（10 秒，
+ *       主时钟计）没有收到数据或控制线变化；写满一页（先输出再开新页）；控制方要求立即输出；
  *       页上没有任何点时不输出；
- *       数据在 writeData 时就被打印机收下：6576 的芯片写 $4025 时自动产生选通，选通线的电平只用来重新计时；
+ *       数据在 writeData 时就被打印机收下：
+ *       6576 的芯片写 $4025 时自动产生选通，选通线的电平只用来重新计时；
  *       状态线：始终联机、不忙、不缺纸、不出错，应答为高；
- *       型号：每次访问都按输出方给出的用户选择（PrinterOutput::model）工作：“不接”时状态线与 NullParallelPort 相同、
- *       收到的字节与控制线变化都不理会；9 针机不认 24 针的 ESC * 密度（命令忽略），行距以 1/216 英寸计、ESC A 以 1/72 英寸计；
- *       24 针机两种密度都认，行距以 1/180 英寸计、ESC A 以 1/60 英寸计，不认识的 ESC * 密度按 180 点/英寸的 24 针画；
- *       其他：没有任何对话框；未知的 ESC 命令之后回到空闲；长度为 0 的位图命令什么也不画；写满一页先输出再开新页，不丢弃超出的点。
+ *       型号：每次访问都按输出方给出的用户选择（PrinterOutput::model）
+ *       工作：“不接”时状态线与 NullParallelPort 相同、
+ *       收到的字节与控制线变化都不理会；9 针机不认 24 针的 ESC * 密度（命令忽略），
+ *       行距以 1/216 英寸计、ESC A 以 1/72 英寸计；
+ *       24 针机两种密度都认，行距以 1/180 英寸计、ESC A 以 1/60 英寸计，
+ *       不认识的 ESC * 密度按 180 点/英寸的 24 针画；
+ *       其他：没有任何对话框；未知的 ESC 命令之后回到空闲；
+ *       长度为 0 的位图命令什么也不画；写满一页先输出再开新页，不丢弃超出的点。
  * ------------------------------------------------------------------------
  */
 
@@ -57,7 +68,7 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
   PrinterEscp(const PrinterEscp&) = delete;
   PrinterEscp& operator=(const PrinterEscp&) = delete;
 
-  // ParallelPort
+  /* ParallelPort */
   void writeData(std::uint8_t value) override;
   void setStrobeN(bool high) override;
   void setSelectPrinterN(bool high) override;
@@ -71,12 +82,12 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
   void reset() override;
   [[nodiscard]] bool attached() const override { return output_.model() != contracts::hardware::PrinterModel::None; }
 
-  // PrinterControl
+  /* PrinterControl */
   [[nodiscard]] bool pageHasContent() const override { return pageOpen_ && hasInk_; }
   [[nodiscard]] std::uint64_t pagesOutput() const override { return pagesOutput_; }
   void flushPage() override;
 
-  // EventListener
+  /* EventListener */
   void onEvent(contracts::hardware::MasterTime when, std::uint32_t tag) override;
 
   /** 是否有一页正在画（收到过 ESC @ 而没有输出）。 */
@@ -139,4 +150,4 @@ class PrinterEscp final : public contracts::hardware::ParallelPort, public contr
   std::vector<std::uint8_t> bits_;
 };
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

@@ -114,12 +114,13 @@ std::span<const KeyPosition> keyTable(KeyboardSubor::KeyTable table) {
   return SUBOR_KEYS;
 }
 
-}  // namespace
+}  /* namespace */
 
 KeyboardSubor::KeyboardSubor(KeyTable table) : table_(table), pressed_(keyTable(table).size(), false) {
   rebuildMatrix();
 }
 
+/** 换接线方式：扫描位置回到起点，按新接线重建矩阵。 */
 void KeyboardSubor::setLayout(Layout layout, bool altAtEnd) {
   layout_ = layout;
   altAtEnd_ = altAtEnd;
@@ -132,6 +133,7 @@ void KeyboardSubor::reset() {
   firstHalf_ = false;
 }
 
+/** 写 $4016：$05 回到起点，$04 位置加 1 并翻转半边（过了最后一个位置回到 0），$06 只翻转半边。 */
 void KeyboardSubor::write(std::uint8_t value) {
   if ((value & BIT_SCAN) == 0) return;
   if (value == SCAN_RESET) {
@@ -145,6 +147,7 @@ void KeyboardSubor::write(std::uint8_t value) {
   }
 }
 
+/** 读 $4017：位置 1 到 13 上当前半边的 4 个键放在位 1-4（按下为 0），位置 0 读出全部松开。 */
 std::uint8_t KeyboardSubor::read() const {
   std::uint8_t value = DATA_MASK;
   if (position_ >= 1 && position_ <= POSITIONS) {
@@ -207,4 +210,4 @@ void KeyboardSubor::rebuildMatrix() {
   }
 }
 
-}  // namespace ember::logic::hardware
+}  /* namespace ember::logic::hardware */

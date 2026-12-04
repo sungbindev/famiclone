@@ -285,9 +285,13 @@ TEST(MachineManager, AYuxingRomOfOneMegabyteIsAcceptedAndBoots) {
   EXPECT_EQ(rig.runtime->status().machine, "yuxing");
 }
 
-TEST(MachineManager, ABungRomOf32KilobytesIsAcceptedAndBoots) {
+TEST(MachineManager, ABungRomOf32Or128KilobytesIsAcceptedAndBoots) {
   Rig rig;
-  EXPECT_EQ(errorCodeOf([&] { rig.manager->setRom(rig.setParams("bung", rig.write("small.rom", romFile(1)))); }), api::ERROR_ROM_INVALID) << "邦谷要 32KB，16KB 的不行";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->setRom(rig.setParams("bung", rig.write("small.rom", romFile(1)))); }), api::ERROR_ROM_INVALID) << "邦谷要 32KB 或 128KB，16KB 的不行";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->setRom(rig.setParams("bung", rig.write("mid.rom", romFile(4)))); }), api::ERROR_ROM_INVALID) << "64KB 的不行";
+  const auto kw = rig.manager->setRom(rig.setParams("bung", rig.write("KW.rom", romFile(8))));
+  ASSERT_TRUE(kw.machine.rom.has_value());
+  EXPECT_EQ(kw.machine.rom->size, static_cast<std::int64_t>(128 * 1024)) << "KW2000、KW3000 的 BIOS 是 128KB";
   const auto result = rig.manager->setRom(rig.setParams("bung", rig.write("BUNG.rom", romFile(2))));
   ASSERT_TRUE(result.machine.rom.has_value());
   EXPECT_EQ(result.machine.rom->size, static_cast<std::int64_t>(32 * 1024));
@@ -348,6 +352,9 @@ TEST(KnownRoms, IdentifiesRomsByContentAndLabelsThemWithVersionOrModel) {
   EXPECT_EQ(findKnownRom(0xC8FBEF89U)->machine, "bung");
   EXPECT_EQ(romLabel(0xC8FBEF89U, "x.rom"), "V1.0a");
   EXPECT_EQ(romLabel(0x98F2033BU, "x.rom"), "V1.5a");
+  EXPECT_EQ(findKnownRom(0x9982BF45U)->machine, "bung");
+  EXPECT_EQ(romLabel(0x9982BF45U, "x.rom"), "KW2000");
+  EXPECT_EQ(romLabel(0xCFF8F964U, "x.rom"), "KW3000");
   EXPECT_FALSE(findKnownRom(0x12345678U).has_value());
   EXPECT_EQ(romLabel(0x12345678U, "other.rom"), "other.rom");
 }

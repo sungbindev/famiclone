@@ -57,14 +57,15 @@ BungMachine::BungMachine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       ramDevice_(ram_),
       apu_(cpuBus_, scheduler_, irq_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, MASTER_CLOCK_HZ / static_cast<double>(CPU_TICKS_PER_CYCLE), false),
       ppu_(scheduler_, ppuBus_, nmi_, hw::ClockDomain{PPU_TICKS_PER_DOT}, 0,
-           [this] {
-             logic::hardware::Ppu2c02::Options options{SCANLINES_PER_FRAME, false, VBLANK_LINE};
+           [this, &bios] {
+             const bool kw = BungBoard::identify(bios) != BungBoard::Bios::Standard;
+             logic::hardware::Ppu2c02::Options options{kw ? BungBoard::KW_LINES_PER_FRAME : SCANLINES_PER_FRAME, false, kw ? BungBoard::KW_VBLANK_LINE : VBLANK_LINE};
              options.addressLoaded = [this](std::uint16_t address) { board_.onVideoAddressLoaded(address); };
              return options;
            }()),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}),
       padApuPort_(pad_, apu_),
-      keyboard_(scheduler_, CPU_TICKS_PER_CYCLE),
+      keyboard_(scheduler_, CPU_TICKS_PER_CYCLE, BungBoard::identify(bios) == BungBoard::Bios::Kw3000 ? BungBoard::KW3000_KEYBOARD_HALF_PERIOD : logic::hardware::KeyboardBung::HALF_PERIOD_CYCLES),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       fdc_(scheduler_, ignoredInterrupts_, MASTER_CLOCK_HZ, *floppy_),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Bung),
@@ -141,7 +142,7 @@ void BungMachine::softReset() {
 void BungMachine::setVideoMode(bool ntsc) {
   if (ntsc_ == ntsc) return;
   ntsc_ = ntsc;
-  ppu_.setTiming(ntsc ? NTSC_SCANLINES_PER_FRAME : SCANLINES_PER_FRAME, ntsc ? NTSC_VBLANK_LINE : VBLANK_LINE, ntsc);
+  ppu_.setTiming(ntsc ? NTSC_SCANLINES_PER_FRAME : dendyScanlines(), ntsc ? NTSC_VBLANK_LINE : dendyVblankLine(), ntsc);
   apu_.setCpuFrequency((ntsc ? NTSC_MASTER_CLOCK_HZ : MASTER_CLOCK_HZ) / static_cast<double>(CPU_TICKS_PER_CYCLE));
 }
 
@@ -205,7 +206,7 @@ std::vector<hw::MemorySpace> BungMachine::memorySpaces() const {
       {"cpu", "CPU 总线 $0000-$FFFF：读不产生副作用，寄存器类地址读出 0；写经真实的总线，与 CPU 写一样有副作用", CPU_SPACE_SIZE, true},
       {"ppu", "PPU 总线 $0000-$3FFF：图案区是字符 RAM，$2000 起是名称表，$3F00 起是调色板；读不产生副作用", PPU_SPACE_SIZE, true},
       {"board.ram", "内部 RAM（2K，$0000-$1FFF 每 2K 镜像一次）", INTERNAL_RAM_SIZE, true},
-      {"board.rom", "BIOS ROM（32K，只读，不含 iNES 文件头）", BungBoard::ROM_SIZE, false},
+      {"board.rom", "BIOS ROM（只读，不含 iNES 文件头；邦谷博士 PC Jr. 是 32K，KW2000、KW3000 是 128K）", board_.rom().size(), false},
       {"board.programRam", "程序 RAM（512K，装载模式与系统模式用）", BungBoard::PROGRAM_RAM_SIZE, true},
       {"board.gameRam", "游戏程序 RAM（1MB，软盘游戏开始运行时由程序 RAM 复制而来）", BungBoard::GAME_RAM_SIZE, true},
       {"board.saveRam", "存档 RAM（32K，8K 一页接到 $6000）", BungBoard::SAVE_RAM_SIZE, true},
@@ -237,7 +238,7 @@ void BungMachine::readMemory(std::string_view space, std::uint32_t address, std:
     checkRange(space, INTERNAL_RAM_SIZE, address, out.size());
     ram_.readBlock(address, out);
   } else if (space == "board.rom") {
-    copyFrom(board_.rom(), BungBoard::ROM_SIZE);
+    copyFrom(board_.rom(), board_.rom().size());
   } else if (space == "board.programRam") {
     copyFrom(board_.programRam(), BungBoard::PROGRAM_RAM_SIZE);
   } else if (space == "board.gameRam") {

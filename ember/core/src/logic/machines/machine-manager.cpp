@@ -36,8 +36,9 @@ constexpr std::size_t BBG98_PRG_SIZE = 2048 * 1024;
 constexpr std::size_t PYRAMID_PRG_SIZE = 512 * 1024;
 /** 裕兴的 ROM：1024KB（V8.0-C、V8.2-D、V8.3-D、V9.0-98 等学习卡都是这个大小）。 */
 constexpr std::size_t YUXING_PRG_SIZE = 1024 * 1024;
-/** 邦谷的 ROM：32KB（BIOS 的第 0 组）。 */
+/** 邦谷的 ROM：32KB（邦谷博士 PC Jr. 的 BIOS）或 128KB（KW2000、KW3000 的 BIOS，四组 32KB）。 */
 constexpr std::size_t BUNG_PRG_SIZE = 32 * 1024;
+constexpr std::size_t BUNG_KW_EXTRA_SIZE = 96 * 1024;
 /** 中华学习机 CEC-I 的 ROM：64KB（U7 与 U35 两块 32KB 的芯片依次拼成），后面可以再接 256KB 的汉字字库。 */
 constexpr std::size_t CEC1_PRG_SIZE = 64 * 1024;
 constexpr std::size_t CEC1_LIBRARY_SIZE = 256 * 1024;
@@ -64,7 +65,7 @@ MachineManager::MachineManager(std::shared_ptr<api::RomStorage> storage, std::sh
                {"pec9588", "金字塔 PEC-9588", true, true, PYRAMID_PRG_SIZE, 0, 2},
                {"pec586", "金字塔 PEC-586(686)", true, true, PYRAMID_PRG_SIZE},
                {"yuxing", "裕兴", true, true, YUXING_PRG_SIZE},
-               {"bung", "邦谷", true, true, BUNG_PRG_SIZE},
+               {"bung", "邦谷", true, true, BUNG_PRG_SIZE, BUNG_KW_EXTRA_SIZE},
                {"cec1", "中华学习机 CEC-I", true, true, CEC1_PRG_SIZE, CEC1_LIBRARY_SIZE, 2, true, true},
                {"apple2", "苹果 II", true, true, APPLE2_PRG_SIZE, 0, 2, true, true},
                {"apple2plus", "苹果 II+", true, true, APPLE2_PRG_SIZE, 0, 2, true, true}} {}

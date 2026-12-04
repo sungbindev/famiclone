@@ -57,8 +57,8 @@ bool repeats(std::uint8_t keyCode) {
 
 }  /* namespace */
 
-KeyboardBung::KeyboardBung(hw::Scheduler& scheduler, hw::MasterTime cpuCycleTicks) : scheduler_(scheduler), halfTicks_(static_cast<hw::MasterTime>(HALF_PERIOD_CYCLES) * cpuCycleTicks) {
-  if (cpuCycleTicks < 1) throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "CPU 周期的主时钟周期数必须大于 0");
+KeyboardBung::KeyboardBung(hw::Scheduler& scheduler, hw::MasterTime cpuCycleTicks, unsigned halfPeriodCycles) : scheduler_(scheduler), halfTicks_(static_cast<hw::MasterTime>(halfPeriodCycles) * cpuCycleTicks) {
+  if (cpuCycleTicks < 1 || halfPeriodCycles < 1) throw shared::CoreError(hw::ERROR_INVALID_ARGUMENT, "CPU 周期的主时钟周期数与键盘时钟的半周期都必须大于 0");
   reset(true);
 }
 

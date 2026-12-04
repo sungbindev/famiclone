@@ -4,12 +4,13 @@
  * 说明：主机型号 bung（邦谷学习机）的测试：BIOS 大小、装载模式的地址译码与程序 RAM
  *       读写分组、存档 RAM、主板 RAM 与寄存器、离开装载模式后的窗口、系统模式的程序页、
  *       软盘游戏的接管与 MMC1、MMC3 接线、字符页宽度、名称表连接、外部锁存的记录、
- *       周期计数 IRQ、语音就绪位、盘片种类、鼠标报告、软复位、真实 BIOS 开机。
+ *       周期计数 IRQ、语音就绪位、盘片种类、鼠标报告、软复位、KW2000 与 KW3000 的识别、
+ *       窗口与光盘机、字符页表的 $1800 窗口、真实 BIOS 开机。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-01
- * 备注：真实 BIOS 在仓库的 ember/roms/bung_v1.0a.rom 与 bung_v1.5a.rom（32KB，纯 BIOS，
- *       没有文件头），文件不存在时跳过。
+ * 备注：真实 BIOS 在仓库的 ember/roms/bung_v1.0a.rom、bung_v1.5a.rom（32KB）与
+ *       bung_kw2000.rom、bung_kw3000.rom（128KB），都是纯 BIOS、没有文件头，文件不存在时跳过。
  * ------------------------------------------------------------------------
  */
 
@@ -55,6 +56,23 @@ std::vector<std::uint8_t> syntheticBios() {
 }
 
 std::uint8_t peek(BungMachine& machine, std::uint16_t address) { return machine.peekCpuBus(address); }
+
+/** KW BIOS 的 4K 页数。 */
+constexpr std::size_t KW_PAGES = BungBoard::KW_ROM_SIZE / PAGE;
+constexpr std::uint32_t KW3000_CRC = 0xCFF8F964U;
+
+/**
+ * 合成的 KW BIOS：每个 4K 页的第一个字节是页号，第 0 组最后一页的 $F100 放 program，复位向量指向它。
+ */
+std::vector<std::uint8_t> syntheticKwBios(const std::vector<std::uint8_t>& program = {}) {
+  std::vector<std::uint8_t> bios(BungBoard::KW_ROM_SIZE, 0xEA);
+  for (std::size_t page = 0; page < KW_PAGES; ++page) bios[page * PAGE] = static_cast<std::uint8_t>(page);
+  const std::size_t groupLastPage = (PAGES - 1) * PAGE;
+  std::copy(program.begin(), program.end(), bios.begin() + static_cast<std::ptrdiff_t>(groupLastPage) + 0x100);
+  bios[groupLastPage + 0xFFC] = 0x00;
+  bios[groupLastPage + 0xFFD] = 0xF1;
+  return bios;
+}
 
 /** 经真实的总线写 CPU 地址（与 CPU 写一样有副作用）。 */
 void poke(BungMachine& machine, std::uint16_t address, std::uint8_t value) {
@@ -684,23 +702,195 @@ TEST(BungMachine, TheFrameRateIsFiftyHertz) {
   EXPECT_NEAR(rig.machine.framesPerSecond(), 50.0, 0.1);
 }
 
+// ---------------------------------------------------------------- KW2000、KW3000
+
+std::vector<std::uint8_t> syntheticKw3000Bios() {
+  std::vector<std::uint8_t> bios = syntheticKwBios();
+  forgeCrc32Tail(bios, KW3000_CRC);
+  return bios;
+}
+
+/** 光盘机测试程序：先把 commands 写进 $41AE，记下 $41AF 到 $0210，再从 $41AE 读 8 字节到 $0200，最后再记下 $41AF 到 $0211。 */
+std::vector<std::uint8_t> cdProgram(std::initializer_list<std::uint8_t> commands) {
+  std::vector<std::uint8_t> code;
+  for (const std::uint8_t command : commands) code.insert(code.end(), {0xA9, command, 0x8D, 0xAE, 0x41});
+  code.insert(code.end(), {0xAD, 0xAF, 0x41, 0x8D, 0x10, 0x02});
+  code.insert(code.end(), {0xA2, 0x00, 0xAD, 0xAE, 0x41, 0x9D, 0x00, 0x02, 0xE8, 0xE0, 0x08, 0xD0, 0xF5});
+  code.insert(code.end(), {0xAD, 0xAF, 0x41, 0x8D, 0x11, 0x02});
+  const std::size_t here = 0xF100 + code.size();
+  code.insert(code.end(), {0x4C, static_cast<std::uint8_t>(here & 0xFFU), static_cast<std::uint8_t>(here >> 8)});
+  return code;
+}
+
+/** 跑 cdProgram 后返回内部 RAM $0200-$0211 的内容。 */
+std::vector<std::uint8_t> runCdProgram(std::initializer_list<std::uint8_t> commands) {
+  BungMachine machine(syntheticKwBios(cdProgram(commands)));
+  machine.powerOn();
+  machine.runFrame();
+  machine.runFrame();
+  std::vector<std::uint8_t> result;
+  for (std::uint16_t address = 0x0200; address <= 0x0211; ++address) result.push_back(peek(machine, address));
+  return result;
+}
+
+TEST(BungMachineKw, ABiosOf128KilobytesIsToldApartByItsChecksum) {
+  Rig standard;
+  EXPECT_EQ(standard.machine.board().bios(), BungBoard::Bios::Standard);
+  BungMachine kw2000(syntheticKwBios());
+  EXPECT_EQ(kw2000.board().bios(), BungBoard::Bios::Kw2000);
+  BungMachine kw3000(syntheticKw3000Bios());
+  EXPECT_EQ(kw3000.board().bios(), BungBoard::Bios::Kw3000);
+}
+
+TEST(BungMachineKw, TheFrameHasThreeHundredTenLines) {
+  BungMachine machine(syntheticKwBios());
+  EXPECT_NEAR(machine.framesPerSecond(), 26'601'712.0 / (5.0 * 341.0 * 310.0), 0.001);
+}
+
+TEST(BungMachineKw, Kw2000LeavesLoadModeWhenTheBiosWritesTheRegisterAt41A5) {
+  BungMachine machine(syntheticKwBios());
+  machine.powerOn();
+  EXPECT_TRUE(machine.board().loadMode());
+  poke(machine, 0x41A5, 0x01);
+  EXPECT_FALSE(machine.board().loadMode());
+}
+
+TEST(BungMachineKw, TheOriginalBiosIgnoresTheKwRegisters) {
+  Rig rig;
+  poke(rig.machine, 0x41A5, 0x01);
+  poke(rig.machine, 0x41B5, 0x00);
+  EXPECT_TRUE(rig.machine.board().loadMode());
+}
+
+TEST(BungMachineKw, Kw3000SplitsTheLoadModeWindowIntoBiosAndProgramRamAndKeepsSixThousandAsSaveRam) {
+  BungMachine machine(syntheticKw3000Bios());
+  machine.powerOn();
+  EXPECT_EQ(peek(machine, 0xF000), 1) << "$E000 起是 BIOS 的前 8K：$F000 是第 1 个 4K 页";
+  poke(machine, 0x41B4, 0x03);
+  EXPECT_EQ(peek(machine, 0xC000), 6) << "$41B4 位 3-0 选 8K BIOS 页：页 3 是 4K 页 6";
+  EXPECT_EQ(peek(machine, 0xD000), 7);
+  poke(machine, 0x4183, 0xF0);
+  poke(machine, 0x4190, 2);
+  poke(machine, 0x8010, 0x5A);
+  EXPECT_EQ(machine.board().programRam()[2 * 0x4000 + 0x10], 0x5A) << "$8000-$BFFF 是 $4190 选的 16K 程序 RAM，读写同一页";
+  EXPECT_EQ(peek(machine, 0x8010), 0x5A);
+  poke(machine, 0xC010, 0x77);
+  EXPECT_NE(peek(machine, 0xC010), 0x77) << "BIOS 页不能写";
+
+  poke(machine, 0x6000, 0x11);
+  EXPECT_EQ(machine.board().saveRam()[0], 0) << "$41B4 位 7 为 0 时存档 RAM 的第 0 页不能写";
+  poke(machine, 0x41B4, 0x83);
+  poke(machine, 0x41B7, 2);
+  poke(machine, 0x6000, 0x77);
+  EXPECT_EQ(machine.board().saveRam()[2 * 0x2000], 0x77) << "位 7 打开后是 $41B7 选的 8K 页";
+  EXPECT_EQ(peek(machine, 0x6000), 0x77);
+}
+
+TEST(BungMachineKw, Kw3000BitFiveOfTheRegisterAt41B5IsTheLoadModeItself) {
+  BungMachine machine(syntheticKw3000Bios());
+  machine.powerOn();
+  poke(machine, 0x41B5, 0x00);
+  EXPECT_FALSE(machine.board().loadMode());
+  poke(machine, 0x41B5, 0x20);
+  EXPECT_TRUE(machine.board().loadMode()) << "KW3000 可以回到装载模式";
+}
+
+TEST(BungMachineKw, ASoftResetPutsTheRegistersAndTheMappingBackButKeepsTheRam) {
+  BungMachine machine(syntheticKwBios());
+  machine.powerOn();
+  poke(machine, 0x41A5, 0x01);
+  poke(machine, 0x4180, 0x05);
+  machine.board().programRam()[0x100] = 0x66;
+  machine.softReset();
+  EXPECT_EQ(machine.board().registers()[0x00], 0);
+  EXPECT_TRUE(machine.board().loadMode());
+  EXPECT_EQ(machine.board().programRam()[0x100], 0x66);
+}
+
+TEST(BungMachineKw, TheCdPlayerAnswersAnEmptyTrayWithEightBytesAndRaisesTheDataFlagUntilTheyAreRead) {
+  const std::vector<std::uint8_t> result = runCdProgram({0xA1});
+  const std::uint8_t expected[] = {0, 0, 0, 1, 0, 0x80, 0, 0};
+  EXPECT_TRUE(std::equal(std::begin(expected), std::end(expected), result.begin())) << "不是 $A0 的命令第 5 个字节为 0";
+  EXPECT_EQ(result[0x10], 0x80) << "有应答字节等着读时 $41AF 位 7 为 1";
+  EXPECT_EQ(result[0x11], 0) << "8 个字节都读走后位 7 回到 0";
+}
+
+TEST(BungMachineKw, TheCommandThatStartsPlayingReportsTrackOne) {
+  const std::vector<std::uint8_t> result = runCdProgram({0xA0});
+  const std::uint8_t expected[] = {0, 0, 0, 1, 1, 0x80, 0, 0};
+  EXPECT_TRUE(std::equal(std::begin(expected), std::end(expected), result.begin()));
+}
+
+TEST(BungMachineKw, TheProgressCommandTakesSevenParameterBytesAndAnswersWithZeros) {
+  const std::vector<std::uint8_t> result = runCdProgram({0xC5, 0, 0, 0, 0, 0, 0, 0});
+  const std::uint8_t expected[] = {0, 0, 0, 0, 0, 0, 0, 0};
+  EXPECT_TRUE(std::equal(std::begin(expected), std::end(expected), result.begin()));
+  EXPECT_EQ(result[0x10], 0x80) << "参数收齐后才应答";
+}
+
+TEST(BungMachineKw, PanelKeysAndTheNoOpByteGetNoAnswer) {
+  const std::vector<std::uint8_t> result = runCdProgram({0x12, 0xFF});
+  EXPECT_EQ(result[0x10], 0) << "低于 $A0 的字节是面板按键，$FF 是空操作，都不应答";
+  EXPECT_EQ(result[0x00], 0);
+}
+
+// ---------------------------------------------------------------- 字符页表的窗口
+
+TEST(BungMachine, TheCharacterPageTableIsLoadedThroughTheWindowAt1800WhileTheCharacterRegisterIs3F) {
+  Rig rig;
+  poke(rig.machine, 0x4198, 0x3F);
+  pokeVideo(rig.machine, 0x1805, 0x42);
+  EXPECT_EQ(rig.machine.board().tileBanks()[0x005], 0x42);
+  poke(rig.machine, 0x4198, 0x01);
+  pokeVideo(rig.machine, 0x1806, 0x43);
+  EXPECT_EQ(rig.machine.board().tileBanks()[0x006], 0) << "$4198 不是 $3F 时这段地址是普通的字符 RAM";
+}
+
+TEST(BungMachine, TheProcessorReadsTheCharacterPageTableBackThroughTheSameWindow) {
+  /* 程序：$4198 写 $3F，把 PPU 地址设成 $1805，经 $2007 读两次（第一次只是装入缓冲），第二次的结果存进 $0200。 */
+  const std::vector<std::uint8_t> program = {0xA9, 0x3F, 0x8D, 0x98, 0x41, 0xA9, 0x18, 0x8D, 0x06, 0x20, 0xA9, 0x05, 0x8D, 0x06, 0x20,
+                                             0xAD, 0x07, 0x20, 0xAD, 0x07, 0x20, 0x8D, 0x00, 0x02, 0x4C, 0x18, 0xF1};
+  BungMachine machine(syntheticKwBios(program));
+  machine.powerOn();
+  machine.board().tileBanks()[0x005] = 0x99;
+  machine.runFrame();
+  EXPECT_EQ(peek(machine, 0x0200), 0x99);
+}
+
+TEST(BungMachine, TheCharacterPageTableFollowsTheNametableConnection) {
+  Rig rig;
+  poke(rig.machine, 0x418D, 0x02);
+  poke(rig.machine, 0x4182, 0x30);
+  poke(rig.machine, 0x4194, 0x33);
+  pokeVideo(rig.machine, 0x2405, 0x41);
+  EXPECT_EQ(rig.machine.board().tileBanks()[0x005], 0x33) << "水平连接：$2400 与 $2000 同页";
+  poke(rig.machine, 0x4194, 0x44);
+  pokeVideo(rig.machine, 0x2805, 0x42);
+  EXPECT_EQ(rig.machine.board().tileBanks()[0x405], 0x44) << "$2800 是另一页";
+  EXPECT_EQ(rig.machine.board().tileBanks()[0x005], 0x33);
+}
+
 // ---------------------------------------------------------------- 真实 BIOS
 
-void bootRealBios(const char* file) {
+void bootRealBios(const char* file, int frames = 200, std::size_t minimumColors = 2) {
   std::vector<std::uint8_t> bios = ember::test::readMachineRom(file);
   if (bios.empty()) GTEST_SKIP() << std::string("没有找到 ember/roms/") + file;
   BungMachine machine(std::move(bios));
   machine.powerOn();
-  for (int frame = 0; frame < 200; ++frame) machine.runFrame();
+  for (int frame = 0; frame < frames; ++frame) machine.runFrame();
   const hw::FrameBuffer picture = machine.frame();
   ASSERT_EQ(picture.width, 256U);
   ASSERT_EQ(picture.height, 240U);
   const std::set<std::uint32_t> colors(picture.pixels.begin(), picture.pixels.end());
-  EXPECT_GT(colors.size(), 1U) << "BIOS 开机后画面不应该是纯色";
+  EXPECT_GE(colors.size(), minimumColors) << "BIOS 开机后画面不应该是纯色";
 }
 
 TEST(BungMachineRealBios, BootsVersionOneZeroA) { bootRealBios("bung_v1.0a.rom"); }
 
 TEST(BungMachineRealBios, BootsVersionOneFiveA) { bootRealBios("bung_v1.5a.rom"); }
+
+TEST(BungMachineRealBios, Kw2000ShowsTheCdPlayerScreenWithoutADisc) { bootRealBios("bung_kw2000.rom", 600, 6); }
+
+TEST(BungMachineRealBios, Kw3000ShowsTheCdPlayerScreenWithoutADisc) { bootRealBios("bung_kw3000.rom", 600, 6); }
 
 }  // namespace

@@ -76,7 +76,7 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   static constexpr int NTSC_VBLANK_LINE = 241;
 
   /**
-   * @param bios BIOS ROM 的内容，大小必须是 32KB（不含 iNES 文件头）。
+   * @param bios BIOS ROM 的内容，大小必须是 32KB（邦谷博士 PC Jr.）或 128KB（KW2000、KW3000），不含 iNES 文件头。
    * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
    * @param floppyDrive 软驱 A：独立于主机的设备，由外面创建并在多台主机之间共用，
    *   主机创建时接入、销毁时解除，盘片留在里面；为空时主机自己带一个（测试用）。
@@ -97,7 +97,7 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   void runFrame() override;
   [[nodiscard]] contracts::hardware::FrameBuffer frame() const override { return ppu_.frame(); }
   [[nodiscard]] double framesPerSecond() const override {
-    return (ntsc_ ? NTSC_MASTER_CLOCK_HZ : MASTER_CLOCK_HZ) / (static_cast<double>(PPU_TICKS_PER_DOT) * 341.0 * (ntsc_ ? NTSC_SCANLINES_PER_FRAME : SCANLINES_PER_FRAME));
+    return (ntsc_ ? NTSC_MASTER_CLOCK_HZ : MASTER_CLOCK_HZ) / (static_cast<double>(PPU_TICKS_PER_DOT) * 341.0 * (ntsc_ ? NTSC_SCANLINES_PER_FRAME : dendyScanlines()));
   }
   [[nodiscard]] unsigned audioSampleRate() const override { return logic::hardware::Apu2a03::SAMPLE_RATE; }
   void takeAudio(std::vector<float>& samples) override;
@@ -178,6 +178,9 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   void applyMouse(const contracts::hardware::MouseInput& mouse);
   /** 把制式换成 NTSC（true）或 Dendy（false）：PPU 的帧长下一帧生效，APU 的 CPU 频率马上改。 */
   void setVideoMode(bool ntsc);
+  /** Dendy 制式每帧的行数与 vblank 起始行：KW2000、KW3000 是 310 行、第 289 行。 */
+  [[nodiscard]] int dendyScanlines() const { return board_.bios() == BungBoard::Bios::Standard ? SCANLINES_PER_FRAME : BungBoard::KW_LINES_PER_FRAME; }
+  [[nodiscard]] int dendyVblankLine() const { return board_.bios() == BungBoard::Bios::Standard ? VBLANK_LINE : BungBoard::KW_VBLANK_LINE; }
 
   logic::hardware::MasterScheduler scheduler_;
   logic::hardware::WiredOrIrqLine irq_;

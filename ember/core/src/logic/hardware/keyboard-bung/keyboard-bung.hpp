@@ -58,8 +58,9 @@ class KeyboardBung final : public contracts::hardware::EventListener {
   /**
    * @param scheduler 调度器：时钟的翻转靠它的事件。
    * @param cpuCycleTicks 一个 CPU 周期占的主时钟周期数，必须大于 0。
+   * @param halfPeriodCycles 半个时钟周期占多少个 CPU 周期；读键盘时钟的循环较慢的机器要用更长的值。
    */
-  KeyboardBung(contracts::hardware::Scheduler& scheduler, contracts::hardware::MasterTime cpuCycleTicks);
+  KeyboardBung(contracts::hardware::Scheduler& scheduler, contracts::hardware::MasterTime cpuCycleTicks, unsigned halfPeriodCycles = HALF_PERIOD_CYCLES);
 
   KeyboardBung(const KeyboardBung&) = delete;
   KeyboardBung& operator=(const KeyboardBung&) = delete;

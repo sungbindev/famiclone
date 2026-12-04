@@ -731,7 +731,7 @@ export default {
 
 ### 9.1 学习卡与学习机插件
 
-`reference/study_roms/其他学习机/` 的 64 个 NES 文件（低级 58 个学习卡、高级 6 个带内置 ROM 的学习机）由下面的插件处理，每个文件的头信息、PRG 校验值与对应插件见该目录的 `README.md`，64 个文件用 `tools/dev/study-cards-boot.mjs` 逐个检查都能进入开机画面。学习卡的文件头不可靠，所以都用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
+`reference/study_roms/其他学习机/` 的 62 个 NES 文件（低级 58 个学习卡、高级 4 个带内置 ROM 的学习机）由下面的插件处理，每个文件的头信息、PRG 校验值与对应插件见该目录的 `README.md`，62 个文件用 `tools/dev/study-cards-boot.mjs` 逐个检查都能进入开机画面。学习卡的文件头不可靠，所以都用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
 
 | 插件 | 内容 | 硬件配置 |
 | --- | --- | --- |
@@ -744,7 +744,6 @@ export default {
 | `bit-170`、`zecheng-170` | mapper 170 的无敌学习卡与八通电脑；电路 `bitmap-text` | Dendy、泽诚写法的 `keyboard-pyramid` |
 | `yuxing-v50` | 裕兴 V5.0（mapper 169）；电路 `bitmap-text` | Dendy、313 行帧、`keyboard-xt`，只经脚本访问的 `fdc-upd765`（`$4200`、`$4201`、`$4205`、`$4304`、`$4305` 与别名地址）与 `speech-lpc`（`$4700` 裕兴式写入，`$4701` 读状态）；XT 键盘与打印机共用 `$4016`，所以没有打印机 |
 | `bt686` | 八通 BT-686 学习机的三个 BIOS；电路 `nametable-band` | Dendy、313 行帧、`keyboard-subor`（`bt686` 接线）、`$4200-$43FF` 的 `fdc-upd765`、只经脚本访问的 `speech-lpc`（`$4600`；新主板按半字节送，旧主板只收整字节）与 `printer-parallel`（`$4700` 位 7 移入、锁存器 7 的下降沿送出）、接 `$4017` 位 0 的 `printer-status-line` |
-| `bung-kw` | 邦谷 KW2000、KW3000 | Dendy，全部只经脚本访问：`fdc-upd765`（`$4188`、`$4189`、`$418B`）、`keyboard-bung`（`$418E`、`$418F`，键盘的中断经 `onDevice` 接 CPU）、`mouse-bung`（每帧取一次报告，系统模式下放进 `$FFAB-$FFAD`）、`bung` 变体的 `speech-lpc`（`$41AC`）、`printer-parallel`（`$4184` 数据，`$4186` 位 0 的上升沿送出，`$4185` 位 7 为 1 表示忙） |
 | `lingtong-128b` | 灵童 SMART-128B；电路 `nametable-quarter` | Dendy、`keyboard-pyramid`（PEC-586 矩阵），只经脚本访问的 `printer-parallel`（`$5200` 数据，`$5100` 位 0 的下降沿送出，`$5300` 位 7 为 1 表示就绪）、`lingtong` 变体的 `speech-lpc`（写 `$5700` 送字节，读 `$5700` 位 7 为 1 表示还能写）、`disk2`（`$5600-$56FF` 的低 4 位是寄存器号，`$5300` 位 3 为 1 表示没有盘片；仓库里没有灵童的盘片，没有用真实盘片核对） |
 
 每张卡用哪份配置由清单的 `match`（`crc32Prg` 加 `profile`）决定，卡与校验值的对应见 `reference/study_roms/其他学习机/README.md`；没有收录的同号文件退回通用条目，只有换页。

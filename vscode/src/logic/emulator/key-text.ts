@@ -24,7 +24,10 @@ export interface KeyStroke {
 /** 用来按住的 Shift 键位。 */
 const SHIFT_CODE = 'ShiftLeft';
 
-/** 键盘上电默认大写、按 Shift 才出小写的机型：金字塔两个型号与中华学习机 CEC-I；苹果 II/II+ 没有小写字形，字母总是大写，同样处理。 */
+/**
+ * 键盘上电默认大写、按 Shift 才出小写的机型：金字塔两个型号与中华学习机 CEC-I；
+ * 苹果 II/II+ 没有小写字形，字母总是大写，同样处理。
+ */
 const UPPERCASE_DEFAULT_MACHINES: ReadonlySet<string> = new Set(['pec9588', 'pec586', 'cec1', 'apple2', 'apple2plus']);
 
 /**

@@ -18,6 +18,7 @@
 #include <string>
 #include <variant>
 
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -36,8 +37,6 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 constexpr std::size_t PPU_SPACE_SIZE = 0x4000;
 constexpr std::size_t OAM_SIZE = 256;
 constexpr std::size_t PALETTE_SIZE = 32;
-/** 软驱控制器请求中断时用的来源位（中断不接 CPU，只为满足模块的接口）。 */
-constexpr std::uint8_t FDC_INTERRUPT_SOURCE = 0x08;
 
 /** 调色板的存储下标：$3F10、$3F14、$3F18、$3F1C 镜像 $3F00、$3F04、$3F08、$3F0C。 */
 std::size_t paletteSlot(std::uint32_t address) {
@@ -61,9 +60,9 @@ BbgMachine::BbgMachine(const BbgVariant& variant, std::vector<std::uint8_t> bios
       inputPort_(pad_.port(0), apu_, keyboard_, &mouse_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, FDC_STEP_TICKS, FDC_POLL_STEPS),
+      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Bbg),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, PRINTER_TIMEOUT_TICKS) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       mmc3_(irq_),
       board_(variant, std::move(bios), scheduler_, irq_, ppu_, ppu_, fdc_, parallel_, speech_, mmc3_, static_cast<hw::MasterTime>(logic::hardware::Ppu2c02::DOTS_PER_SCANLINE) * PPU_TICKS_PER_DOT,

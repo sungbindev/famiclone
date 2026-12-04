@@ -8,12 +8,12 @@
   "host": ["fc"],
   "match": [
     { "mapper": 518 },
-    { "mapper": 168, "crc32Prg": "5F693117", "profile": "subor" }
+    { "mapper": 168, "crc32Prg": "5F693117", "profile": "ext-ser24" }
   ],
   "profiles": {
-    "subor": {
+    "ext-ser24": {
       "timing": { "region": "dendy" },
-      "ports": [{ "id": "keyboard", "device": "keyboard-subor" }],
+      "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "extended" } }, { "id": "mouse", "device": "mouse-subor24" }],
       "bus": [
         { "id": "speech", "device": "speech-lpc", "range": "$5300-$53FF", "options": { "variant": "subor" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] }
       ]

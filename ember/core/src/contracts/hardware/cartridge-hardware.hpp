@@ -25,6 +25,7 @@
 #include "contracts/hardware/bus-device.hpp"
 #include "contracts/hardware/floppy-drive.hpp"
 #include "contracts/hardware/input-event.hpp"
+#include "contracts/hardware/parallel-port.hpp"
 #include "contracts/hardware/scheduler.hpp"
 
 namespace ember::contracts::hardware {
@@ -107,6 +108,22 @@ class CartridgeDevice {
    * 事件名由设备类型规定；通知只在模拟线程上发生，listener 不能保存到设备销毁之后。
    */
   virtual void setEventListener(std::function<void(std::string_view)> listener) { static_cast<void>(listener); }
+
+  /** 按下或松开一个键；设备上有这个键位返回 true，没有键盘的设备不用重写。 */
+  virtual bool setKey(std::string_view code, bool down) {
+    static_cast<void>(code);
+    static_cast<void>(down);
+    return false;
+  }
+
+  /** 鼠标事件；设备是鼠标返回 true，不是鼠标的设备不用重写。 */
+  virtual bool mouse(const MouseInput& input) {
+    static_cast<void>(input);
+    return false;
+  }
+
+  /** 松开全部按键。 */
+  virtual void releaseAll() {}
 };
 
 /** 接在输入口 $4016-$4017 上的设备：键盘、鼠标。 */
@@ -117,22 +134,6 @@ class PortDevice : public CartridgeDevice {
 
   /** 读 $4016 或 $4017：返回设备驱动的位与掩码，其余位由手柄口决定。 */
   [[nodiscard]] virtual BusRead read(std::uint16_t address) = 0;
-
-  /** 按下或松开一个键；设备上有这个键位返回 true。 */
-  virtual bool setKey(std::string_view code, bool down) {
-    static_cast<void>(code);
-    static_cast<void>(down);
-    return false;
-  }
-
-  /** 鼠标事件；设备是鼠标返回 true。 */
-  virtual bool mouse(const MouseInput& input) {
-    static_cast<void>(input);
-    return false;
-  }
-
-  /** 松开全部按键。 */
-  virtual void releaseAll() {}
 };
 
 /** 主机提供的软驱：驱动器是独立于主机的设备，盘片随时可以插拔；设备创建时接入，销毁时解除。 */
@@ -160,6 +161,8 @@ struct DeviceEnvironment {
   ClockDomain cpuClock{1};
   /** 主机的软驱；主机没有软驱时为空。 */
   FloppyBay* floppy{nullptr};
+  /** 主机的并口：接着主机打印机或没有接打印机的空口（NullParallelPort），不为空；设备把数据与控制线送给它，从它读状态线。 */
+  ParallelPort* printer{nullptr};
 };
 
 /** 设备的角色：输入口设备或卡带地址范围内的设备。 */

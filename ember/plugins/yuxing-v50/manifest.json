@@ -11,7 +11,14 @@
     { "mapper": 169, "crc32Prg": "871254E8", "profile": "yuxing" }
   ],
   "profiles": {
-    "yuxing": { "timing": { "region": "dendy", "frameLines": 313 } }
+    "yuxing": {
+      "timing": { "region": "dendy", "frameLines": 313 },
+      "ports": [{ "id": "keyboard", "device": "keyboard-xt" }],
+      "bus": [
+        { "id": "fdc", "device": "fdc-upd765" },
+        { "id": "speech", "device": "speech-lpc", "options": { "variant": "yuxing" } }
+      ]
+    }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

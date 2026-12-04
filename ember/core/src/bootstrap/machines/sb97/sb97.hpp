@@ -62,10 +62,6 @@ class Sb97Machine final : public contracts::hardware::Machine, private contracts
   /** 每帧的行数与 vblank 起始行。 */
   static constexpr int SCANLINES_PER_FRAME = 312;
   static constexpr int VBLANK_LINE = 291;
-  /** 软驱控制器状态机每一步的主时钟周期数（约 2.4 微秒）。 */
-  static constexpr contracts::hardware::MasterTime FDC_STEP_TICKS = 64;
-  /** 软驱控制器轮询一个驱动器占的步数（约 220 微秒）。 */
-  static constexpr unsigned FDC_POLL_STEPS = 91;
   /** 上电与复位时写进 $4017 的值：位 7 为 5 步序列，位 6 禁止帧 IRQ。 */
   static constexpr std::uint8_t FRAME_COUNTER_RESET_VALUE = 0xC0;
 

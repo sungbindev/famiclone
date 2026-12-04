@@ -50,13 +50,6 @@ constexpr std::uint16_t REG5500_ADDRESS_MASK = 0xFF01;
 constexpr std::uint16_t REG5500_ADDRESS = 0x5500;
 /** $5002 的读出值。 */
 constexpr std::uint8_t READ_5002 = 0x02;
-/** 语音数据口协议的命令。 */
-constexpr std::uint8_t SPEECH_RESET = 0x00;
-constexpr std::uint8_t SPEECH_START = 0xFF;
-constexpr std::uint8_t SPEECH_NIBBLE_MASK = 0xF0;
-constexpr std::uint8_t SPEECH_NIBBLE_TAG = 0xC0;
-constexpr std::uint8_t SPEECH_SCRAMBLE = 0x41;
-
 /** CRC-32（IEEE 802.3）的查表；机型目录只能引用硬件模块，所以这里自备一份。 */
 constexpr std::array<std::uint32_t, 256> makeCrcTable() {
   std::array<std::uint32_t, 256> table{};
@@ -153,9 +146,6 @@ void YuxingBoard::reset(bool power) {
   pageRegister_ = 0;
   mmc3Mode_ = false;
   horizontalMirroring_ = false;
-  speechReceiving_ = false;
-  speechNibbles_ = 0;
-  speechByte_ = 0;
   mmc3_.reset();
   text_.reset();
   applyBanks();
@@ -253,23 +243,7 @@ hw::BusRead YuxingBoard::readCpu(std::uint16_t address, bool sideEffects) {
   return hw::releaseBus();
 }
 
-void YuxingBoard::writeSpeech(std::uint8_t value) {
-  if (value == SPEECH_RESET) {
-    speechReceiving_ = false;
-    speechNibbles_ = 0;
-    speech_.reset(false);
-  } else if (value == SPEECH_START) {
-    speechReceiving_ = true;
-  } else if ((value & SPEECH_NIBBLE_MASK) == SPEECH_NIBBLE_TAG && speechReceiving_) {
-    if (++speechNibbles_ == 1) {
-      speechByte_ = static_cast<std::uint8_t>(value & 0x0FU);
-    } else {
-      speechByte_ = static_cast<std::uint8_t>(speechByte_ | ((value & 0x0FU) << 4));
-      speech_.write(0x4700, static_cast<std::uint8_t>(speechByte_ ^ SPEECH_SCRAMBLE));
-      speechNibbles_ = 0;
-    }
-  }
-}
+void YuxingBoard::writeSpeech(std::uint8_t value) { speech_.writeScrambledCommand(value); }
 
 void YuxingBoard::writeLow(std::uint16_t address, std::uint8_t value) {
   if (isFloppyAlias(address)) {

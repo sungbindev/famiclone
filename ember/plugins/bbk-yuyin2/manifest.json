@@ -12,9 +12,10 @@
   "profiles": {
     "bbk": {
       "timing": { "region": "dendy" },
-      "ports": [{ "id": "keyboard", "device": "keyboard-subor" }],
+      "ports": [{ "id": "keyboard", "device": "keyboard-bbg" }, { "id": "printer-ready", "device": "printer-status-line", "options": { "address": 4022, "bit": 0, "signal": "busyN" } }],
       "bus": [
-        { "id": "speech", "device": "speech-lpc", "range": "$5007", "options": { "variant": "bbg" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] }
+        { "id": "speech", "device": "speech-lpc", "range": "$5007", "options": { "variant": "bbg" }, "map": [{ "address": "$0000", "mask": "$0000", "read": "status", "write": "data" }] },
+        { "id": "printer", "device": "printer-parallel", "range": "$480F", "map": [{ "address": "$0000", "mask": "$0000", "write": "data" }] }
       ]
     }
   },

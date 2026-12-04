@@ -10,7 +10,7 @@
     { "mapper": 171, "variant": 3, "profile": "bbk" }
   ],
   "profiles": {
-    "bbk": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] }
+    "bbk": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-bbg" }] }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },

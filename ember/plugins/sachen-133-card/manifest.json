@@ -7,10 +7,10 @@
   "description": "mapper 133 板子上的学习卡：$6001 的位 7-5 选 16K 的程序页（$8000 与 $C000 同一页），位 2-0 选 8K 的图案页；$6000-$7FFF 的其余地址是 8K 的工作 RAM。",
   "host": ["fc"],
   "match": [
-    { "mapper": 133, "crc32Prg": "6922D4CE", "profile": "subor" }
+    { "mapper": 133, "crc32Prg": "6922D4CE", "profile": "reduced-ps2" }
   ],
   "profiles": {
-    "subor": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] }
+    "reduced-ps2": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "reduced" } }, { "id": "mouse", "device": "mouse-ps2" }] }
   },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },
@@ -24,11 +24,7 @@
     { "id": "prg-ram", "bus": "cpu", "range": "$6000-$7FFF", "storage": "prg-ram", "size": 8192, "initial": 0, "access": "rw" }
   ],
   "registers": [
-    {
-      "bus": "cpu",
-      "range": "$6001",
-      "write": { "bank": [{ "window": "prg-8000-16k", "shift": 5, "mask": 7 }, { "window": "prg-c000-16k", "shift": 5, "mask": 7 }, { "window": "chr-0000", "mask": 7 }] }
-    }
+    { "bus": "cpu", "range": "$6001", "write": { "bank": [{ "window": "prg-8000-16k", "shift": 5, "mask": 7 }, { "window": "prg-c000-16k", "shift": 5, "mask": 7 }, { "window": "chr-0000", "mask": 7 }] } }
   ],
   "nametable": "header"
 }

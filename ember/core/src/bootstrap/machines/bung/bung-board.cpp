@@ -313,11 +313,7 @@ void BungBoard::writeLow(std::uint16_t address, std::uint8_t value) {
     case 0x41B5:
       break;
     case 0x41AC:
-      if ((value & 0xF0U) == 0x50U) {
-        speech_.writeNibble(static_cast<std::uint8_t>(value & 0x0FU));
-      } else {
-        speech_.reset(false);
-      }
+      speech_.writeNibbleCommand(value);
       break;
     case 0x42FC:
     case 0x42FD:

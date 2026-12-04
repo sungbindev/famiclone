@@ -17,6 +17,7 @@
 #include <string>
 #include <variant>
 
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -35,8 +36,6 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 constexpr std::size_t PPU_SPACE_SIZE = 0x4000;
 constexpr std::size_t OAM_SIZE = 256;
 constexpr std::size_t PALETTE_SIZE = 32;
-/** 软驱控制器请求中断时用的来源位（汇集器只用它触发 IRQ 线的刷新，不区分来源）。 */
-constexpr std::uint8_t FDC_INTERRUPT_SOURCE = 0x08;
 /** $4016 读出的位：手柄口 1 的数据线在位 0。 */
 constexpr std::uint8_t PAD_DATA_BIT = 0x01;
 /** $4017 读出时不由键盘驱动的位（位 0 与位 5-7）总是 1。 */
@@ -89,7 +88,7 @@ Sb97Machine::Sb97Machine(std::vector<std::uint8_t> bios, hw::FloppyActivity* flo
       inputPort_(pad_.port(0), apu_, keyboard_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      fdc_(scheduler_, fdcInterrupt_, FDC_INTERRUPT_SOURCE, FDC_STEP_TICKS, FDC_POLL_STEPS),
+      fdc_(scheduler_, fdcInterrupt_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Subor),
       board_(std::move(bios), irq_, fdc_, speech_),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),

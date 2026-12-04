@@ -81,12 +81,6 @@ class Sb2000Machine final : public contracts::hardware::Machine, private contrac
   static constexpr contracts::hardware::MasterTime MILLISECOND_TICKS = 26'602;
   /** BIOS ROM 的容量（字节）。 */
   static constexpr std::size_t BIOS_SIZE = Sb2000ProgramMemory::ROM_SIZE;
-  /** 软驱控制器状态机每一步的主时钟周期数（约 2.4 微秒；软驱自己的节拍，与 CPU 分频无关）。 */
-  static constexpr contracts::hardware::MasterTime FDC_STEP_TICKS = 64;
-  /** 软驱控制器轮询一个驱动器占的步数（约 220 微秒）。 */
-  static constexpr unsigned FDC_POLL_STEPS = 91;
-  /** 打印机没有数据多久之后输出当前页（10 秒，主时钟周期数）。 */
-  static constexpr contracts::hardware::MasterTime PRINTER_TIMEOUT_TICKS = 10 * 26'601'712;
 
   /**
    * @param bios BIOS ROM 的内容，必须是 BIOS_SIZE 字节（不含 iNES 文件头）。

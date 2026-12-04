@@ -7,7 +7,10 @@
  * 日期：2026-12-04
  * 备注：$5500 的译码只看地址位 8-15 与位 0，所以 $5500、$5502 等偶数地址都是它；$5501 单独译码；
  *       $4800 位 7 为 1 且 $5500 位 7 为 0 时打开位图文字（分带显示用的 $5500 位 7 为 1 时不处理）；
- *       没有认领的 $4020-$5FFF 读出地址的高字节，$5002 读出 2。键盘、语音、打印机、软驱与光盘尚未接入。
+ *       没有认领的 $4020-$5FFF 读出地址的高字节，$5002 读出 2。
+ *       软驱控制器（$4200、$4201、$4205 写，$4304、$4305 读，另有一组把寄存器号放在地址位里的别名）
+ *       与语音芯片（$4700 写、$4701 读）的访问都转给清单声明的设备；XT 键盘接在 $4016、$4017 上，由设备自己处理；
+ *       这台机器的 XT 键盘与打印机共用 $4016 的命令，所以没有打印机；光盘与调制解调器没有做。
  * ------------------------------------------------------------------------
  */
 
@@ -19,6 +22,15 @@ const TEXT_ENABLE = 0x80;
 const FIXED_PAGE = 0x27;
 /** 16K 页模式下 $8000 的页号基数，再加上 $8000 写入值的低 3 位。 */
 const LOW_PAGE_BASE = 0x20;
+
+/** 软驱控制器别名的地址掩码与固定位：寄存器号放在地址的位 7、位 4、位 5。 */
+const FLOPPY_ALIAS_MASK = 0xfe4f;
+const FLOPPY_ALIAS_PATTERN = 0x4244;
+
+/** 别名地址对应的软驱控制器寄存器名。 */
+function aliasRegister(addr) {
+  return 'r' + (((addr >> 7) & 1) | ((addr >> 3) & 2) | ((addr >> 3) & 4));
+}
 
 function update(ctx) {
   const state = ctx.state;
@@ -48,11 +60,30 @@ export default {
     update(ctx);
   },
   read(ctx, bus, addr) {
+    if ((addr & FLOPPY_ALIAS_MASK) === FLOPPY_ALIAS_PATTERN) return ctx.device('fdc').read(aliasRegister(addr));
+    if (addr === 0x4304) return ctx.device('fdc').read('r4');
+    if (addr === 0x4305) return ctx.device('fdc').read('r5');
+    if (addr === 0x4701) return ctx.device('speech').read('status');
     return addr === 0x5002 ? 2 : addr >> 8;
   },
   write(ctx, bus, addr, value) {
     if (addr >= 0x8000) {
       if ((ctx.state.reg5500 & ROM_MODE_16K) !== 0) ctx.state.reg8000 = value & 0x07;
+    } else if ((addr & FLOPPY_ALIAS_MASK) === FLOPPY_ALIAS_PATTERN) {
+      ctx.device('fdc').write(aliasRegister(addr), value);
+      return;
+    } else if (addr === 0x4200) {
+      ctx.device('fdc').write('r7', value);
+      return;
+    } else if (addr === 0x4201) {
+      ctx.device('fdc').write('r2', value);
+      return;
+    } else if (addr === 0x4205) {
+      ctx.device('fdc').write('r5', value);
+      return;
+    } else if (addr === 0x4700) {
+      ctx.device('speech').write('yuxing', value);
+      return;
     } else if (addr === 0x4800) {
       ctx.state.reg4800 = value;
     } else if ((addr & 0xff01) === 0x5500) {

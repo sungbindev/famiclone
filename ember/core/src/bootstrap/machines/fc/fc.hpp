@@ -39,6 +39,7 @@
 #include "logic/hardware/nametable-ram/nametable-ram.hpp"
 #include "logic/hardware/pad-2a03/pad-2a03.hpp"
 #include "logic/hardware/ppu-2c02/ppu-2c02.hpp"
+#include "logic/hardware/printer-escp/printer-escp.hpp"
 #include "logic/hardware/ram/ram-block.hpp"
 #include "logic/hardware/scheduler/master-scheduler.hpp"
 #include "logic/hardware/tape-deck/tape-deck.hpp"
@@ -65,9 +66,13 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   /**
    * @param tapeDeck 磁带机：独立于主机的设备，由外面创建并在多台主机之间共用，主机通电时接上它；为空时主机自己带一台（测试用）。
    * @param devices 设备目录：应用卡带声明的硬件时按它创建输入口设备与卡带地址范围内的设备；为空时不支持这些声明。
+   * @param floppyDrive 软驱 A：独立于主机的设备，卡带声明了软驱控制器时接入；为空时主机没有软驱。
+   * @param floppyActivity 软驱马达开关变化时通知它，必须活到主机销毁；为空时不通知。
+   * @param printerOutput 卡带声明的打印机把输出的页交给它，必须活到主机销毁；为空时主机不接打印机。
    */
   explicit FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck = nullptr, std::shared_ptr<const contracts::hardware::HardwareCatalog> devices = nullptr,
-                     std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr);
+                     std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive = nullptr, contracts::hardware::FloppyActivity* floppyActivity = nullptr,
+                     contracts::hardware::PrinterOutput* printerOutput = nullptr);
   ~FcMachine() override;
 
   FcMachine(const FcMachine&) = delete;
@@ -99,8 +104,10 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   void connectFamilyKeyboard(bool connected) override;
   /** 接上 Family BASIC 键盘或卡带声明了输入口键盘时，键盘属于机器；否则经典 FC 没有键盘。 */
   [[nodiscard]] bool keyboardIsMachineInput() const override { return expansionPort_.keyboardConnected() || portKeyboard_; }
-  /** 卡带声明了输入口鼠标时主机带鼠标。 */
+  /** 卡带声明了输入口鼠标或卡带地址范围内的鼠标时主机带鼠标。 */
   [[nodiscard]] bool hasMouse() const override { return portMouse_; }
+  /** 卡带声明的打印机设备的控制；没有声明打印机时为空。 */
+  contracts::hardware::PrinterControl* printer() override;
   void applyCartridgeHardware(const contracts::hardware::CartridgeHardware& hardware) override;
   [[nodiscard]] contracts::hardware::CartridgeDevice* cartridgeDevice(std::string_view id) override;
 
@@ -191,6 +198,11 @@ class FcMachine final : public contracts::hardware::Machine, private contracts::
   /** 卡带声明的设备：软驱接入口、设备目录、输入口设备、卡带地址范围内的设备、按标识查找的表；声明了键盘或鼠标时对应的标志为真。设备按调度器登记事件，声明在所有部件之后，所以最先销毁。 */
   std::unique_ptr<StandardFloppyBay> floppyBay_;
   std::shared_ptr<const contracts::hardware::HardwareCatalog> deviceCatalog_;
+  contracts::hardware::PrinterOutput* printerOutput_{nullptr};
+  /** 卡带声明了设备且有打印输出方时创建的打印机，设备经并口使用它；打印机按调度器登记超时，所以比设备晚销毁。 */
+  std::unique_ptr<logic::hardware::PrinterEscp> printer_;
+  /** 没有打印机时设备拿到的空并口。 */
+  contracts::hardware::NullParallelPort nullPrinter_;
   bool portKeyboard_{false};
   bool portMouse_{false};
   std::vector<std::unique_ptr<contracts::hardware::PortDevice>> portDevices_;

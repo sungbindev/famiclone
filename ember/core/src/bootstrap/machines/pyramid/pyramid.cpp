@@ -14,6 +14,7 @@
 #include <string>
 #include <variant>
 
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -88,7 +89,7 @@ PyramidMachine::PyramidMachine(PyramidBoard::Model model, std::vector<std::uint8
       disk2_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::pyramidFormatOf),
       padApuPort_(pad_, apu_),
       inputPort_(padApuPort_, keyboard_, board_),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, PRINTER_TIMEOUT_TICKS) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       board_(model, std::move(rom), *tapeDeck_, printer_.get(), hasFloppy_ ? &disk2_ : nullptr),
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_) {

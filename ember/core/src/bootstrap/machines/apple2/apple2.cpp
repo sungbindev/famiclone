@@ -18,6 +18,7 @@
 #include <variant>
 
 #include "bootstrap/machines/apple2/apple2-prom.hpp"
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -44,7 +45,7 @@ Apple2Machine::Apple2Machine(Apple2Variant variant, std::vector<std::uint8_t> ro
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
       keyboard_(logic::hardware::Apple2KeyboardModel::AppleII),
       speaker_(MASTER_CLOCK_HZ, logic::hardware::Apu2a03::SAMPLE_RATE),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, PRINTER_TIMEOUT_TICKS) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       disk_(scheduler_, DISK_BIT_TICKS, DISK_MOTOR_OFF_TICKS, logic::hardware::disk2::appleFormatOf),
       bootProm_(variant.isPlus ? apple2_prom::BOOT_16 : apple2_prom::BOOT_13),

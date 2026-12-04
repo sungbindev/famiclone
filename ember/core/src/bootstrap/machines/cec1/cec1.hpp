@@ -67,8 +67,6 @@ class Cec1Machine final : public contracts::hardware::Machine, private contracts
   static constexpr double DISK_BIT_TICKS = 4.0 * CPU_TICKS_PER_CYCLE;
   /** 马达关指令之后到真正停转的时间：1 秒（主时钟周期数）。 */
   static constexpr contracts::hardware::MasterTime DISK_MOTOR_OFF_TICKS = 14'318'180;
-  /** 打印机一直没有新数据时，把当前页送出去的等待时间：10 秒（主时钟周期数）。 */
-  static constexpr contracts::hardware::MasterTime PRINTER_TIMEOUT_TICKS = 10 * 14'318'180;
 
   /**
    * @param rom ROM 的内容，大小必须是 64K：U7 在前、U35 在后（不含文件头），

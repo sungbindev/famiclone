@@ -18,6 +18,7 @@
 #include <string>
 #include <variant>
 
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -36,8 +37,6 @@ constexpr std::size_t CPU_SPACE_SIZE = 0x10000;
 constexpr std::size_t PPU_SPACE_SIZE = 0x4000;
 constexpr std::size_t OAM_SIZE = 256;
 constexpr std::size_t PALETTE_SIZE = 32;
-/** 软驱控制器请求中断时用的来源位（中断不接 CPU，只为满足模块的接口）。 */
-constexpr std::uint8_t FDC_INTERRUPT_SOURCE = 0x08;
 /** $4016 的位：写入的位 0 是送给磁带的信号，读出的位 1 是磁带送回的信号。 */
 constexpr std::uint16_t TAPE_ADDRESS = 0x4016;
 constexpr std::uint8_t TAPE_OUTPUT_BIT = 0x01;
@@ -94,12 +93,12 @@ YuxingMachine::YuxingMachine(std::vector<std::uint8_t> rom, std::shared_ptr<logi
            }()),
       dma_(cpuBus_, scheduler_, rdy_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, PRINTER_TIMEOUT_TICKS) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       printerPort_(printer_.get()),
       padApuPort_(pad_, apu_),
       inputPort_(padApuPort_, *tapeDeck_, mouse_, printerPort_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
-      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, FDC_STEP_TICKS, FDC_POLL_STEPS),
+      fdc_(scheduler_, ignoredInterrupts_, FDC_INTERRUPT_SOURCE, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
       speech_(scheduler_, MASTER_CLOCK_HZ, logic::hardware::SpeechLpc::Variant::Yuxing),
       mmc3_(irq_),
       board_(std::move(rom), fdc_, speech_, keyboard_, mmc3_),

@@ -22,6 +22,7 @@
 #include <string>
 #include <utility>
 
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -70,12 +71,12 @@ Sb2000Machine::Sb2000Machine(std::vector<std::uint8_t> bios, hw::PrinterOutput* 
       workWindow_(sysinit_, ram_),
       fcProgram_(program_.extendedRam(), mmc3_),
       fcVideo_(video_, mmc3_),
-      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, PRINTER_TIMEOUT_TICKS) : nullptr),
+      printer_(printerOutput != nullptr ? std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput, printerTimeoutTicks(MASTER_CLOCK_HZ)) : nullptr),
       parallel_(printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : static_cast<hw::ParallelPort&>(nullParallel_)),
       irqController_(irq_),
       floppy_(floppyDrive != nullptr ? std::move(floppyDrive) : std::make_shared<logic::hardware::StandardFloppyDrive>()),
       tapeDeck_(tapeDeck != nullptr ? std::move(tapeDeck) : std::make_shared<logic::hardware::TapeDeck>()),
-      fdc_(scheduler_, irqController_, logic::hardware::IrqUm6576::SOURCE_FLOPPY, FDC_STEP_TICKS, FDC_POLL_STEPS),
+      fdc_(scheduler_, irqController_, logic::hardware::IrqUm6576::SOURCE_FLOPPY, fdcStepTicks(MASTER_CLOCK_HZ), FDC_POLL_STEPS),
       speech_(scheduler_, MASTER_CLOCK_HZ),
       superIo_(video_, fdc_, speech_),
       timer_(scheduler_, irqController_, CPU_TICKS_PER_CYCLE, LINE_TICKS),

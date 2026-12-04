@@ -17,6 +17,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include "bootstrap/machines/common/peripheral-timing.hpp"
 #include "contracts/hardware/hardware-error.hpp"
 #include "shared/errors/core-error.hpp"
 
@@ -32,7 +33,7 @@ constexpr std::size_t INTERNAL_RAM_SIZE = 2048;
 }  // namespace
 
 FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, std::shared_ptr<const hw::HardwareCatalog> devices, std::shared_ptr<logic::hardware::StandardFloppyDrive> floppyDrive,
-                     hw::FloppyActivity* floppyActivity)
+                     hw::FloppyActivity* floppyActivity, hw::PrinterOutput* printerOutput)
     : cartridgeIrq_(irq_),
       ram_(INTERNAL_RAM_SIZE),
       ramDevice_(ram_),
@@ -46,7 +47,8 @@ FcMachine::FcMachine(std::shared_ptr<logic::hardware::TapeDeck> tapeDeck, std::s
       cpu_(cpuBus_, scheduler_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, irq_, nmi_, rdy_),
       debug_(cpuBus_, cpu_),
       floppyBay_(floppyDrive != nullptr ? std::make_unique<StandardFloppyBay>(std::move(floppyDrive), floppyActivity) : nullptr),
-      deviceCatalog_(std::move(devices)) {
+      deviceCatalog_(std::move(devices)),
+      printerOutput_(printerOutput) {
   debug_.setVideoPosition([this] { return ppu_.positionAt(scheduler_.now()); });
   cpuBus_.mount(0x0000, 0x1FFF, ramDevice_);
   cpuBus_.mount(0x2000, 0x3FFF, ppu_);
@@ -80,6 +82,7 @@ void FcMachine::powerOn() {
   scheduler_.reset();
   for (auto& device : portDevices_) device->reset(true);
   for (auto& device : busDevices_) device->reset(true);
+  if (printer_ != nullptr) printer_->reset();
   ram_.fill(0);
   nametableRam_.fill(0);
   apu_.reset(true);
@@ -146,16 +149,18 @@ void FcMachine::connectFamilyKeyboard(bool connected) {
 }
 
 void FcMachine::input(const hw::InputEvent& event) {
-  // 卡带声明的输入口设备先拿键盘与鼠标事件：有键盘时键盘事件只给键盘（键位表里没有的键丢弃），鼠标事件被设备接收时不再交给卡带的脚本。
-  if (!portDevices_.empty()) {
+  // 卡带声明的设备先拿键盘与鼠标事件：有键盘时键盘事件只给键盘（键位表里没有的键丢弃），鼠标事件被设备接收时不再交给卡带的脚本。
+  if (!portDevices_.empty() || !busDevices_.empty()) {
     if (const auto* key = std::get_if<hw::KeyInput>(&event)) {
       if (portKeyboard_) {
         for (auto& device : portDevices_) device->setKey(key->code, key->down);
+        for (auto& device : busDevices_) device->setKey(key->code, key->down);
         return;
       }
     } else if (const auto* mouse = std::get_if<hw::MouseInput>(&event)) {
       bool taken = false;
       for (auto& device : portDevices_) taken = device->mouse(*mouse) || taken;
+      for (auto& device : busDevices_) taken = device->mouse(*mouse) || taken;
       if (taken) return;
     }
   }
@@ -184,7 +189,9 @@ void FcMachine::applyCartridgeHardware(const hw::CartridgeHardware& hardware) {
   }
   if (hardware.ports.empty() && hardware.bus.empty()) return;
   if (deviceCatalog_ == nullptr) throw shared::CoreError(hw::ERROR_DEVICE_UNKNOWN, "这台主机没有设备目录，不能创建卡带声明的设备");
-  const hw::DeviceEnvironment environment{&scheduler_, masterClockHz_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, floppyBay_.get()};
+  if (printerOutput_ != nullptr && printer_ == nullptr) printer_ = std::make_unique<logic::hardware::PrinterEscp>(scheduler_, *printerOutput_, printerTimeoutTicks(masterClockHz_));
+  hw::ParallelPort& parallel = printer_ != nullptr ? static_cast<hw::ParallelPort&>(*printer_) : nullPrinter_;
+  const hw::DeviceEnvironment environment{&scheduler_, masterClockHz_, hw::ClockDomain{CPU_TICKS_PER_CYCLE}, floppyBay_.get(), &parallel};
   std::vector<hw::PortDevice*> ports;
   for (const hw::HardwareDevice& spec : hardware.ports) {
     std::unique_ptr<hw::PortDevice> device = deviceCatalog_->createPort(spec, environment);
@@ -197,10 +204,14 @@ void FcMachine::applyCartridgeHardware(const hw::CartridgeHardware& hardware) {
   expansionPort_.setPortDevices(std::move(ports));
   for (const hw::HardwareDevice& spec : hardware.bus) {
     std::unique_ptr<hw::CartridgeDevice> device = deviceCatalog_->createBus(spec, environment);
+    portKeyboard_ = portKeyboard_ || spec.type.starts_with("keyboard");
+    portMouse_ = portMouse_ || spec.type.starts_with("mouse");
     deviceIds_.emplace_back(spec.id, device.get());
     busDevices_.push_back(std::move(device));
   }
 }
+
+hw::PrinterControl* FcMachine::printer() { return printer_.get(); }
 
 hw::CartridgeDevice* FcMachine::cartridgeDevice(std::string_view id) {
   const auto found = std::find_if(deviceIds_.begin(), deviceIds_.end(), [&](const auto& item) { return item.first == id; });

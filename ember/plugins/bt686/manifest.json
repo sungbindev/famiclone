@@ -14,7 +14,7 @@
   "profiles": {
     "bt686": {
       "timing": { "region": "dendy", "frameLines": 313 },
-      "ports": [{ "id": "keyboard", "device": "keyboard-subor" }],
+      "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "bt686" } }, { "id": "printer-ready", "device": "printer-status-line", "options": { "address": 4023, "bit": 0, "signal": "busyN" } }],
       "bus": [
         {
           "id": "fdc",
@@ -33,7 +33,9 @@
             { "address": "$4306", "read": "r6" },
             { "address": "$4307", "read": "r7" }
           ]
-        }
+        },
+        { "id": "speech", "device": "speech-lpc", "options": { "variant": "yuxing" } },
+        { "id": "printer", "device": "printer-parallel" }
       ]
     }
   },
@@ -53,8 +55,9 @@
   "registers": [
     { "bus": "cpu", "range": "$4100-$41FF", "read": true, "write": true },
     { "bus": "cpu", "range": "$4500", "write": true },
-    { "bus": "cpu", "range": "$4600", "read": true },
-    { "bus": "cpu", "range": "$8000-$FFFF", "write": true }
+    { "bus": "cpu", "range": "$4600", "read": true, "write": true },
+    { "bus": "cpu", "range": "$8000-$FFFF", "write": true },
+    { "bus": "cpu", "range": "$4700", "write": true }
   ],
   "state": [
     { "name": "latches", "bits": 8, "description": "锁存器 0-7（$4100-$410F 与其重复处）" },
@@ -62,7 +65,11 @@
     { "name": "page", "bits": 8, "description": "$4500：32K 页号" },
     { "name": "ramActive", "bits": 1, "description": "$8000-$FFFF 现在是不是 RAM 卡" },
     { "name": "ramLow", "bits": 17, "description": "RAM 卡里 $8000-$BFFF 对应的字节偏移" },
-    { "name": "ramHigh", "bits": 17, "description": "RAM 卡里 $C000-$FFFF 对应的字节偏移" }
+    { "name": "ramHigh", "bits": 17, "description": "RAM 卡里 $C000-$FFFF 对应的字节偏移" },
+    { "name": "printShift", "bits": 8, "description": "$4700：逐位移进来的打印字节（每次写入值的位 7 移进最低位）" },
+    { "name": "speechFormat", "bits": 2, "description": "语音送法：0 还没决定，1 半字节，2 整字节" },
+    { "name": "speechInHeader", "bits": 1, "description": "整字节送法：还在跳过文件头（没有见到 $FC）" },
+    { "name": "speechStops", "bits": 3, "description": "整字节送法：连续收到的 $FF 个数" }
   ],
   "circuits": [
     { "id": "band", "type": "nametable-band", "wire": { "chr": ["chr-1000"] } }

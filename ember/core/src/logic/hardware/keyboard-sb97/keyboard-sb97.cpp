@@ -20,6 +20,12 @@ constexpr std::uint8_t SCAN_RESET = 0x05;
 constexpr std::uint8_t SCAN_NEXT_POSITION = 0x04;
 constexpr std::uint8_t SCAN_TOGGLE_HALF = 0x06;
 
+/** Alt、Pause 与 End 在矩阵里的位置：Alt 在位置 11 前半边第 1 个键，Pause 在位置 13 前半边第 3 个键，End 在位置 2 前半边第 4 个键。 */
+constexpr unsigned ALT_POSITION = 11;
+constexpr unsigned PAUSE_POSITION = 13;
+constexpr unsigned END_POSITION = 2;
+constexpr unsigned END_BIT = 3;
+
 /** 一个键位：PC 的键位名（KeyboardEvent.code）与它在矩阵里的位置。 */
 struct KeyPosition {
   const char* code;
@@ -78,6 +84,14 @@ const std::vector<KeyPosition>& keyTable() {
 
 KeyboardSb97::KeyboardSb97() : pressed_(keyTable().size(), false) { rebuildMatrix(); }
 
+/** 改接线后按现在按下的键重建矩阵，扫描位置回到起点。 */
+void KeyboardSb97::setLayout(Layout layout, bool altAtEnd) {
+  layout_ = layout;
+  altAtEnd_ = altAtEnd;
+  reset();
+  rebuildMatrix();
+}
+
 void KeyboardSb97::reset() {
   position_ = 0;
   firstHalf_ = false;
@@ -89,7 +103,7 @@ void KeyboardSb97::write(std::uint8_t value) {
     firstHalf_ = false;
     position_ = 0;
   } else if (value == SCAN_NEXT_POSITION) {
-    if (++position_ > POSITIONS) position_ = 0;
+    if (++position_ > lastPosition()) position_ = 0;
     firstHalf_ = !firstHalf_;
   } else if (value == SCAN_TOGGLE_HALF) {
     firstHalf_ = !firstHalf_;
@@ -125,11 +139,29 @@ void KeyboardSb97::releaseAll() {
 
 void KeyboardSb97::rebuildMatrix() {
   for (auto& position : matrix_) position.fill(0);
-  // 位置 10 后半边的第 1 个键恒为按下。
-  matrix_[10][1] = 0x01;
+  // 位置 10 后半边的第 1 个键恒为按下（“扩展键盘”标志），精简键盘走不到这里，八通 BT-686 的键盘没有这个标志。
+  if (layout_ != Layout::FullAltAtPause) matrix_[10][1] = 0x01;
+  const bool altSwapped = layout_ == Layout::Extended || layout_ == Layout::FullAltAtPause;
   const auto& table = keyTable();
   for (std::size_t index = 0; index < table.size(); ++index) {
-    if (pressed_[index]) matrix_[table[index].position][table[index].half] = static_cast<std::uint8_t>(matrix_[table[index].position][table[index].half] | (1U << table[index].bit));
+    if (!pressed_[index]) continue;
+    unsigned position = table[index].position;
+    unsigned half = table[index].half;
+    unsigned bit = table[index].bit;
+    if (altSwapped) {
+      if (position == ALT_POSITION && half == 0 && bit == 0) {
+        position = PAUSE_POSITION;
+        bit = 2;
+      } else if (position == PAUSE_POSITION && half == 0 && bit == 2) {
+        position = ALT_POSITION;
+        bit = 0;
+      } else if (layout_ == Layout::Extended && position == PAUSE_POSITION && half == 0 && bit == 3) {
+        continue;  // 扩展键盘上位置 13 的空格键没有键。
+      }
+    }
+    matrix_[position][half] = static_cast<std::uint8_t>(matrix_[position][half] | (1U << bit));
+    // Alt 接在 End 键的位置的精简键盘：Alt 按下时 End 那一位也为按下。
+    if (altAtEnd_ && layout_ == Layout::Reduced && position == ALT_POSITION && half == 0 && bit == 0) matrix_[END_POSITION][0] = static_cast<std::uint8_t>(matrix_[END_POSITION][0] | (1U << END_BIT));
   }
 }
 

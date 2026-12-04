@@ -219,11 +219,6 @@ class YuxingBoard final {
   std::uint8_t pageRegister_{0};
   bool mmc3Mode_{false};
   bool horizontalMirroring_{false};
-
-  // 语音芯片的数据协议
-  bool speechReceiving_{false};
-  unsigned speechNibbles_{0};
-  std::uint8_t speechByte_{0};
 };
 
 }  // namespace ember::bootstrap

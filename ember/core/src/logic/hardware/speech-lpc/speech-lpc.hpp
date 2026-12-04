@@ -78,6 +78,13 @@ class SpeechLpc final : public contracts::hardware::Device {
   void write(std::uint16_t address, std::uint8_t value) override;
   /** 邦谷变体：写一个半字节（只取低 4 位），低半在先，凑满两个半字节送进缓冲成一个字节。 */
   void writeNibble(std::uint8_t nibble);
+  /** 邦谷式的写：高半字节为 5 时低半字节按 writeNibble 送入，其他值复位芯片（清空缓冲与未凑满的半字节）。 */
+  void writeNibbleCommand(std::uint8_t value);
+  /**
+   * 裕兴式的写：$00 复位芯片并停止接收，$FF 开始接收，$Cx 在开始接收之后作为半个字节收下（低半在先），
+   * 凑满两个半字节后与 $41 异或送进缓冲；其他值丢弃。
+   */
+  void writeScrambledCommand(std::uint8_t value);
   /** 复位：清空缓冲，回到等待命令字节，播放结束标志清除，输出静音。 */
   void reset(bool power) override;
   void onEvent(contracts::hardware::MasterTime when, std::uint32_t tag) override;
@@ -169,6 +176,10 @@ class SpeechLpc final : public contracts::hardware::Device {
   /** 邦谷变体：已经收到的低半字节，等高半字节凑成一个字节。 */
   bool nibblePending_{false};
   std::uint8_t pendingNibble_{0};
+  /** 裕兴式写入（writeScrambledCommand）的状态：是否已开始接收、已收的半字节数与第一个半字节。 */
+  bool scrambleReceiving_{false};
+  unsigned scrambleNibbles_{0};
+  std::uint8_t scrambleByte_{0};
   /** 邦谷变体：复位之后的等待还没有结束；等待期间收到的数据留在缓冲里。 */
   bool starting_{false};
   /** 复位之后的等待占的主时钟周期数。 */

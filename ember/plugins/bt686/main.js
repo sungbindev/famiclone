@@ -10,7 +10,13 @@
  *       锁存器 2（或旧主板的锁存器 11）为 1 时分带，锁存器 3 为 1 时水平镜像，锁存器 4 为 1 时写 $8000-$FFFF 装入 $4500；
  *       锁存器 5 为 1 时 RAM 卡的 $C000-$FFFF 固定在卡的最后 16K；
  *       RAM 卡映射在 $8000-$FFFF 时，写这个范围的数据经寄存器截获后由脚本写进 RAM 卡；
- *       软驱控制器由清单声明（$4200 起写、$4300 起读）；语音、打印机尚未接入，$4600 读出 $80（语音就绪）。
+ *       软驱控制器由清单声明（$4200 起写、$4300 起读）；
+ *       $4600 是语音芯片（裕兴的 LPC 解码器，字节没有被异或打乱），读出位 7 为 1 表示可以写；
+ *       一段语音的第一次写决定送法：“半字节”（$C0 加半字节，低半在先，$00 结束一段）
+ *       或“整字节”（文件头到 $FC 为止被跳过，之后是帧数据，连续 4 个 $FF 结束一段）；
+ *       旧主板（内置 ROM 校验值 B4300B49）只收整字节；
+ *       打印机：向 $4700 写 8 次，每次把写入值的位 7 移进一个字节，锁存器 7 从 1 变 0 时把这个字节送给打印机；
+ *       $4017 位 0 是打印机的就绪线，由清单声明的状态线设备接上。
  * ------------------------------------------------------------------------
  */
 
@@ -18,6 +24,71 @@ const MASK_ROM_SIZE = 0x80000;
 const PAGE_BYTES = 0x8000;
 const HALF_BYTES = 0x4000;
 const RAM_SIZE = 0x20000;
+/** 旧主板的内置 ROM 的校验值（小写十六进制）。 */
+const OLDER_BOARD_CRC = 'b4300b49';
+/** 语音送法：还没决定、半字节、整字节。 */
+const FORMAT_UNKNOWN = 0;
+const FORMAT_HALF = 1;
+const FORMAT_WHOLE = 2;
+/** 整字节送法里文件头的结束字节与连续多少个 $FF 算一段的结束。 */
+const HEADER_END = 0xfc;
+const STOPS_TO_END = 4;
+
+function isOlderBoard(ctx) {
+  const crc = ctx.header.crc32Prg;
+  return (typeof crc === 'number' ? crc.toString(16).padStart(8, '0') : String(crc).toLowerCase()) === OLDER_BOARD_CRC;
+}
+
+/** 语音芯片结束一段：下一段从复位过的解码器开始，第一次写再决定送法。 */
+function endSpeechPhrase(ctx) {
+  const state = ctx.state;
+  state.speechFormat = FORMAT_UNKNOWN;
+  state.speechInHeader = 1;
+  state.speechStops = 0;
+  ctx.device('speech').write('reset', 0);
+}
+
+/** 半字节送法：$C0 加半字节（低半在先），$00 结束一段，其他字节丢弃。 */
+function writeSpeechHalf(ctx, value) {
+  if ((value & 0xf0) === 0xc0) {
+    ctx.device('speech').write('nibble', value & 0x0f);
+  } else if (value === 0x00) {
+    endSpeechPhrase(ctx);
+  }
+}
+
+/** 整字节送法：文件头到 $FC 为止跳过，之后的帧数据送给芯片，连续几个 $FF 结束一段。 */
+function writeSpeechWhole(ctx, value) {
+  const state = ctx.state;
+  if (state.speechInHeader !== 0) {
+    if (value === HEADER_END) {
+      state.speechInHeader = 0;
+      state.speechStops = 0;
+    }
+    return;
+  }
+  if (value === 0xff) {
+    state.speechStops += 1;
+    if (state.speechStops === STOPS_TO_END) {
+      endSpeechPhrase(ctx);
+      return;
+    }
+  } else {
+    state.speechStops = 0;
+  }
+  ctx.device('speech').write('data', value);
+}
+
+/** $4600 写：一段的第一次有效写决定送法，旧主板只收整字节。 */
+function writeSpeech(ctx, value) {
+  const state = ctx.state;
+  if (state.speechFormat === FORMAT_UNKNOWN) {
+    if (value === 0xff || value === 0x00 || value === 0xdf) return;
+    state.speechFormat = (value & 0xf0) === 0xc0 && !isOlderBoard(ctx) ? FORMAT_HALF : FORMAT_WHOLE;
+  }
+  if (state.speechFormat === FORMAT_HALF) writeSpeechHalf(ctx, value);
+  else writeSpeechWhole(ctx, value);
+}
 
 function latch(ctx, number) {
   return number < 8 ? (ctx.state.latches >> number) & 1 : (ctx.state.latches2 >> (number - 8)) & 1;
@@ -91,6 +162,8 @@ function setLatch(ctx, addr) {
   const current = ctx.state[key];
   const next = (addr & 0x01) !== 0 ? current | bit : current & ~bit;
   if (next === current) return;
+  // 锁存器 7 从 1 变 0：把移好的字节送给打印机。
+  if (key === 'latches' && (current & 0x80) !== 0 && (next & 0x80) === 0) ctx.device('printer').write('data', ctx.state.printShift);
   ctx.state[key] = next;
   update(ctx);
 }
@@ -100,6 +173,10 @@ export default {
     ctx.state.latches = 0;
     ctx.state.latches2 = 0;
     ctx.state.page = 0;
+    ctx.state.printShift = 0;
+    ctx.state.speechFormat = FORMAT_UNKNOWN;
+    ctx.state.speechInHeader = 1;
+    ctx.state.speechStops = 0;
     update(ctx);
   },
   read(ctx, bus, addr) {
@@ -107,7 +184,7 @@ export default {
       setLatch(ctx, addr);
       return addr >> 8;
     }
-    return addr === 0x4600 ? 0x80 : 0;
+    return addr === 0x4600 ? ((ctx.device('speech').read('status') & 0x80) ^ 0x80) : 0;
   },
   write(ctx, bus, addr, value) {
     if (addr >= 0x8000) {
@@ -123,6 +200,10 @@ export default {
     } else if (addr === 0x4500) {
       ctx.state.page = value;
       update(ctx);
+    } else if (addr === 0x4600) {
+      writeSpeech(ctx, value);
+    } else if (addr === 0x4700) {
+      ctx.state.printShift = ((ctx.state.printShift << 1) | (value >> 7)) & 0xff;
     }
   }
 };

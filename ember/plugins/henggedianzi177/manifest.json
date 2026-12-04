@@ -8,9 +8,11 @@
   "host": ["fc"],
   "match": [
     { "mapper": 177 },
-    { "mapper": 177, "crc32Prg": "F58761D0", "profile": "subor" }
+    { "mapper": 177, "crc32Prg": "F58761D0", "profile": "reduced-ser24" }
   ],
-  "profiles": { "subor": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor" }] } },
+  "profiles": {
+    "reduced-ser24": { "timing": { "region": "dendy" }, "ports": [{ "id": "keyboard", "device": "keyboard-subor", "options": { "layout": "reduced" } }, { "id": "mouse", "device": "mouse-subor24" }] }
+  },
   "storage": [
     { "id": "prg", "kind": "rom", "from": "file.prg" },
     { "id": "chr", "kind": "rom", "from": "file.chr", "fallback": { "kind": "ram", "size": { "header": "chrRam", "default": 8192 } } },

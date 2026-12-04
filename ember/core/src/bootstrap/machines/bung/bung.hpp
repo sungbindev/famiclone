@@ -73,10 +73,6 @@ class BungMachine final : public contracts::hardware::Machine, private contracts
   static constexpr int VBLANK_LINE = 291;
   static constexpr int NTSC_SCANLINES_PER_FRAME = 262;
   static constexpr int NTSC_VBLANK_LINE = 241;
-  /** 软驱控制器状态机每一步的主时钟周期数（约 2.4 微秒）。 */
-  static constexpr contracts::hardware::MasterTime FDC_STEP_TICKS = 64;
-  /** 软驱控制器轮询一个驱动器占的步数（约 220 微秒）。 */
-  static constexpr unsigned FDC_POLL_STEPS = 91;
 
   /**
    * @param bios BIOS ROM 的内容，大小必须是 32KB（不含 iNES 文件头）。

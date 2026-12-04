@@ -27,6 +27,12 @@ namespace tables = speech_tables;
 constexpr std::uint8_t COMMAND_D6 = 0x0A;
 constexpr std::uint8_t COMMAND_PE = 0x0B;
 constexpr std::uint8_t COMMAND_BBG = 0xD6;
+/** 裕兴式写入的命令字节：复位、开始接收、半字节的标记与异或掩码。 */
+constexpr std::uint8_t SCRAMBLE_RESET = 0x00;
+constexpr std::uint8_t SCRAMBLE_START = 0xFF;
+constexpr std::uint8_t SCRAMBLE_NIBBLE_MASK = 0xF0;
+constexpr std::uint8_t SCRAMBLE_NIBBLE_TAG = 0xC0;
+constexpr std::uint8_t SCRAMBLE_MASK = 0x41;
 /** 播放结束后，收到这个字节表示确认，重新开始。 */
 constexpr std::uint8_t ACKNOWLEDGE = 0x0F;
 /** 调度器事件的标记：采样的节拍是 0，复位之后的等待结束是 1。 */
@@ -111,6 +117,30 @@ void SpeechLpc::writeNibble(std::uint8_t nibble) {
   write(0, static_cast<std::uint8_t>(pendingNibble_ | (nibble << 4)));
 }
 
+void SpeechLpc::writeNibbleCommand(std::uint8_t value) {
+  if ((value & 0xF0U) == 0x50U) {
+    writeNibble(static_cast<std::uint8_t>(value & 0x0FU));
+  } else {
+    reset(false);
+  }
+}
+
+void SpeechLpc::writeScrambledCommand(std::uint8_t value) {
+  if (value == SCRAMBLE_RESET) {
+    reset(false);
+  } else if (value == SCRAMBLE_START) {
+    scrambleReceiving_ = true;
+  } else if ((value & SCRAMBLE_NIBBLE_MASK) == SCRAMBLE_NIBBLE_TAG && scrambleReceiving_) {
+    if (++scrambleNibbles_ == 1) {
+      scrambleByte_ = static_cast<std::uint8_t>(value & 0x0FU);
+    } else {
+      scrambleByte_ = static_cast<std::uint8_t>(scrambleByte_ | ((value & 0x0FU) << 4));
+      write(0, static_cast<std::uint8_t>(scrambleByte_ ^ SCRAMBLE_MASK));
+      scrambleNibbles_ = 0;
+    }
+  }
+}
+
 void SpeechLpc::reset(bool /*power*/) {
   if (eventId_ != hw::NO_EVENT) scheduler_.cancel(eventId_);
   eventId_ = hw::NO_EVENT;
@@ -119,6 +149,9 @@ void SpeechLpc::reset(bool /*power*/) {
   head_ = 0;
   count_ = 0;
   nibblePending_ = false;
+  scrambleReceiving_ = false;
+  scrambleNibbles_ = 0;
+  scrambleByte_ = 0;
   state_ = State::Startup;
   ended_ = false;
   useD6Tables_ = true;

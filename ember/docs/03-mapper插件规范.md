@@ -731,7 +731,7 @@ export default {
 
 ### 9.1 学习卡与学习机插件
 
-`reference/study_roms/其他学习机/` 的 62 个 NES 文件（多数是学习卡，另有 4 个带内置 ROM 的学习机）由下面的插件处理，每个文件的头信息、PRG 校验值与对应插件见该目录的 `README.md`，62 个文件用 `tools/dev/study-cards-boot.mjs` 逐个检查都能进入开机画面。学习卡的文件头不可靠，所以都用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
+`reference/study_roms/其他学习机/` 收录 63 个 NES 文件（多数是学习卡，另有 4 个带内置 ROM 的学习机）。每个文件的相对路径、头信息、PRG 校验值与对应插件见该目录的 `README.md`。已用 `tools/dev/study-cards-boot.mjs` 验证其中 62 个文件能进入开机画面，步步高语音二号英语单词版未纳入这次开机验证。按卡配置外设时，用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
 
 | 插件 | 内容 | 硬件配置 |
 | --- | --- | --- |

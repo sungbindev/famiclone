@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：rom-controller.hpp
- * 说明：“机型与 ROM”对话框的控制器：核心就绪后读取机型清单，订阅 machines.changed 保持最新，核心重启后重新读取；执行 ROM 的添加或替换（弹出系统文件选择窗口）、从目录添加（弹出系统选择文件夹窗口）、下载 ROM（从固定地址下载 ROM 包并自动添加）、移除，以及用文件管理器打开 ROM 目录。
+ * 说明：“机型与 ROM”对话框的控制器：核心就绪后读取机型清单，订阅 machines.changed 保持最新，核心重启后重新读取；执行 ROM 的添加或替换（机型有多个版本时先打开“选择 ROM 版本”对话框，没有版本时弹出系统文件选择窗口）、从目录添加（弹出系统选择文件夹窗口）、下载 ROM（从固定地址下载 ROM 包并自动添加）、移除（取消选用），以及用文件管理器打开 ROM 目录。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
@@ -27,6 +27,9 @@
 
 namespace ember::win32::logic {
 
+/** “选择 ROM 版本”对话框的标识。 */
+inline constexpr const char* kMachineVersionsDialogId = "machines.versions";
+
 /** “机型与 ROM”对话框的控制器。 */
 class RomController final : public contracts::RomModel {
  public:
@@ -47,7 +50,10 @@ class RomController final : public contracts::RomModel {
 
   // ---- RomModel ----
   [[nodiscard]] contracts::RomView view() const override;
+  [[nodiscard]] contracts::RomChoiceView choiceView() const override { return picker_; }
   void choose(const std::string& machine) override;
+  void pickVersion(const std::string& fileName) override;
+  void pickFile() override;
   void chooseDirectory() override;
   void download() override;
   void remove(const std::string& machine) override;
@@ -61,6 +67,8 @@ class RomController final : public contracts::RomModel {
   void report(const std::string& text);
   void notifySuccess(const std::string& text);
   void changed();
+  /** 弹出系统文件选择窗口添加或替换机型的 ROM（添加后选用它）。 */
+  void chooseFile(const std::string& machine);
   /** 请求：回复只在仍接着外壳时处理。 */
   void ask(const std::string& name, nlohmann::json params, std::function<void(const contracts::CoreReply&)> done);
   [[nodiscard]] const Machine* find(const std::string& id) const;
@@ -76,6 +84,8 @@ class RomController final : public contracts::RomModel {
   contracts::MachinesLoad load_{contracts::MachinesLoad::Loading};
   std::string message_;
   std::vector<Machine> machines_;
+  /** “选择 ROM 版本”对话框的内容：最近一次点“替换”时读到的版本。 */
+  contracts::RomChoiceView picker_;
   /** 是否正在下载 ROM 包。 */
   bool downloading_{false};
   std::map<int, std::function<void()>> listeners_;

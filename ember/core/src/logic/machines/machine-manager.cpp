@@ -11,7 +11,6 @@
 #include "logic/machines/machine-manager.hpp"
 
 #include <algorithm>
-#include <set>
 #include <utility>
 
 #include "contracts/machines/machines-error.hpp"
@@ -99,19 +98,19 @@ api::MachineInfo MachineManager::info(const Entry& item) const {
     result.hanziCard = false;
   }
   if (item.needsRom) {
-    if (const auto stored = storage_->find(item.id)) result.rom = api::RomFile{stored->fileName, stored->size, labelOf(item, *stored)};
+    if (const auto stored = storage_->find(item.id)) result.rom = api::RomFile{stored->fileName, stored->size, labelOf(item, stored->fileName)};
   }
   return result;
 }
 
-std::string MachineManager::labelOf(const Entry& item, const api::StoredRom& stored) const {
+std::string MachineManager::labelOf(const Entry& item, const std::string& fileName) const {
   try {
-    const std::vector<std::uint8_t> rom = storage_->load(item.id);
+    const std::vector<std::uint8_t> rom = storage_->loadFile(item.id, fileName);
     checkRom(item, rom);
-    return romLabel(shared::crc32(rom), stored.fileName);
+    return romLabel(shared::crc32(rom), fileName);
   } catch (const shared::CoreError&) {
     // 保存的文件读不出或已经不合格时不让清单失败，只显示文件名。
-    return stored.fileName;
+    return fileName;
   }
 }
 
@@ -135,51 +134,71 @@ api::MachinesSetRomResult MachineManager::setRom(const api::MachinesSetRomParams
   const std::vector<std::uint8_t> file = storage_->readSource(params.path);
   checkRom(target, file);
   storage_->store(target.id, baseName(params.path), file);
+  storage_->select(target.id, baseName(params.path));
   events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{target.id}));
   return api::MachinesSetRomResult{info(target)};
 }
 
 api::MachinesSetRomsResult MachineManager::setRoms(const api::MachinesSetRomsParams& params) {
   api::MachinesSetRomsResult result;
-  std::set<std::string> addedMachines;
+  std::vector<std::string> touched;
   for (const std::string& path : storage_->listSources(params.path)) {
     const std::string fileName = baseName(path);
-    const auto skip = [&](const char* reason) { result.skipped.push_back(api::RomSkipped{fileName, reason}); };
     std::vector<std::uint8_t> file;
     try {
       file = storage_->readSource(path);
     } catch (const shared::CoreError&) {
       // 读不出或大得不像 ROM 的文件，当作认不出。
-      skip("unrecognized");
+      result.skipped.push_back(api::RomSkipped{fileName, "unrecognized"});
       continue;
     }
     const auto known = findKnownRom(shared::crc32(file));
     if (!known) {
-      skip("unrecognized");
+      result.skipped.push_back(api::RomSkipped{fileName, "unrecognized"});
       continue;
     }
     const Entry& target = entry(std::string(known->machine));
-    if (addedMachines.count(target.id) != 0) {
-      skip("duplicate");
-      continue;
-    }
-    if (storage_->find(target.id)) {
-      skip("exists");
-      continue;
-    }
     storage_->store(target.id, fileName, file);
-    addedMachines.insert(target.id);
-    events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{target.id}));
-    result.added.push_back(info(target));
+    if (std::find(touched.begin(), touched.end(), target.id) == touched.end()) touched.push_back(target.id);
+    // 机型还没有当前 ROM 时选用第一个（文件名最靠前的），之后的都只是可选版本。
+    if (storage_->find(target.id)) {
+      ++result.versions;
+    } else {
+      storage_->select(target.id, fileName);
+      result.added.push_back(info(target));
+    }
+  }
+  for (const std::string& machine : touched) events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{machine}));
+  return result;
+}
+
+api::MachinesListRomsResult MachineManager::listRoms(const api::MachinesListRomsParams& params) const {
+  const Entry& target = entry(params.machine);
+  if (!target.needsRom) throw shared::CoreError(api::ERROR_ROM_NOT_NEEDED, target.name + " 不需要 ROM");
+  const auto selected = storage_->find(target.id);
+  api::MachinesListRomsResult result;
+  for (const api::StoredRom& stored : storage_->list(target.id)) {
+    result.versions.push_back(api::RomVersion{stored.fileName, stored.size, labelOf(target, stored.fileName), selected && selected->fileName == stored.fileName});
   }
   return result;
+}
+
+api::MachinesSelectRomResult MachineManager::selectRom(const api::MachinesSelectRomParams& params) {
+  const Entry& target = entry(params.machine);
+  if (!target.needsRom) throw shared::CoreError(api::ERROR_ROM_NOT_NEEDED, target.name + " 不需要 ROM");
+  if (!target.supported) throw shared::CoreError(api::ERROR_UNSUPPORTED, target.name + " 暂未支持");
+  checkRom(target, storage_->loadFile(target.id, params.fileName));
+  const auto previous = storage_->find(target.id);
+  storage_->select(target.id, params.fileName);
+  if (!previous || previous->fileName != params.fileName) events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{target.id}));
+  return api::MachinesSelectRomResult{info(target)};
 }
 
 api::MachinesRemoveRomResult MachineManager::removeRom(const api::MachinesRemoveRomParams& params) {
   const Entry& target = entry(params.machine);
   if (!target.needsRom) throw shared::CoreError(api::ERROR_ROM_NOT_NEEDED, target.name + " 不需要 ROM");
   const bool had = storage_->find(target.id).has_value();
-  storage_->remove(target.id);
+  storage_->clearSelection(target.id);
   if (had) events_->publish(api::MACHINES_CHANGED_EVENT, nlohmann::json(api::MachinesChangedData{target.id}));
   return api::MachinesRemoveRomResult{info(target)};
 }
@@ -200,13 +219,32 @@ api::MachinesBootResult MachineManager::boot(const api::MachinesBootParams& para
   if (!target.needsRom) throw shared::CoreError(api::ERROR_CARTRIDGE_REQUIRED, target.name + " 开机必须有 NES 文件，请改用打开卡带");
   if (!target.supported) throw shared::CoreError(api::ERROR_UNSUPPORTED, target.name + " 暂未支持");
   if (!storage_->find(target.id)) throw shared::CoreError(api::ERROR_NO_ROM, target.name + " 还没有添加 ROM，请先在“设置→机型与 ROM”里添加");
+  std::vector<std::uint8_t> rom = storage_->load(target.id);
+  checkRom(target, rom);
+  const std::string label = romLabel(shared::crc32(rom), storage_->find(target.id)->fileName);
+  const contracts::runtime::RuntimeState state = bootMachine(target, std::move(rom), label, false, params.powerOn.value_or(true), params.resume.value_or(true));
+  return api::MachinesBootResult{info(target), state};
+}
+
+api::MachinesBootWithRomResult MachineManager::bootWithRom(const api::MachinesBootWithRomParams& params) {
+  const Entry& target = entry(params.machine);
+  if (!target.needsRom) throw shared::CoreError(api::ERROR_CARTRIDGE_REQUIRED, target.name + " 开机必须有 NES 文件，请改用打开卡带");
+  if (!target.supported) throw shared::CoreError(api::ERROR_UNSUPPORTED, target.name + " 暂未支持");
+  std::vector<std::uint8_t> rom = storage_->readSource(params.path);
+  checkRom(target, rom);
+  const std::string label = romLabel(shared::crc32(rom), baseName(params.path));
+  const contracts::runtime::RuntimeState state = bootMachine(target, std::move(rom), label, true, params.powerOn.value_or(true), params.resume.value_or(true));
+  return api::MachinesBootWithRomResult{info(target), state};
+}
+
+contracts::runtime::RuntimeState MachineManager::bootMachine(const Entry& target, std::vector<std::uint8_t> rom, const std::string& label, bool fixedRom, bool powerOn, bool resume) {
   contracts::runtime::MachineBoot request;
   request.machine = target.id;
-  request.rom = storage_->load(target.id);
-  checkRom(target, request.rom);
-  request.romLabel = romLabel(shared::crc32(request.rom), storage_->find(target.id)->fileName);
-  request.powerOn = params.powerOn.value_or(true);
-  request.resume = params.resume.value_or(true);
+  request.rom = std::move(rom);
+  request.romLabel = label;
+  request.powerOn = powerOn;
+  request.resume = resume;
+  request.fixedRom = fixedRom;
   if (target.z80Card) {
     const auto found = z80Installed_.find(target.id);
     request.options.z80Card = found != z80Installed_.end() && found->second;
@@ -215,8 +253,7 @@ api::MachinesBootResult MachineManager::boot(const api::MachinesBootParams& para
     const auto found = hanziInstalled_.find(target.id);
     request.options.hanziCard = found != hanziInstalled_.end() && found->second;
   }
-  const contracts::runtime::RuntimeState state = runtime_->bootMachine(std::move(request));
-  return api::MachinesBootResult{info(target), state};
+  return runtime_->bootMachine(std::move(request));
 }
 
 api::MachinesSetCardResult MachineManager::setCard(const api::MachinesSetCardParams& params) {

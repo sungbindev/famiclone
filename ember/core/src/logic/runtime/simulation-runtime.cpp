@@ -233,7 +233,7 @@ void SimulationRuntime::stopMachine() {
 }
 
 bool SimulationRuntime::refreshMachineRom() {
-  if (machine_ == nullptr || cartridge_ != nullptr || !machineRomSource_) return false;
+  if (machine_ == nullptr || cartridge_ != nullptr || machineRomFixed_ || !machineRomSource_) return false;
   auto latest = machineRomSource_(host_);
   if (!latest || latest->rom == machineRom_) return false;
   /* 先装配好新的主机，失败时原主机不变。 */
@@ -549,6 +549,7 @@ rt::RuntimeState SimulationRuntime::bootMachine(rt::MachineBoot boot) {
     host_ = boot.machine;
     romLabel_ = boot.romLabel;
     machineRom_ = boot.rom;
+    machineRomFixed_ = boot.fixedRom;
     machineOptions_ = boot.options;
     running_ = false;
     failureReported_ = false;

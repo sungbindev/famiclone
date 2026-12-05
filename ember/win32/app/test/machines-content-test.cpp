@@ -25,11 +25,15 @@ namespace {
 class FakeRom final : public contracts::RomModel {
  public:
   contracts::RomView current;
+  contracts::RomChoiceView choices;
   std::vector<std::string> calls;
   std::map<int, std::function<void()>> handlers;
 
   [[nodiscard]] contracts::RomView view() const override { return current; }
+  [[nodiscard]] contracts::RomChoiceView choiceView() const override { return choices; }
   void choose(const std::string& machine) override { calls.push_back("choose " + machine); }
+  void pickVersion(const std::string& fileName) override { calls.push_back("pickVersion " + fileName); }
+  void pickFile() override { calls.push_back("pickFile"); }
   void chooseDirectory() override { calls.push_back("chooseDirectory"); }
   void download() override { calls.push_back("download"); }
   void remove(const std::string& machine) override { calls.push_back("remove " + machine); }

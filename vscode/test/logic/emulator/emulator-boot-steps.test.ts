@@ -36,14 +36,14 @@ describe('模拟器 load 按目标描述', () => {
     assert.deepEqual(client.calls.slice(0, 2).map((call) => [call.method, (call.params as { connected?: boolean; path?: string }).connected ?? (call.params as { path?: string }).path]), [['input.setFamilyKeyboard', true], ['cartridges.load', file]]);
   });
 
-  it('sb2000 的 program：添加固件、开机、放入磁盘、跑 900 帧、回车两次、输入程序名、回车', async () => {
+  it('sb2000 的 program：用固件开机、放入磁盘、跑 900 帧、回车两次、输入程序名、回车', async () => {
     const firmware = writeTestFile(temp.dir, 'bios.bin', 'x');
     const diskImage = writeTestFile(temp.dir, 'disk.img', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {} });
     await harness.connect(client);
     await harness.run('load', { target: 'sb2000', firmware, diskImage, program: 'Hello' });
-    assert.deepEqual(client.calls.slice(0, 4).map((call) => call.method), ['machines.setRom', 'machines.boot', 'media.floppyInsert', 'runtime.run']);
-    assert.deepEqual(client.calls[3]?.params, { frames: 900, wait: true });
+    assert.deepEqual(client.calls.slice(0, 3).map((call) => call.method), ['machines.bootWithRom', 'media.floppyInsert', 'runtime.run']);
+    assert.deepEqual(client.calls[2]?.params, { frames: 900, wait: true });
     const downs = client.calls.filter((call) => call.method === 'input.key' && (call.params as { down: boolean }).down).map((call) => (call.params as { code: string }).code);
     assert.deepEqual(downs, ['Enter', 'Enter', 'KeyH', 'KeyE', 'KeyL', 'KeyL', 'KeyO', 'Enter']);
     assert.ok(client.calls.filter((call) => call.method === 'runtime.run').slice(1).every((call) => (call.params as { frames: number }).frames === 8));

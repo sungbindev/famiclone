@@ -11,6 +11,8 @@
 
 #include "logic/machines/rom-controller.hpp"
 
+#include <algorithm>
+
 namespace ember::win32::logic {
 
 RomController::RomController(contracts::RequestBroker& broker, contracts::CoreGateway& core) : broker_(broker), core_(core) {}
@@ -29,6 +31,7 @@ std::function<void()> RomController::attach(contracts::ShellApi& shell) {
     ++loadRequest_;
     // 断开外壳后未回来的下载回复被丢弃，下载中的标记一并清掉
     downloading_ = false;
+    picker_ = {};
   };
   stopAll();
   shell_ = &shell;
@@ -123,6 +126,56 @@ void RomController::handleCoreStatus(const contracts::CoreStatus& status) {
 }
 
 void RomController::choose(const std::string& machine) {
+  if (shell_ == nullptr) return;
+  ask("machines.listRoms", {{"machine", machine}}, [this, machine](const contracts::CoreReply& reply) {
+    if (!reply.ok) {
+      report(machineErrorText(reply.error));
+      return;
+    }
+    const auto versions = parseRomVersions(reply.result);
+    if (!versions) {
+      report(machineErrorText({}));
+      return;
+    }
+    if (versions->empty()) {
+      chooseFile(machine);
+      return;
+    }
+    const Machine* known = find(machine);
+    picker_.machine = machine;
+    picker_.name = known != nullptr ? known->name : machine;
+    picker_.choices = buildRomChoices(*versions);
+    changed();
+    shell_->openDialog(kMachineVersionsDialogId);
+  });
+}
+
+void RomController::pickVersion(const std::string& fileName) {
+  if (shell_ == nullptr) return;
+  const std::string machine = picker_.machine;
+  const std::string name = picker_.name;
+  const bool current = std::any_of(picker_.choices.begin(), picker_.choices.end(), [&fileName](const contracts::RomChoice& choice) { return choice.selected && choice.fileName == fileName; });
+  const Machine* known = find(machine);
+  const bool hadRom = known != nullptr && known->hasRom;
+  shell_->toggleDialog(kMachineVersionsDialogId);
+  if (current) return;
+  ask("machines.selectRom", {{"machine", machine}, {"fileName", fileName}}, [this, name, fileName, hadRom](const contracts::CoreReply& reply) {
+    if (!reply.ok) {
+      report(machineErrorText(reply.error));
+      return;
+    }
+    notifySuccess(std::string(hadRom ? "已替换 " : "已添加 ") + name + " 的 ROM：" + fileName);
+  });
+}
+
+void RomController::pickFile() {
+  if (shell_ == nullptr) return;
+  const std::string machine = picker_.machine;
+  shell_->toggleDialog(kMachineVersionsDialogId);
+  chooseFile(machine);
+}
+
+void RomController::chooseFile(const std::string& machine) {
   if (shell_ == nullptr) return;
   const Machine* known = find(machine);
   const std::string name = known != nullptr ? known->name : machine;

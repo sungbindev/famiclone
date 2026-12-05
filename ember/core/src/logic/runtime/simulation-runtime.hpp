@@ -224,6 +224,8 @@ class SimulationRuntime final : public contracts::runtime::RuntimeService {
   std::string romLabel_;
   /** 整机机型开机所用 ROM 的内容，用来判断设置里的 ROM 是否换过；装入卡带、取出时清空。 */
   std::vector<std::uint8_t> machineRom_;
+  /** 本次开机的 ROM 是否固定：固定时通电与硬复位不换用机型保存的 ROM。 */
+  bool machineRomFixed_{false};
   /** 本机的可选扩展卡配置，刷新 ROM 重新装配时沿用。 */
   contracts::runtime::MachineOptions machineOptions_;
   /** 机型 ROM 的来源；只在模拟线程访问。 */

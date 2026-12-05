@@ -139,20 +139,6 @@ void HttpRomArchive::run(std::function<void(const contracts::RomArchiveResult&)>
       return;
     }
   }
-  // 全部版本都留在 ROM 目录里，同一机型的多个版本都能在替换时选到
-  fs::create_directories(options_.library, error);
-  if (error) {
-    fail("无法创建 ROM 目录：" + error.message());
-    return;
-  }
-  for (const std::string& name : names) {
-    const fs::path fileName = platform::pathFromUtf8(name);
-    fs::copy_file(unpacked / fileName, options_.library / fileName, fs::copy_options::overwrite_existing, error);
-    if (error) {
-      fail("无法保存 ROM 文件：" + name);
-      return;
-    }
-  }
   finish({true, {}, platform::pathToUtf8(unpacked)});
 }
 

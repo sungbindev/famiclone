@@ -11,6 +11,7 @@
 
 #include "logic/machines/machines-rules.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ember::win32::logic {
@@ -25,6 +26,12 @@ constexpr const char* kUnsupported = "暂未支持";
 std::string stringField(const nlohmann::json& object, const char* name) {
   const auto found = object.find(name);
   return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
+}
+
+/** 文件大小的文字：KB，四舍五入。 */
+std::string sizeText(std::int64_t bytes) {
+  const auto kilobytes = static_cast<std::int64_t>(std::floor(static_cast<double>(bytes) / 1024.0 + 0.5));
+  return std::to_string(kilobytes) + " KB";
 }
 
 bool boolField(const nlohmann::json& object, const char* name) {
@@ -69,8 +76,7 @@ std::optional<std::vector<Machine>> parseRomMachines(const nlohmann::json& resul
 std::string romStatusText(const Machine& machine) {
   if (!machine.supported) return kUnsupported;
   if (!machine.hasRom) return kNoRom;
-  const auto kilobytes = static_cast<std::int64_t>(std::floor(static_cast<double>(machine.romSize) / 1024.0 + 0.5));
-  return machine.romFileName + "（" + std::to_string(kilobytes) + " KB）";
+  return machine.romFileName + "（" + sizeText(machine.romSize) + "）";
 }
 
 std::vector<contracts::RomRow> buildRomRows(const std::vector<Machine>& machines) {
@@ -87,40 +93,57 @@ std::optional<RomImport> parseRomImport(const nlohmann::json& result) {
   if (added == result.end() || !added->is_array() || skipped == result.end() || !skipped->is_array()) return std::nullopt;
   RomImport summary;
   summary.added = static_cast<int>(added->size());
-  for (const auto& item : *skipped) {
-    if (!item.is_object()) continue;
-    if (stringField(item, "reason") == "unrecognized") ++summary.unrecognized;
-    else ++summary.kept;
-  }
+  summary.unrecognized = static_cast<int>(std::count_if(skipped->begin(), skipped->end(), [](const nlohmann::json& item) { return item.is_object(); }));
+  summary.versions = static_cast<int>(integerField(result, "versions").value_or(0));
   return summary;
 }
 
 namespace {
 
-/** 添加结果通知的后缀：已有 ROM 未改动与认不出的文件数（没有对应情况时不写）。 */
+/** 添加结果通知的后缀：认不出的文件数（没有时不写）。 */
 std::string importSuffix(const RomImport& import) {
+  return import.unrecognized > 0 ? "；" + std::to_string(import.unrecognized) + " 个文件认不出是哪个机型的 ROM，已跳过" : std::string();
+}
+
+/** 添加结果的通知：有机型选用了 ROM 是成功；只保存了文件（各机型已有 ROM）也是成功，并提示去“替换”里选；什么都没有是警告。 */
+std::pair<std::string, contracts::NotificationLevel> importNotice(const RomImport& import, const std::string& added, const std::string& saved, const std::string& none) {
   std::string text;
-  if (import.kept > 0) text += "；" + std::to_string(import.kept) + " 个文件的机型已有 ROM，未改动";
-  if (import.unrecognized > 0) text += "；" + std::to_string(import.unrecognized) + " 个文件认不出是哪个机型的 ROM，已跳过";
-  return text;
+  if (import.added > 0) text = added;
+  else if (import.versions > 0) text = saved;
+  else text = none;
+  text += importSuffix(import);
+  return {text, import.added > 0 || import.versions > 0 ? contracts::NotificationLevel::Success : contracts::NotificationLevel::Warning};
 }
 
 }  // namespace
 
 std::pair<std::string, contracts::NotificationLevel> romImportNotice(const RomImport& import) {
-  std::string text;
-  if (import.added > 0) text = "已从目录添加 " + std::to_string(import.added) + " 个机型的 ROM";
-  else text = "目录里没有可添加的 ROM";
-  text += importSuffix(import);
-  return {text, import.added > 0 ? contracts::NotificationLevel::Success : contracts::NotificationLevel::Warning};
+  return importNotice(import, "已从目录添加 " + std::to_string(import.added) + " 个机型的 ROM", "已从目录保存 " + std::to_string(import.versions) + " 个 ROM 文件，各机型已有 ROM，可点“替换”选择版本", "目录里没有可添加的 ROM");
 }
 
 std::pair<std::string, contracts::NotificationLevel> romDownloadNotice(const RomImport& import) {
-  std::string text;
-  if (import.added > 0) text = "已下载并添加 " + std::to_string(import.added) + " 个机型的 ROM";
-  else text = "ROM 包里没有可添加的 ROM";
-  text += importSuffix(import);
-  return {text, import.added > 0 ? contracts::NotificationLevel::Success : contracts::NotificationLevel::Warning};
+  return importNotice(import, "已下载并添加 " + std::to_string(import.added) + " 个机型的 ROM", "已下载 " + std::to_string(import.versions) + " 个 ROM 文件，各机型已有 ROM，可点“替换”选择版本", "ROM 包里没有可添加的 ROM");
+}
+
+std::optional<std::vector<RomVersion>> parseRomVersions(const nlohmann::json& result) {
+  const auto versions = result.is_object() ? result.find("versions") : result.end();
+  if (versions == result.end() || !versions->is_array()) return std::nullopt;
+  std::vector<RomVersion> list;
+  for (const auto& item : *versions) {
+    if (!item.is_object() || stringField(item, "fileName").empty()) continue;
+    list.push_back({stringField(item, "fileName"), stringField(item, "label"), integerField(item, "size").value_or(0), boolField(item, "selected")});
+  }
+  return list;
+}
+
+std::vector<contracts::RomChoice> buildRomChoices(const std::vector<RomVersion>& versions) {
+  std::vector<contracts::RomChoice> choices;
+  for (const RomVersion& version : versions) {
+    const std::string label = version.label.empty() ? version.fileName : version.label;
+    const std::string detail = label == version.fileName ? sizeText(version.size) : version.fileName + "（" + sizeText(version.size) + "）";
+    choices.push_back({version.fileName, label, detail, version.selected});
+  }
+  return choices;
 }
 
 std::string machineErrorText(const contracts::CoreError& error) { return error.message.empty() ? std::string(kFailed) : error.message; }

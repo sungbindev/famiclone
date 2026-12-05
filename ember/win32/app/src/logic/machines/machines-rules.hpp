@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：machines-rules.hpp
- * 说明：机型模块用到的纯规则：从核心回复读出机型清单，机型的 ROM 状态文字，“机型与 ROM”对话框的行（只有需要 ROM 的机型），错误说明的读取。
+ * 说明：机型模块用到的纯规则：从核心回复读出机型清单，机型的 ROM 状态文字，“机型与 ROM”对话框的行（只有需要 ROM 的机型），ROM 版本清单与“选择 ROM 版本”对话框的各项，添加结果的通知文字，错误说明的读取。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
@@ -47,23 +47,38 @@ struct Machine {
 /** “机型与 ROM”对话框的行：只有需要 ROM 的机型。 */
 [[nodiscard]] std::vector<contracts::RomRow> buildRomRows(const std::vector<Machine>& machines);
 
-/** 从目录添加 ROM 的结果（machines.openRoms 的 added 与 skipped）统计。 */
+/** 从目录添加 ROM 的结果（machines.openRoms 的 added、versions 与 skipped）统计。 */
 struct RomImport {
-  /** 添加了 ROM 的机型数。 */
+  /** 本次新选用了当前 ROM 的机型数。 */
   int added{0};
   /** 认不出是哪个机型的文件数。 */
   int unrecognized{0};
-  /** 机型已有 ROM（添加前就有，或目录里更靠前的文件已添加）而没有采用的文件数。 */
-  int kept{0};
+  /** 保存进 ROM 目录但没有选用的文件数（机型已有当前 ROM，或同一机型里更靠后的版本）。 */
+  int versions{0};
   bool operator==(const RomImport&) const = default;
 };
 
 /** 从 machines.openRoms 的结果读出统计；格式不对时没有值。 */
 [[nodiscard]] std::optional<RomImport> parseRomImport(const nlohmann::json& result);
-/** 从目录添加后给用户的通知文字：有添加是成功，一个也没有添加是警告。 */
+/** 从目录添加后给用户的通知文字：有机型选用了 ROM 或有文件保存是成功，一个也没有是警告。 */
 [[nodiscard]] std::pair<std::string, contracts::NotificationLevel> romImportNotice(const RomImport& import);
-/** 下载 ROM 后给用户的通知文字：有添加是成功，一个也没有添加是警告；后缀与从目录添加一致。 */
+/** 下载 ROM 后给用户的通知文字：级别与从目录添加一致。 */
 [[nodiscard]] std::pair<std::string, contracts::NotificationLevel> romDownloadNotice(const RomImport& import);
+
+/** 机型的 ROM 目录里的一个版本（machines.listRoms 的一项）。 */
+struct RomVersion {
+  std::string fileName;
+  /** 版本名；认不出的 ROM 是文件名。 */
+  std::string label;
+  std::int64_t size{0};
+  bool selected{false};
+  bool operator==(const RomVersion&) const = default;
+};
+
+/** 从 machines.listRoms 的结果读出版本清单，保持核心给出的顺序；格式不对时没有值。 */
+[[nodiscard]] std::optional<std::vector<RomVersion>> parseRomVersions(const nlohmann::json& result);
+/** “选择 ROM 版本”对话框里的各项：版本名，补充说明（文件名与大小，版本名就是文件名时只有大小）与是否当前使用。 */
+[[nodiscard]] std::vector<contracts::RomChoice> buildRomChoices(const std::vector<RomVersion>& versions);
 
 /** 从请求失败的原因里取出给用户看的说明；没有说明时为“操作失败。”。 */
 [[nodiscard]] std::string machineErrorText(const contracts::CoreError& error);

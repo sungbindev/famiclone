@@ -2,7 +2,8 @@
  * ------------------------------------------------------------------------
  * 名称：machine-manager-test.cpp
  * 说明：机型服务的测试：机型清单、添加与替换 ROM（含文件校验与失败时原有的保持不变）、从目录添加、
- *       ROM 版本、移除、machines.changed 事件、整机机型开机（含各种错误）与开机后的运行状态。
+ *       多个 ROM 版本的列出与选用、ROM 版本、移除（只取消选择）、machines.changed 事件、整机机型开机（含各种错误）、
+ *       用指定文件开机（不保存、通电与硬复位沿用）与开机后的运行状态。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
@@ -178,13 +179,83 @@ TEST(MachineManager, SettingARomKeepsItAndPublishesAChange) {
   EXPECT_TRUE(std::filesystem::exists(rig.dir.path() / "roms" / "sb2000" / "SB2K_ROM.rom"));
 }
 
-TEST(MachineManager, ReplacingARomDeletesTheOldFile) {
+TEST(MachineManager, ReplacingARomKeepsTheOldFileAsAnotherVersion) {
   Rig rig;
   rig.manager->setRom(rig.setParams("sb2000", rig.write("first.rom", romFile())));
   rig.manager->setRom(rig.setParams("sb2000", rig.write("second.rom", romFile())));
   EXPECT_EQ(rig.find("sb2000").rom->fileName, "second.rom");
-  EXPECT_FALSE(std::filesystem::exists(rig.dir.path() / "roms" / "sb2000" / "first.rom"));
+  EXPECT_TRUE(std::filesystem::exists(rig.dir.path() / "roms" / "sb2000" / "first.rom"));
   EXPECT_EQ(rig.events->count("machines.changed"), 2);
+}
+
+TEST(MachineManager, ListingRomsShowsEveryVersionAndMarksTheSelectedOne) {
+  Rig rig;
+  api::MachinesListRomsParams params;
+  params.machine = "sb2000";
+  EXPECT_TRUE(rig.manager->listRoms(params).versions.empty());
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("b.rom", romFile())));
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("a.rom", romFile())));
+  const auto versions = rig.manager->listRoms(params).versions;
+  ASSERT_EQ(versions.size(), 2U);
+  EXPECT_EQ(versions[0].fileName, "a.rom") << "按文件名排序";
+  EXPECT_TRUE(versions[0].selected);
+  EXPECT_EQ(versions[0].size, static_cast<std::int64_t>(512 * 1024));
+  EXPECT_EQ(versions[1].fileName, "b.rom");
+  EXPECT_FALSE(versions[1].selected);
+  params.machine = "fc";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->listRoms(params); }), api::ERROR_ROM_NOT_NEEDED);
+  params.machine = "nope";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->listRoms(params); }), api::ERROR_NOT_FOUND);
+}
+
+TEST(MachineManager, SelectingAVersionOnlyChangesTheChoiceAndBootsWithIt) {
+  Rig rig;
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("first.rom", romFile())));
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("second.rom", romFile())));
+  api::MachinesSelectRomParams params;
+  params.machine = "sb2000";
+  params.fileName = "first.rom";
+  const auto result = rig.manager->selectRom(params);
+  EXPECT_EQ(result.machine.rom->fileName, "first.rom");
+  EXPECT_EQ(rig.events->count("machines.changed"), 3);
+  rig.manager->selectRom(params);
+  EXPECT_EQ(rig.events->count("machines.changed"), 3) << "选择没有变化时不发事件";
+  EXPECT_TRUE(std::filesystem::exists(rig.dir.path() / "roms" / "sb2000" / "second.rom"));
+  api::MachinesBootParams boot;
+  boot.machine = "sb2000";
+  rig.manager->boot(boot);
+  ASSERT_TRUE(waitFor([&] { return rig.frames->count() >= 5; }));
+  EXPECT_EQ(rig.runtime->status().romLabel, "first.rom");
+}
+
+TEST(MachineManager, SelectingAVersionRejectsBadInput) {
+  Rig rig;
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("good.rom", romFile())));
+  api::MachinesSelectRomParams params;
+  params.machine = "sb2000";
+  params.fileName = "missing.rom";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->selectRom(params); }), api::ERROR_ROM_FILE_NOT_FOUND);
+  params.fileName = "../good.rom";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->selectRom(params); }), api::ERROR_ROM_ACCESS_FAILED) << "文件名不能带路径";
+  params.machine = "fc";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->selectRom(params); }), api::ERROR_ROM_NOT_NEEDED);
+  params.machine = "nope";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->selectRom(params); }), api::ERROR_NOT_FOUND);
+  EXPECT_EQ(rig.find("sb2000").rom->fileName, "good.rom");
+}
+
+TEST(MachineManager, TheSelectionSurvivesANewStorageOverTheSameDirectory) {
+  Rig rig;
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("one.rom", romFile())));
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("two.rom", romFile())));
+  api::MachinesSelectRomParams params;
+  params.machine = "sb2000";
+  params.fileName = "one.rom";
+  rig.manager->selectRom(params);
+  ember::infra::machines::DiskRomStorage reopened(rig.dir.path() / "roms");
+  ASSERT_TRUE(reopened.find("sb2000").has_value());
+  EXPECT_EQ(reopened.find("sb2000")->fileName, "one.rom");
+  EXPECT_FALSE(reopened.find("sb97").has_value());
 }
 
 TEST(MachineManager, SettingARomRejectsBadInputAndKeepsTheOldOne) {
@@ -229,12 +300,13 @@ TEST(MachineManager, ARomBootsAndTheStatusCarriesItsLabel) {
   EXPECT_EQ(rig.runtime->status().romLabel, "SB2K_ROM.rom");
 }
 
-TEST(MachineManager, RemovingARomIsIdempotent) {
+TEST(MachineManager, RemovingARomIsIdempotentAndKeepsTheFiles) {
   Rig rig;
   rig.manager->setRom(rig.setParams("sb2000", rig.write("good.rom", romFile())));
   api::MachinesRemoveRomParams params;
   params.machine = "sb2000";
   EXPECT_FALSE(rig.manager->removeRom(params).machine.rom.has_value());
+  EXPECT_TRUE(std::filesystem::exists(rig.dir.path() / "roms" / "sb2000" / "good.rom")) << "移除只取消选择，不删文件";
   EXPECT_EQ(rig.events->count("machines.changed"), 2);
   EXPECT_FALSE(rig.manager->removeRom(params).machine.rom.has_value());
   EXPECT_EQ(rig.events->count("machines.changed"), 2) << "没有 ROM 时没有效果，不发事件";
@@ -242,6 +314,46 @@ TEST(MachineManager, RemovingARomIsIdempotent) {
   EXPECT_EQ(errorCodeOf([&] { rig.manager->removeRom(params); }), api::ERROR_ROM_NOT_NEEDED);
   params.machine = "nope";
   EXPECT_EQ(errorCodeOf([&] { rig.manager->removeRom(params); }), api::ERROR_NOT_FOUND);
+}
+
+TEST(MachineManager, BootWithRomUsesTheFileWithoutStoringItAndKeepsItAcrossPowerCycles) {
+  Rig rig;
+  api::MachinesBootWithRomParams params;
+  params.machine = "sb2000";
+  params.path = rig.write("fw.rom", romFile());
+  params.powerOn = true;
+  params.resume = true;
+  const auto result = rig.manager->bootWithRom(params);
+  EXPECT_EQ(result.machine.id, "sb2000");
+  ASSERT_TRUE(waitFor([&] { return rig.frames->count() >= 5; }));
+  EXPECT_EQ(rig.runtime->status().machine, "sb2000");
+  EXPECT_EQ(rig.runtime->status().romLabel, "fw.rom");
+  EXPECT_FALSE(rig.find("sb2000").rom.has_value()) << "不改机型选用的 ROM";
+  EXPECT_FALSE(std::filesystem::exists(rig.dir.path() / "roms" / "sb2000")) << "不复制进 ROM 目录";
+  EXPECT_EQ(rig.events->count("machines.changed"), 0);
+
+  auto other = romFile();
+  other[0x100] = 0x55;
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("saved.rom", other)));
+  rig.runtime->powerOff();
+  rig.runtime->powerOn(true);
+  EXPECT_EQ(rig.runtime->status().romLabel, "fw.rom") << "通电与硬复位不换用机型保存的 ROM";
+}
+
+TEST(MachineManager, BootWithRomRejectsBadInput) {
+  Rig rig;
+  api::MachinesBootWithRomParams params;
+  params.machine = "nope";
+  params.path = rig.write("a.rom", romFile());
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->bootWithRom(params); }), api::ERROR_NOT_FOUND);
+  params.machine = "fc";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->bootWithRom(params); }), api::ERROR_CARTRIDGE_REQUIRED);
+  params.machine = "sb97";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->bootWithRom(params); }), api::ERROR_ROM_INVALID) << "sb97 要 1024KB";
+  params.machine = "sb2000";
+  params.path = (rig.dir.path() / "missing.rom").string();
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->bootWithRom(params); }), api::ERROR_FILE_NOT_FOUND);
+  EXPECT_EQ(rig.runtime->status().machine, std::nullopt) << "失败时没有装配主机";
 }
 
 TEST(MachineManager, BootNeedsAMachineWithARom) {
@@ -375,16 +487,17 @@ TEST(MachineManager, AddingFromADirectoryIdentifiesRomsByContent) {
   ASSERT_EQ(result.added.size(), 2U);
   EXPECT_EQ(result.added[0].id, "sb2000");
   EXPECT_EQ(result.added[1].id, "yuxing");
-  EXPECT_EQ(result.added[1].rom->fileName, "yx-a.rom") << "同一机型的多个文件取文件名排在最前的";
+  EXPECT_EQ(result.added[1].rom->fileName, "yx-a.rom") << "同一机型没有当前 ROM 时选用文件名排在最前的";
   EXPECT_EQ(result.added[1].rom->label, "V8.0-C");
-  EXPECT_EQ(skippedReason(result, "yx-b.ROM"), "duplicate");
+  EXPECT_EQ(result.versions, 1) << "yx-b.ROM 保存为可选版本";
+  EXPECT_TRUE(std::filesystem::exists(rig.dir.path() / "roms" / "yuxing" / "yx-b.ROM"));
   EXPECT_EQ(skippedReason(result, "junk.rom"), "unrecognized");
-  EXPECT_EQ(result.skipped.size(), 2U) << "txt 与 nes 不在候选里";
+  EXPECT_EQ(result.skipped.size(), 1U) << "txt 与 nes 不在候选里";
   EXPECT_EQ(rig.find("sb2000").rom->fileName, "random-name.rom");
   EXPECT_EQ(rig.events->count("machines.changed"), 2);
 }
 
-TEST(MachineManager, AddingFromADirectoryKeepsMachinesThatAlreadyHaveARom) {
+TEST(MachineManager, AddingFromADirectoryKeepsTheCurrentRomAndStoresTheOthersAsVersions) {
   const auto yuxing90 = realRom("yuxing_v9.0-98.rom");
   if (yuxing90.empty()) GTEST_SKIP() << "没有找到 ember/roms/yuxing_v9.0-98.rom";
   Rig rig;
@@ -392,9 +505,13 @@ TEST(MachineManager, AddingFromADirectoryKeepsMachinesThatAlreadyHaveARom) {
   rig.put("pack/yx.rom", yuxing90);
   const auto result = rig.manager->setRoms(rig.setRomsParams());
   EXPECT_TRUE(result.added.empty());
-  EXPECT_EQ(skippedReason(result, "yx.rom"), "exists");
+  EXPECT_EQ(result.versions, 1);
+  EXPECT_TRUE(result.skipped.empty());
   EXPECT_EQ(rig.find("yuxing").rom->fileName, "mine.rom");
-  EXPECT_EQ(rig.events->count("machines.changed"), 1);
+  api::MachinesListRomsParams params;
+  params.machine = "yuxing";
+  EXPECT_EQ(rig.manager->listRoms(params).versions.size(), 2U);
+  EXPECT_EQ(rig.events->count("machines.changed"), 2);
 }
 
 TEST(MachineManager, ABootedRomCarriesItsVersionLabel) {

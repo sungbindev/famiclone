@@ -121,6 +121,7 @@
 #include "ui/filemanager/filemanager-content.hpp"
 #include "ui/input/gamepad-settings-content.hpp"
 #include "ui/machines/machines-content.hpp"
+#include "ui/machines/rom-version-content.hpp"
 #include "ui/mappers/mappers-content.hpp"
 #include "ui/preferences/preferences-content.hpp"
 #include "ui/runtime/runtime-panel-content.hpp"
@@ -361,7 +362,7 @@ int runApplication(const shared::LaunchArguments& launch) {
   infra::SignedExeUpdateEngine updateEngine(std::move(updateOptions), ui, updateTransport);
   infra::EngineAppUpdater updater(updateEngine, ui);
   // ROM 包经资源包契约开包，zip 实现只在这里创建注入，machines 模块不引用它
-  infra::HttpRomArchive romArchive({kRomPackUrl, userData / "roms-download", userData / "roms"}, ui,
+  infra::HttpRomArchive romArchive({kRomPackUrl, userData / "roms-download"}, ui,
                                    [](const unsigned char* data, std::size_t size) -> std::unique_ptr<contracts::ResourceArchive> { return std::make_unique<infra::ZipArchive>(data, size); });
   infra::UserDataLocationAdapter userDataLocation(resolution, launch.userDataDirectory.has_value(), executable, profileDirectory);
   infra::ExplorerDirectory userDataDirectory(userData);
@@ -435,6 +436,7 @@ int runApplication(const shared::LaunchArguments& launch) {
     auto registry = logic::buildShellRegistry({logic::createShellModule(shellState), logic::createRuntimeModule(runtime), logic::createMediaModule(media), logic::createFileManagerModule(fileManager), logic::createDebugModule(debug), logic::createPreferencesModule(preferencesController, userDataController), logic::createInputModule(gamepadSettings), logic::createMachinesModule(romController), logic::createMappersModule(mappersController), logic::createSystemModule(router, updateController, aboutController)});
     dialogs.setDefinitions(registry.dialogs);
     dialogs.setBody(logic::kMachinesDialogId, [&romController] { return std::make_unique<ui::MachinesContent>(romController); }, true);
+    dialogs.setBody(logic::kMachineVersionsDialogId, [&romController] { return std::make_unique<ui::RomVersionContent>(romController); }, true);
     dialogs.setBody(logic::kGamepadSettingsDialogId, [&gamepadSettings] { return std::make_unique<ui::GamepadSettingsContent>(gamepadSettings); });
     dialogs.setBody(logic::kFileManagerDialogId, [&fileManager, &diskDragHost] { return std::make_unique<ui::FileManagerContent>(fileManager, diskDragHost); }, true, true);
     // 媒体库窗口：打开后焦点放到资源管理器的树上，展开与收起镜像内容时调整窗口宽度，并把窗口登记成拖放目标（从 Windows 拖入文件、窗口内拖动条目到文件夹上）

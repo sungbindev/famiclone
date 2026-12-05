@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：machines-logic-test.cpp
- * 说明：机型模块逻辑的测试：纯规则（机型清单的读取、ROM 状态文字、对话框的行、错误说明）、“机型与 ROM”控制器（读取、添加、替换、移除、打开目录、事件、核心重启、断开）与机型模块的登记项。
+ * 说明：机型模块逻辑的测试：纯规则（机型清单的读取、ROM 状态文字、对话框的行、ROM 版本清单、添加结果的通知文字、错误说明）、“机型与 ROM”控制器（读取、添加、替换时的版本选择、移除、打开目录、事件、核心重启、断开）与机型模块的登记项。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
@@ -56,25 +56,57 @@ TEST(MachinesRules, BadShapesAreRejectedOrSkipped) {
   EXPECT_EQ(logic::parseRomMachines(broken)->size(), 1U);
 }
 
-TEST(MachinesRules, RomImportCountsAddedUnrecognizedAndKeptFiles) {
+TEST(MachinesRules, RomImportCountsAddedUnrecognizedAndVersionFiles) {
   const json result = {{"added", json::array({machine("sb2000", "小霸王 2000", true, true), machine("yuxing", "裕兴", true, true)})},
-                       {"skipped", json::array({{{"fileName", "a.rom"}, {"reason", "unrecognized"}}, {{"fileName", "b.rom"}, {"reason", "exists"}}, {{"fileName", "c.rom"}, {"reason", "duplicate"}}, 5})}};
+                       {"versions", 3},
+                       {"skipped", json::array({{{"fileName", "a.rom"}, {"reason", "unrecognized"}}, 5})}};
   const auto summary = logic::parseRomImport(result);
   ASSERT_TRUE(summary.has_value());
-  EXPECT_EQ(*summary, (logic::RomImport{2, 1, 2}));
+  EXPECT_EQ(*summary, (logic::RomImport{2, 1, 3}));
+  EXPECT_EQ(logic::parseRomImport({{"added", json::array()}, {"skipped", json::array()}}), (logic::RomImport{0, 0, 0})) << "没有 versions 字段按 0 算";
   EXPECT_FALSE(logic::parseRomImport(json::object()).has_value());
   EXPECT_FALSE(logic::parseRomImport({{"added", 1}, {"skipped", json::array()}}).has_value());
 }
 
-TEST(MachinesRules, RomImportNoticeIsSuccessWhenSomethingWasAddedAndWarningOtherwise) {
+TEST(MachinesRules, RomImportNoticeIsSuccessWhenSomethingWasAddedOrSavedAndWarningOtherwise) {
   auto notice = logic::romImportNotice({3, 0, 0});
   EXPECT_EQ(notice.first, "已从目录添加 3 个机型的 ROM");
   EXPECT_EQ(notice.second, contracts::NotificationLevel::Success);
   notice = logic::romImportNotice({1, 2, 4});
-  EXPECT_EQ(notice.first, "已从目录添加 1 个机型的 ROM；4 个文件的机型已有 ROM，未改动；2 个文件认不出是哪个机型的 ROM，已跳过");
+  EXPECT_EQ(notice.first, "已从目录添加 1 个机型的 ROM；2 个文件认不出是哪个机型的 ROM，已跳过");
+  notice = logic::romImportNotice({0, 1, 2});
+  EXPECT_EQ(notice.first, "已从目录保存 2 个 ROM 文件，各机型已有 ROM，可点“替换”选择版本；1 个文件认不出是哪个机型的 ROM，已跳过");
+  EXPECT_EQ(notice.second, contracts::NotificationLevel::Success);
   notice = logic::romImportNotice({0, 1, 0});
   EXPECT_EQ(notice.first, "目录里没有可添加的 ROM；1 个文件认不出是哪个机型的 ROM，已跳过");
   EXPECT_EQ(notice.second, contracts::NotificationLevel::Warning);
+}
+
+TEST(MachinesRules, RomDownloadNoticeFollowsTheSameLevels) {
+  auto notice = logic::romDownloadNotice({5, 0, 3});
+  EXPECT_EQ(notice.first, "已下载并添加 5 个机型的 ROM");
+  EXPECT_EQ(notice.second, contracts::NotificationLevel::Success);
+  notice = logic::romDownloadNotice({0, 0, 4});
+  EXPECT_EQ(notice.first, "已下载 4 个 ROM 文件，各机型已有 ROM，可点“替换”选择版本");
+  EXPECT_EQ(notice.second, contracts::NotificationLevel::Success);
+  notice = logic::romDownloadNotice({0, 0, 0});
+  EXPECT_EQ(notice.first, "ROM 包里没有可添加的 ROM");
+  EXPECT_EQ(notice.second, contracts::NotificationLevel::Warning);
+}
+
+TEST(MachinesRules, RomVersionsAreReadAndShownWithLabelFileNameAndSize) {
+  const json result = {{"versions", json::array({{{"fileName", "yx-v9.0-98.rom"}, {"size", 1048576}, {"label", "V9.0-98"}, {"selected", true}},
+                                                 {{"fileName", "mine.rom"}, {"size", 524288}, {"label", "mine.rom"}, {"selected", false}},
+                                                 {{"size", 1}},
+                                                 5})}};
+  const auto versions = logic::parseRomVersions(result);
+  ASSERT_TRUE(versions.has_value());
+  ASSERT_EQ(versions->size(), 2U) << "没有文件名的项与不是对象的项跳过";
+  const auto choices = logic::buildRomChoices(*versions);
+  EXPECT_EQ(choices[0], (contracts::RomChoice{"yx-v9.0-98.rom", "V9.0-98", "yx-v9.0-98.rom（1024 KB）", true}));
+  EXPECT_EQ(choices[1], (contracts::RomChoice{"mine.rom", "mine.rom", "512 KB", false})) << "版本名就是文件名时说明里只有大小";
+  EXPECT_FALSE(logic::parseRomVersions(json::object()).has_value());
+  EXPECT_FALSE(logic::parseRomVersions({{"versions", 1}}).has_value());
 }
 
 TEST(MachinesRules, ErrorTextFallsBack) {
@@ -94,6 +126,7 @@ struct RomFixture {
 
   RomFixture() {
     reply("machines.list", machinesResult());
+    reply("machines.listRoms", {{"versions", json::array()}});
     unsubscribe = controller.subscribe([this] { ++changes; });
   }
 
@@ -145,6 +178,87 @@ TEST(RomController, ChooseAddsOrReplacesAndNotifiesWithTheFileName) {
   f.reply("machines.openRom", {{"canceled", false}, {"machine", machine("sb2000", "小霸王 2000", true, true, {{"fileName", "NEW.NES"}, {"size", 524304}})}});
   f.controller.choose("sb2000");
   EXPECT_EQ(f.shell.notices.back().first, "已替换 小霸王 2000 的 ROM：NEW.NES");
+}
+
+/** 两个版本：a.rom 没有选用，b.rom 是当前使用的。 */
+json twoVersions() {
+  return {{"versions", json::array({{{"fileName", "a.rom"}, {"size", 1048576}, {"label", "V8.0-C"}, {"selected", false}}, {{"fileName", "b.rom"}, {"size", 1048576}, {"label", "V9.0-98"}, {"selected", true}}})}};
+}
+
+TEST(RomController, ChooseOpensTheVersionDialogWhenTheMachineHasVersions) {
+  RomFixture f;
+  f.attach();
+  f.reply("machines.listRoms", twoVersions());
+  f.controller.choose("sb2000");
+  EXPECT_EQ(f.last("machines.listRoms")->params, (json{{"machine", "sb2000"}}));
+  EXPECT_EQ(f.last("machines.openRom"), nullptr) << "有版本时先让用户选，不直接弹文件窗口";
+  EXPECT_EQ(f.shell.dialogs, (std::vector<std::string>{"machines.versions"}));
+  const auto view = f.controller.choiceView();
+  EXPECT_EQ(view.machine, "sb2000");
+  EXPECT_EQ(view.name, "小霸王 2000");
+  ASSERT_EQ(view.choices.size(), 2U);
+  EXPECT_EQ(view.choices[0].label, "V8.0-C");
+  EXPECT_TRUE(view.choices[1].selected);
+}
+
+TEST(RomController, ListingFailureIsNotifiedAndOpensNothing) {
+  RomFixture f;
+  f.attach();
+  f.fail("machines.listRoms", "无法读取 ROM 目录");
+  f.controller.choose("sb2000");
+  EXPECT_TRUE(f.shell.dialogs.empty());
+  ASSERT_EQ(f.shell.notices.size(), 1U);
+  EXPECT_EQ(f.shell.notices[0].first, "无法读取 ROM 目录");
+  EXPECT_EQ(f.shell.notices[0].second, contracts::NotificationLevel::Error);
+}
+
+TEST(RomController, PickingAVersionClosesTheDialogSelectsItAndNotifies) {
+  RomFixture f;
+  f.attach();
+  f.reply("machines.listRoms", twoVersions());
+  f.controller.choose("sb2000");
+  f.controller.pickVersion("a.rom");
+  EXPECT_EQ(f.shell.dialogs, (std::vector<std::string>{"machines.versions", "machines.versions"})) << "第二次是关闭";
+  EXPECT_EQ(f.last("machines.selectRom")->params, (json{{"machine", "sb2000"}, {"fileName", "a.rom"}}));
+  ASSERT_EQ(f.shell.notices.size(), 1U);
+  EXPECT_EQ(f.shell.notices[0].first, "已替换 小霸王 2000 的 ROM：a.rom");
+  EXPECT_EQ(f.shell.notices[0].second, contracts::NotificationLevel::Success);
+  f.fail("machines.selectRom", "这个机型的 ROM 目录里没有 a.rom");
+  f.controller.pickVersion("a.rom");
+  EXPECT_EQ(f.shell.notices.back().first, "这个机型的 ROM 目录里没有 a.rom");
+  EXPECT_EQ(f.shell.notices.back().second, contracts::NotificationLevel::Error);
+}
+
+TEST(RomController, PickingTheCurrentVersionOnlyClosesTheDialog) {
+  RomFixture f;
+  f.attach();
+  f.reply("machines.listRoms", twoVersions());
+  f.controller.choose("sb2000");
+  f.controller.pickVersion("b.rom");
+  EXPECT_EQ(f.shell.dialogs.size(), 2U);
+  EXPECT_EQ(f.last("machines.selectRom"), nullptr);
+  EXPECT_TRUE(f.shell.notices.empty());
+}
+
+TEST(RomController, PickingAVersionForAMachineWithoutARomSaysAdded) {
+  RomFixture f;
+  f.attach();
+  f.reply("machines.listRoms", twoVersions());
+  f.controller.choose("sb97");
+  f.controller.pickVersion("a.rom");
+  EXPECT_EQ(f.shell.notices.back().first, "已添加 小霸王 97 的 ROM：a.rom");
+}
+
+TEST(RomController, PickingAFileClosesTheDialogAndOpensTheFileWindowForTheSameMachine) {
+  RomFixture f;
+  f.attach();
+  f.reply("machines.listRoms", twoVersions());
+  f.controller.choose("sb2000");
+  f.reply("machines.openRom", {{"canceled", false}, {"machine", machine("sb2000", "小霸王 2000", true, true, {{"fileName", "OWN.ROM"}, {"size", 524288}})}});
+  f.controller.pickFile();
+  EXPECT_EQ(f.shell.dialogs.size(), 2U);
+  EXPECT_EQ(f.last("machines.openRom")->params, (json{{"machine", "sb2000"}}));
+  EXPECT_EQ(f.shell.notices.back().first, "已替换 小霸王 2000 的 ROM：OWN.ROM");
 }
 
 TEST(RomController, CancelIsSilentAndErrorsAreNotified) {
@@ -212,9 +326,11 @@ TEST(MachinesModule, RegistersTheDialogTheCommandAndTheSettingsMenuItem) {
   logic::RomController rom(broker, core);
   const auto module = logic::createMachinesModule(rom);
   EXPECT_EQ(module.name, "machines");
-  ASSERT_EQ(module.dialogs.size(), 1U);
+  ASSERT_EQ(module.dialogs.size(), 2U);
   EXPECT_EQ(module.dialogs[0].id, "machines.rom");
   EXPECT_EQ(module.dialogs[0].title, "机型与 ROM");
+  EXPECT_EQ(module.dialogs[1].id, "machines.versions");
+  EXPECT_EQ(module.dialogs[1].title, "选择 ROM 版本");
   ASSERT_EQ(module.commands.size(), 1U);
   EXPECT_EQ(module.commands[0].id, "machines.open");
   EXPECT_TRUE(module.commands[0].defaultShortcut.empty());

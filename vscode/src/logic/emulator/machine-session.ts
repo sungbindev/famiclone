@@ -1,11 +1,11 @@
 // ------------------------------------------------------------------------
 // 名称：machine-session.ts
-// 说明：整机（学习机 SB2000、小霸王 97、裕兴、步步高）在 Ember 里的启动与操作：经调试服务添加固件、
-//       放入磁盘镜像、整机开机，并在 DOS 里输入程序名运行；还有按键与运行帧数的小工具。
+// 说明：整机（学习机 SB2000、小霸王 97、裕兴、步步高）在 Ember 里的启动与操作：经调试服务用固件整机开机、
+//       放入磁盘镜像，并在 DOS 里输入程序名运行；还有按键与运行帧数的小工具。
 // 作者：sungbin
 // 邮箱：sungbin@3578.cn
 // 日期：2026-11-23
-// 备注：固件是机器的 BIOS（ROM）文件，Ember 把它复制进自己的 ROM 目录；磁盘镜像由构建生成，
+// 备注：固件是机器的 BIOS（ROM）文件，Ember 直接读取它开机，不复制进自己的 ROM 目录；磁盘镜像由构建生成，
 //       里面有程序和项目 disk 目录下的文件，开机后进入 DOS 命令行，要输入程序名才运行。帧数按
 //       Ember 的运行速度估计：runtime.run 不限速，几千帧只要几秒；SB-DOS 启动后先问日期与时
 //       间，回车跳过；SB97 开机后要先选中菜单里的 DOS；裕兴开机后要经主菜单与“学DOS”的
@@ -144,7 +144,7 @@ export interface BootMachineInput {
 }
 
 /**
- * 添加固件、放入磁盘镜像，并让整机机型开机：开机后已上电，没有运行。
+ * 放入磁盘镜像，并让整机机型开机（给了固件就直接用这个文件开机，不复制进 Ember 的 ROM 目录，也不改用户选用的 ROM）：开机后已上电，没有运行。
  * @param files 文件系统，用来确认文件存在。
  * @param client 已连接的调试会话。
  * @param input 机型、固件与磁盘镜像；固件与镜像都可以不给。
@@ -158,8 +158,13 @@ export async function bootMachine(files: FileSystem, client: DebugSession, { mac
     throw new FcdevError(`找不到磁盘镜像：${diskImage}`, { code: 'EMULATOR_FILE_MISSING' });
   }
   const steps: Array<[string, () => Promise<unknown>]> = [];
-  if (firmware !== undefined) steps.push(['添加固件', () => client.request('machines.setRom', { machine, path: firmware })]);
-  steps.push(['开机', () => client.request('machines.boot', { machine, powerOn: true, resume: false })]);
+  steps.push([
+    '开机',
+    () =>
+      firmware !== undefined
+        ? client.request('machines.bootWithRom', { machine, path: firmware, powerOn: true, resume: false })
+        : client.request('machines.boot', { machine, powerOn: true, resume: false })
+  ]);
   if (diskImage !== undefined) steps.push(['放入磁盘镜像', () => client.request('media.floppyInsert', { drive: 0, path: diskImage })]);
   for (const [name, action] of steps) {
     try {

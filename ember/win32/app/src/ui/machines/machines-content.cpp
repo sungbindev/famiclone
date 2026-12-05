@@ -26,7 +26,7 @@ namespace {
 using namespace rujian::ui;
 
 /** 用户可见的文字。 */
-constexpr const char* kRomIntro = "软件不自带 ROM，也不会在电脑里自己查找：需要 ROM 的机型要在这里手动添加 ROM 文件。添加的文件会复制到软件的 ROM 目录，开机时直接使用，原文件可以删除或移动；想换成别的 ROM，点“替换”。";
+constexpr const char* kRomIntro = "点“下载 ROM”自动获取，或点“从目录添加 ROM”选择电脑里已有的 ROM 文件。已添加的机型点“替换”可以换版本。";
 constexpr const char* kRomAdd = "添加 ROM 文件";
 constexpr const char* kRomReplace = "替换";
 constexpr const char* kRomRemove = "移除";

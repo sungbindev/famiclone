@@ -5602,8 +5602,8 @@
     },
     {
       "name": "machines.setRom",
-      "summary": "读取并检查 ROM 文件，复制进 ROM 目录（新文件写好之后才删旧文件，失败时原有的 ROM 不变）",
-      "description": "读取并检查 ROM 文件，复制进 ROM 目录（新文件写好之后才删旧文件，失败时原有的 ROM 不变）；成功后发 machines.changed。",
+      "summary": "读取并检查 ROM 文件，复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变",
+      "description": "读取并检查 ROM 文件，复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变；成功后发 machines.changed。",
       "tags": [
         {
           "name": "machines"
@@ -5703,8 +5703,8 @@
     },
     {
       "name": "machines.setRoms",
-      "summary": "读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，把还没有 ROM 的机型的 ROM 添加进来",
-      "description": "读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，把还没有 ROM 的机型的 ROM 添加进来；已有 ROM 的机型保持不变，认不出的文件跳过；有添加时发 machines.changed。",
+      "summary": "读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，认出的全部复制进对应机型的 ROM 目录（同名覆盖）作为可选版本",
+      "description": "读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，认出的全部复制进对应机型的 ROM 目录（同名覆盖）作为可选版本；还没有当前 ROM 的机型选用其中文件名排在最前的一个，已有当前 ROM 的机型保持不变，认不出的文件跳过；机型有文件保存时发 machines.changed。",
       "tags": [
         {
           "name": "machines"
@@ -5730,10 +5730,15 @@
           "properties": {
             "added": {
               "type": "array",
-              "description": "添加了 ROM 的机型项（更新后）",
+              "description": "本次新选用了当前 ROM 的机型项（更新后）",
               "items": {
                 "$ref": "#/components/schemas/machines.MachineInfo"
               }
+            },
+            "versions": {
+              "type": "integer",
+              "description": "保存了但没有选用的文件数（机型已有当前 ROM，或同一机型里更靠后的版本）",
+              "minimum": 0
             },
             "skipped": {
               "type": "array",
@@ -5745,6 +5750,7 @@
           },
           "required": [
             "added",
+            "versions",
             "skipped"
           ],
           "additionalProperties": false
@@ -5776,9 +5782,167 @@
       "x-mainOnly": true
     },
     {
+      "name": "machines.listRoms",
+      "summary": "机型的 ROM 目录里的全部 ROM 版本，按文件名排序",
+      "description": "机型的 ROM 目录里的全部 ROM 版本，按文件名排序；没有时为空数组。",
+      "tags": [
+        {
+          "name": "machines"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "machine",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "机型标识",
+            "minLength": 1
+          },
+          "description": "机型标识"
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "versions": {
+              "type": "array",
+              "description": "ROM 版本",
+              "items": {
+                "$ref": "#/components/schemas/machines.RomVersion"
+              }
+            }
+          },
+          "required": [
+            "versions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        {
+          "code": -32000,
+          "message": "machines.notFound",
+          "data": {
+            "code": "machines.notFound"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romNotNeeded",
+          "data": {
+            "code": "machines.romNotNeeded"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romAccessFailed",
+          "data": {
+            "code": "machines.romAccessFailed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "machines.selectRom",
+      "summary": "把机型 ROM 目录里已有的一个版本设为当前使用的 ROM，只改选择，不复制也不删除文件",
+      "description": "把机型 ROM 目录里已有的一个版本设为当前使用的 ROM，只改选择，不复制也不删除文件；选择变化后发 machines.changed。",
+      "tags": [
+        {
+          "name": "machines"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "machine",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "机型标识",
+            "minLength": 1
+          },
+          "description": "机型标识"
+        },
+        {
+          "name": "fileName",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "ROM 目录里的文件名，不含路径",
+            "minLength": 1
+          },
+          "description": "ROM 目录里的文件名，不含路径"
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "machine": {
+              "$ref": "#/components/schemas/machines.MachineInfo",
+              "description": "更新后的机型项"
+            }
+          },
+          "required": [
+            "machine"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        {
+          "code": -32000,
+          "message": "machines.notFound",
+          "data": {
+            "code": "machines.notFound"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romNotNeeded",
+          "data": {
+            "code": "machines.romNotNeeded"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.unsupported",
+          "data": {
+            "code": "machines.unsupported"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romFileNotFound",
+          "data": {
+            "code": "machines.romFileNotFound"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romInvalid",
+          "data": {
+            "code": "machines.romInvalid"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romAccessFailed",
+          "data": {
+            "code": "machines.romAccessFailed"
+          }
+        }
+      ]
+    },
+    {
       "name": "machines.removeRom",
-      "summary": "删除机型的 ROM 文件",
-      "description": "删除机型的 ROM 文件；没有 ROM 时没有效果也不报错；删除后发 machines.changed。",
+      "summary": "取消机型当前使用的 ROM（机型回到“未添加”），ROM 目录里的文件都保留",
+      "description": "取消机型当前使用的 ROM（机型回到“未添加”），ROM 目录里的文件都保留；没有当前 ROM 时没有效果也不报错；取消后发 machines.changed。",
       "tags": [
         {
           "name": "machines"
@@ -6018,6 +6182,122 @@
           }
         }
       ]
+    },
+    {
+      "name": "machines.bootWithRom",
+      "summary": "用指定路径的 ROM 文件让整机机型开机：只读取文件，不复制进 ROM 目录，也不改机型选用的 ROM",
+      "description": "用指定路径的 ROM 文件让整机机型开机：只读取文件，不复制进 ROM 目录，也不改机型选用的 ROM；之后通电与硬复位也一直用这个文件的内容，不换用机型保存的 ROM；其余同 machines.boot。开发调试用，只经调试服务开放。",
+      "tags": [
+        {
+          "name": "machines"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "machine",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "机型标识",
+            "minLength": 1
+          },
+          "description": "机型标识"
+        },
+        {
+          "name": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "ROM 文件的路径（不带文件头的纯二进制）",
+            "minLength": 1
+          },
+          "description": "ROM 文件的路径（不带文件头的纯二进制）"
+        },
+        {
+          "name": "powerOn",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "description": "开机后是否上电，默认 true"
+          },
+          "description": "开机后是否上电，默认 true"
+        },
+        {
+          "name": "resume",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "description": "上电后是否直接运行，默认 true；powerOn 为 false 时无效"
+          },
+          "description": "上电后是否直接运行，默认 true；powerOn 为 false 时无效"
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "machine": {
+              "$ref": "#/components/schemas/machines.MachineInfo",
+              "description": "开机的机型项"
+            },
+            "state": {
+              "$ref": "#/components/schemas/runtime.RuntimeState"
+            }
+          },
+          "required": [
+            "machine",
+            "state"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        {
+          "code": -32000,
+          "message": "machines.notFound",
+          "data": {
+            "code": "machines.notFound"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.cartridgeRequired",
+          "data": {
+            "code": "machines.cartridgeRequired"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.unsupported",
+          "data": {
+            "code": "machines.unsupported"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.fileNotFound",
+          "data": {
+            "code": "machines.fileNotFound"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.fileUnreadable",
+          "data": {
+            "code": "machines.fileUnreadable"
+          }
+        },
+        {
+          "code": -32000,
+          "message": "machines.romInvalid",
+          "data": {
+            "code": "machines.romInvalid"
+          }
+        }
+      ],
+      "x-debugOnly": true
     },
     {
       "name": "mappers.list",
@@ -9336,6 +9616,36 @@
         ],
         "additionalProperties": false
       },
+      "machines.RomVersion": {
+        "type": "object",
+        "description": "机型的 ROM 目录里的一个 ROM 版本。",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "description": "文件名，不含路径"
+          },
+          "size": {
+            "type": "integer",
+            "description": "文件大小（字节）",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string",
+            "description": "界面上显示的 ROM 版本：认得出的 ROM 是版本名或型号名，认不出时是文件名"
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "是不是机型当前使用的 ROM"
+          }
+        },
+        "required": [
+          "fileName",
+          "size",
+          "label",
+          "selected"
+        ],
+        "additionalProperties": false
+      },
       "machines.RomSkipped": {
         "type": "object",
         "description": "从目录添加时没有添加的文件：文件名与原因。",
@@ -9346,11 +9656,9 @@
           },
           "reason": {
             "type": "string",
-            "description": "原因：unrecognized 认不出是哪个机型的 ROM；exists 这个机型已经有 ROM，保持不变；duplicate 目录里有更靠前的文件已是这个机型的 ROM",
+            "description": "原因：unrecognized 认不出是哪个机型的 ROM",
             "enum": [
-              "unrecognized",
-              "exists",
-              "duplicate"
+              "unrecognized"
             ]
           }
         },
@@ -10682,7 +10990,7 @@
     },
     {
       "name": "machines.changed",
-      "description": "整机机型的 ROM 添加、替换或移除。",
+      "description": "整机机型的 ROM 添加、选择变化或移除，或机型的 ROM 目录里增加了版本。",
       "tags": [
         {
           "name": "machines"

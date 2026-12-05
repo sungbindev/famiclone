@@ -147,6 +147,7 @@ add_library(ember_app STATIC
   src/ui/input/gamepad-settings-content.cpp
   src/ui/input/pad-layout.cpp
   src/ui/machines/machines-content.cpp
+  src/ui/machines/rom-version-content.cpp
   src/ui/mappers/mappers-content.cpp
   src/ui/preferences/preferences-content.cpp
   src/ui/runtime/runtime-panel-content.cpp
@@ -211,6 +212,7 @@ if(EMBER_BUILD_TESTS)
     test/launch-args-test.cpp
     test/machines-content-test.cpp
     test/machines-logic-test.cpp
+    test/rom-version-content-test.cpp
     test/main-request-test.cpp
     test/mappers-content-test.cpp
     test/mappers-logic-test.cpp

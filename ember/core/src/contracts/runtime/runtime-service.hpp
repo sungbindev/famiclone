@@ -75,6 +75,8 @@ struct MachineBoot {
   bool resume{true};
   /** 可选扩展卡配置（哪些卡装上）。 */
   MachineOptions options;
+  /** ROM 是否固定：为 true 时通电与硬复位不换用机型保存的 ROM，一直用这次开机给的 ROM。 */
+  bool fixedRom{false};
 };
 
 /** 整机机型当前设置的 ROM。 */

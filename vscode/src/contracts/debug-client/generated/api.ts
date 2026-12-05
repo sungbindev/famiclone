@@ -343,12 +343,24 @@ export interface MachinesRomFile {
   label: string;
 }
 
+/** 机型的 ROM 目录里的一个 ROM 版本。 */
+export interface MachinesRomVersion {
+  /** 文件名，不含路径 */
+  fileName: string;
+  /** 文件大小（字节） */
+  size: number;
+  /** 界面上显示的 ROM 版本：认得出的 ROM 是版本名或型号名，认不出时是文件名 */
+  label: string;
+  /** 是不是机型当前使用的 ROM */
+  selected: boolean;
+}
+
 /** 从目录添加时没有添加的文件：文件名与原因。 */
 export interface MachinesRomSkipped {
   /** 文件名，不含路径 */
   fileName: string;
-  /** 原因：unrecognized 认不出是哪个机型的 ROM；exists 这个机型已经有 ROM，保持不变；duplicate 目录里有更靠前的文件已是这个机型的 ROM */
-  reason: "unrecognized" | "exists" | "duplicate";
+  /** 原因：unrecognized 认不出是哪个机型的 ROM */
+  reason: "unrecognized";
 }
 
 /** 一个机型：标识、显示名称、是否需要 ROM、是否已支持与已添加的 ROM。 */
@@ -1678,10 +1690,38 @@ export interface MachinesSetRomsParams {
 
 /** machines.setRoms 的结果。 */
 export interface MachinesSetRomsResult {
-  /** 添加了 ROM 的机型项（更新后） */
+  /** 本次新选用了当前 ROM 的机型项（更新后） */
   added: MachinesMachineInfo[];
+  /** 保存了但没有选用的文件数（机型已有当前 ROM，或同一机型里更靠后的版本） */
+  versions: number;
   /** 没有添加的文件 */
   skipped: MachinesRomSkipped[];
+}
+
+/** machines.listRoms 的参数。 */
+export interface MachinesListRomsParams {
+  /** 机型标识 */
+  machine: string;
+}
+
+/** machines.listRoms 的结果。 */
+export interface MachinesListRomsResult {
+  /** ROM 版本 */
+  versions: MachinesRomVersion[];
+}
+
+/** machines.selectRom 的参数。 */
+export interface MachinesSelectRomParams {
+  /** 机型标识 */
+  machine: string;
+  /** ROM 目录里的文件名，不含路径 */
+  fileName: string;
+}
+
+/** machines.selectRom 的结果。 */
+export interface MachinesSelectRomResult {
+  /** 更新后的机型项 */
+  machine: MachinesMachineInfo;
 }
 
 /** machines.removeRom 的参数。 */
@@ -1724,6 +1764,25 @@ export interface MachinesBootParams {
 
 /** machines.boot 的结果。 */
 export interface MachinesBootResult {
+  /** 开机的机型项 */
+  machine: MachinesMachineInfo;
+  state: RuntimeState;
+}
+
+/** machines.bootWithRom 的参数。 */
+export interface MachinesBootWithRomParams {
+  /** 机型标识 */
+  machine: string;
+  /** ROM 文件的路径（不带文件头的纯二进制） */
+  path: string;
+  /** 开机后是否上电，默认 true */
+  powerOn?: boolean;
+  /** 上电后是否直接运行，默认 true；powerOn 为 false 时无效 */
+  resume?: boolean;
+}
+
+/** machines.bootWithRom 的结果。 */
+export interface MachinesBootWithRomResult {
   /** 开机的机型项 */
   machine: MachinesMachineInfo;
   state: RuntimeState;
@@ -2508,9 +2567,12 @@ export interface RequestMap {
   "machines.list": { params: MachinesListParams; result: MachinesListResult };
   "machines.setRom": { params: MachinesSetRomParams; result: MachinesSetRomResult };
   "machines.setRoms": { params: MachinesSetRomsParams; result: MachinesSetRomsResult };
+  "machines.listRoms": { params: MachinesListRomsParams; result: MachinesListRomsResult };
+  "machines.selectRom": { params: MachinesSelectRomParams; result: MachinesSelectRomResult };
   "machines.removeRom": { params: MachinesRemoveRomParams; result: MachinesRemoveRomResult };
   "machines.setCard": { params: MachinesSetCardParams; result: MachinesSetCardResult };
   "machines.boot": { params: MachinesBootParams; result: MachinesBootResult };
+  "machines.bootWithRom": { params: MachinesBootWithRomParams; result: MachinesBootWithRomResult };
   "mappers.list": { params: MappersListParams; result: MappersListResult };
   "mappers.info": { params: MappersInfoParams; result: MappersInfoResult };
   "mappers.install": { params: MappersInstallParams; result: MappersInstallResult };
@@ -2574,7 +2636,7 @@ export interface EventMap {
   "input.familyKeyboardChanged": InputFamilyKeyboardChangedData;
   /** 监视的状态项取值变了。同一次检查里变化的各项依次发出；监视项属于检查器，重新上电或换卡带之后的变化也会报告。 */
   "inspector.stateChanged": InspectorStateChangedData;
-  /** 整机机型的 ROM 添加、替换或移除。 */
+  /** 整机机型的 ROM 添加、选择变化或移除，或机型的 ROM 目录里增加了版本。 */
   "machines.changed": MachinesChangedData;
   /** 插件安装、卸载、启停或重新加载。 */
   "mappers.changed": MappersChangedData;
@@ -2753,16 +2815,22 @@ export interface EmberApi {
   readonly machines: {
     /** 机型清单，顺序固定为 fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、bung、cec1、apple2、apple2plus。 */
     list(): Promise<MachinesListResult>;
-    /** 读取并检查 ROM 文件，复制进 ROM 目录（新文件写好之后才删旧文件，失败时原有的 ROM 不变）；成功后发 machines.changed。 */
+    /** 读取并检查 ROM 文件，复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变；成功后发 machines.changed。 */
     setRom(params: MachinesSetRomParams): Promise<MachinesSetRomResult>;
-    /** 读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，把还没有 ROM 的机型的 ROM 添加进来；已有 ROM 的机型保持不变，认不出的文件跳过；有添加时发 machines.changed。 */
+    /** 读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，认出的全部复制进对应机型的 ROM 目录（同名覆盖）作为可选版本；还没有当前 ROM 的机型选用其中文件名排在最前的一个，已有当前 ROM 的机型保持不变，认不出的文件跳过；机型有文件保存时发 machines.changed。 */
     setRoms(params: MachinesSetRomsParams): Promise<MachinesSetRomsResult>;
-    /** 删除机型的 ROM 文件；没有 ROM 时没有效果也不报错；删除后发 machines.changed。 */
+    /** 机型的 ROM 目录里的全部 ROM 版本，按文件名排序；没有时为空数组。 */
+    listRoms(params: MachinesListRomsParams): Promise<MachinesListRomsResult>;
+    /** 把机型 ROM 目录里已有的一个版本设为当前使用的 ROM，只改选择，不复制也不删除文件；选择变化后发 machines.changed。 */
+    selectRom(params: MachinesSelectRomParams): Promise<MachinesSelectRomResult>;
+    /** 取消机型当前使用的 ROM（机型回到“未添加”），ROM 目录里的文件都保留；没有当前 ROM 时没有效果也不报错；取消后发 machines.changed。 */
     removeRom(params: MachinesRemoveRomParams): Promise<MachinesRemoveRomResult>;
     /** 装上或卸下一个机型的 Z80 卡或汉卡（只有 apple2、apple2plus、cec1 有这些卡）；记住每个机型的装卡状态，下次开机沿用；成功后发 machines.changed。正在运行这个机型时由外壳接着重新开机生效。 */
     setCard(params: MachinesSetCardParams): Promise<MachinesSetCardResult>;
     /** 整机机型开机：读入已设置的 ROM，按机型的装卡状态装配该机型的主机，已有的卡带与主机被替换，任何一步失败都不改动原有的；成功后发 runtime.stateChanged（原因 load），不发 cartridges.loaded。 */
     boot(params: MachinesBootParams): Promise<MachinesBootResult>;
+    /** 用指定路径的 ROM 文件让整机机型开机：只读取文件，不复制进 ROM 目录，也不改机型选用的 ROM；之后通电与硬复位也一直用这个文件的内容，不换用机型保存的 ROM；其余同 machines.boot。开发调试用，只经调试服务开放。 */
+    bootWithRom(params: MachinesBootWithRomParams): Promise<MachinesBootWithRomResult>;
   };
   readonly mappers: {
     /** 列出生效的插件：同一标识有多个来源时只列一个，开发目录里的优先，其余版本最高的生效，版本相同时用户安装的优先。 */

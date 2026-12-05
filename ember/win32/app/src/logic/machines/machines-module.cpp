@@ -20,6 +20,7 @@ constexpr int kDialogHeight = 520;
 constexpr int kDialogMinHeight = 300;
 
 constexpr const char* kTitle = "机型与 ROM";
+constexpr const char* kVersionsTitle = "选择 ROM 版本";
 
 }  // namespace
 
@@ -34,6 +35,13 @@ contracts::ShellModule createMachinesModule(RomController& controller) {
   dialog.fitMinWidth = true;
   dialog.minHeight = kDialogMinHeight;
   module.dialogs.push_back(std::move(dialog));
+
+  contracts::ShellDialogDefinition versions;
+  versions.id = kMachineVersionsDialogId;
+  versions.title = kVersionsTitle;
+  versions.fitMinWidth = true;
+  versions.fitMinHeight = true;
+  module.dialogs.push_back(std::move(versions));
 
   contracts::ShellCommandDefinition open;
   open.id = kMachinesOpenCommand;

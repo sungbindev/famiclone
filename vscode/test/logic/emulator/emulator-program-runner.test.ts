@@ -120,10 +120,10 @@ describe('构建并运行', () => {
     const exe = writeTestFile(temp.dir, 'hello.exe', 'x');
     writeTestFile(temp.dir, 'hello.img', 'x');
     const firmware = writeTestFile(temp.dir, 'bios.nes', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
     connector.next = client;
     const result = await createRunner(new FakeBuildService('firmware-disk', firmware, exe)).run({ build: { cwd: temp.dir }, debug: false });
-    assert.deepEqual(client.calls[0], { method: 'machines.setRom', params: { machine: 'sb2000', path: firmware } });
+    assert.deepEqual(client.calls[0], { method: 'machines.bootWithRom', params: { machine: 'sb2000', path: firmware, powerOn: true, resume: false } });
     assert.match(result.description, /hello\.img（程序 hello）/);
     assert.equal(result.firmwareDisk, true);
     const downs = client.calls.filter((call) => call.method === 'input.key' && (call.params as { down: boolean }).down).length;
@@ -134,11 +134,11 @@ describe('构建并运行', () => {
     const exe = writeTestFile(temp.dir, 'hello.exe', 'x');
     writeTestFile(temp.dir, 'hello.img', 'x');
     const firmware = writeTestFile(temp.dir, 'sb97.rom', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
     connector.next = client;
     const build = new FakeBuildService('firmware-disk', firmware, exe, 'sb97', true);
     await createRunner(build).run({ build: { cwd: temp.dir }, debug: false });
-    assert.deepEqual(client.calls[0], { method: 'machines.setRom', params: { machine: 'sb97', path: firmware } });
+    assert.deepEqual(client.calls[0], { method: 'machines.bootWithRom', params: { machine: 'sb97', path: firmware, powerOn: true, resume: false } });
     const keys = client.calls.filter((call) => call.method === 'input.key' && (call.params as { down: boolean }).down).map((call) => (call.params as { code: string }).code);
     assert.deepEqual(keys, ['Space', 'ArrowLeft', 'Enter', 'KeyH', 'KeyE', 'KeyL', 'KeyL', 'KeyO', 'Enter']);
     assert.equal(build.diskBuilds, 0);
@@ -148,10 +148,10 @@ describe('构建并运行', () => {
     const exe = writeTestFile(temp.dir, 'hello.exe', 'x');
     writeTestFile(temp.dir, 'hello.img', 'x');
     const firmware = writeTestFile(temp.dir, 'yuxing.bin', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
     connector.next = client;
     await createRunner(new FakeBuildService('firmware-disk', firmware, exe, 'yuxing', true)).run({ build: { cwd: temp.dir }, debug: false });
-    assert.deepEqual(client.calls[0], { method: 'machines.setRom', params: { machine: 'yuxing', path: firmware } });
+    assert.deepEqual(client.calls[0], { method: 'machines.bootWithRom', params: { machine: 'yuxing', path: firmware, powerOn: true, resume: false } });
     const keys = client.calls.filter((call) => call.method === 'input.key' && (call.params as { down: boolean }).down).map((call) => (call.params as { code: string }).code);
     assert.deepEqual(keys, [
       'Space', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'Space', 'ArrowDown', 'ArrowDown', 'Enter',
@@ -163,10 +163,10 @@ describe('构建并运行', () => {
     const exe = writeTestFile(temp.dir, 'hello.cmd', 'x');
     writeTestFile(temp.dir, 'hello.img', 'x');
     const firmware = writeTestFile(temp.dir, 'bbg1_bios.rom', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
     connector.next = client;
     await createRunner(new FakeBuildService('firmware-disk', firmware, exe, 'bbg1', true)).run({ build: { cwd: temp.dir }, debug: false });
-    assert.deepEqual(client.calls[0], { method: 'machines.setRom', params: { machine: 'bbg1', path: firmware } });
+    assert.deepEqual(client.calls[0], { method: 'machines.bootWithRom', params: { machine: 'bbg1', path: firmware, powerOn: true, resume: false } });
     const keys = client.calls.filter((call) => call.method === 'input.key' && (call.params as { down: boolean }).down).map((call) => (call.params as { code: string }).code);
     assert.deepEqual(keys, ['Enter', 'Enter', 'KeyH', 'KeyE', 'KeyL', 'KeyL', 'KeyO', 'Enter']);
   });
@@ -175,7 +175,7 @@ describe('构建并运行', () => {
     const exe = writeTestFile(temp.dir, 'hello.exe', 'x');
     writeTestFile(temp.dir, 'hello.img', 'x');
     const firmware = writeTestFile(temp.dir, 'bios.nes', 'x');
-    connector.next = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
+    connector.next = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.run': { stopped: 'completed', frames: 1, cycles: 1 }, 'input.key': {}, 'runtime.resume': {} });
     const build = new FakeBuildService('firmware-disk', firmware, exe);
     await createRunner(build).run({ build: { cwd: temp.dir }, debug: false });
     assert.equal(build.diskBuilds, 1);
@@ -190,17 +190,16 @@ describe('构建并运行', () => {
   it('整机 ROM 工程：把产物当固件、挂上磁盘镜像开机，不输入程序名，继续运行', async () => {
     const rom = writeTestFile(temp.dir, 'bbg.bin', 'x');
     const disk = writeTestFile(temp.dir, 'dos.img', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.resume': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.resume': {} });
     connector.next = client;
     const build = new FakeBuildService('firmware', undefined, rom);
     build.targetOptions = { machine: 'bbg1' };
     build.diskImage = disk;
     const result = await createRunner(build).run({ build: { cwd: temp.dir }, debug: false });
     assert.deepEqual(
-      client.calls.slice(0, 3).map((call) => [call.method, call.params]),
+      client.calls.slice(0, 2).map((call) => [call.method, call.params]),
       [
-        ['machines.setRom', { machine: 'bbg1', path: rom }],
-        ['machines.boot', { machine: 'bbg1', powerOn: true, resume: false }],
+        ['machines.bootWithRom', { machine: 'bbg1', path: rom, powerOn: true, resume: false }],
         ['media.floppyInsert', { drive: 0, path: disk }]
       ]
     );
@@ -213,12 +212,12 @@ describe('构建并运行', () => {
 
   it('整机 ROM 工程没有配置磁盘镜像时不放磁盘，调试运行停在开机状态', async () => {
     const rom = writeTestFile(temp.dir, 'bbg.bin', 'x');
-    const client = createFakeClient({ 'machines.setRom': {}, 'machines.boot': {}, 'media.floppyInsert': {}, 'runtime.resume': {} });
+    const client = createFakeClient({ 'machines.bootWithRom': {}, 'media.floppyInsert': {}, 'runtime.resume': {} });
     connector.next = client;
     const build = new FakeBuildService('firmware', undefined, rom);
     build.targetOptions = { machine: 'bbg1' };
     const result = await createRunner(build).run({ build: { cwd: temp.dir }, debug: true });
-    assert.deepEqual(client.calls.map((call) => call.method).filter((method) => method !== 'close'), ['machines.setRom', 'machines.boot']);
+    assert.deepEqual(client.calls.map((call) => call.method).filter((method) => method !== 'close'), ['machines.bootWithRom']);
     assert.deepEqual([result.debug, result.port], [true, 5701]);
   });
 });

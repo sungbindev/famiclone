@@ -325,7 +325,7 @@
                       <td><a href="#runtimestatus"><code>runtime.status</code></a>
                       </td>
 
-                      <td>返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度与是否带鼠标
+                      <td>返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度、是否带鼠标与键盘是否属于机器
                       </td>
 
                     </tr>
@@ -438,7 +438,7 @@
               <h3 id="runtimestatus">runtime.status
               </h3>
 
-              <p>返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度与是否带鼠标。
+              <p>返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度、是否带鼠标与键盘是否属于机器。
               </p>
 
               <p><strong>参数</strong>
@@ -631,6 +631,22 @@
                       </td>
 
                       <td>机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false
+                      </td>
+
+                    </tr>
+
+                    <tr>
+
+                      <td><code>keyboard</code>
+                      </td>
+
+                      <td><code>boolean</code>
+                      </td>
+
+                      <td>是
+                      </td>
+
+                      <td>键盘现在是否属于机器：学习机在 6576 模式下是（进入 FC 兼容模式后键盘可以当手柄用），经典 FC 接入了 Family BASIC 键盘或卡带的 mapper 插件声明了键盘设备时是；变化时发 stateChanged（reason 为 inputChanged）；没有主机时为 false
                       </td>
 
                     </tr>

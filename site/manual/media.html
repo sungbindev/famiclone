@@ -387,7 +387,7 @@
 
                   <ul>
 
-                    <li>可以直接把 <code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.nib</code>、<code>.woz</code> 文件拖进窗口，载入软驱 A。
+                    <li>可以直接把 <code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.2mg</code>、<code>.2img</code>、<code>.nib</code>、<code>.woz</code> 文件拖进窗口，载入软驱 A。
                     </li>
 
                     <li>学习机写盘后，Ember 会自动把镜像写回文件；写回失败时有通知，并每 5 秒重试一次。系统栏与设备面板里的“（有未保存的修改）”只在写回失败、改动还留在内存时出现，正常的实时保存不会一直挂着这个提示。
@@ -399,7 +399,7 @@
                     <li>邦谷接的是 3.5 英寸软驱，用 1.44 MB 的镜像（<code>.img</code>、<code>.ima</code> 等）；载入镜像后“机器→硬复位”或重新开机，机器从软盘启动；写盘后镜像自动写回文件。
                     </li>
 
-                    <li>中华学习机 CEC-I 接的是苹果格式的 5.25 英寸软驱：可以载入 143360 字节（35 道）或 163840 字节（40 道）的 <code>.dsk</code>、<code>.do</code>、<code>.po</code> 镜像，Apple DOS 3.3 与 ProDOS 的盘都能用（扇区顺序由 Ember 按镜像内容认出）；载入后“机器→硬复位”就会从软盘启动，程序写盘（如 <code>SAVE</code>、<code>INIT</code>）后镜像会自动写回文件。不要用参考资料里的原盘直接写盘，先复制一份。还可以载入 Disk II 位流格式的镜像：<code>.nib</code>（232960 字节或 266240 字节）和 5.25 英寸的 <code>.woz</code>（只支持 5.25 英寸），写盘后同样自动写回文件；弱位防拷贝的盘能读，用了磁通型磁道等特殊磁盘格式的防拷贝软件可能运行不了。
+                    <li>中华学习机 CEC-I 接的是苹果格式的 5.25 英寸软驱：可以载入 143360 字节（35 道）或 163840 字节（40 道）的 <code>.dsk</code>、<code>.do</code>、<code>.po</code> 镜像（36 到 39 道的镜像与 143403、143488 字节的变体也能用，带 <code>.2mg</code>、<code>.2img</code>（2IMG）或 MacBinary 文件头的镜像也能用），Apple DOS 3.3 与 ProDOS 的盘都能用（扇区顺序由 Ember 按镜像的目录内容认出，把 DOS 3.3 的盘存成 ProDOS 顺序的 <code>.po</code> 也能正常启动；2IMG 头里的卷号有效，锁定的盘按写保护处理）；载入后“机器→硬复位”就会从软盘启动，程序写盘（如 <code>SAVE</code>、<code>INIT</code>）后镜像会自动写回文件。不要用参考资料里的原盘直接写盘，先复制一份。还可以载入 Disk II 位流格式的镜像：<code>.nib</code>（232960 字节或 266240 字节）和 5.25 英寸的 <code>.woz</code>（只支持 5.25 英寸），写盘后同样自动写回文件；弱位防拷贝的盘能读，用了磁通型磁道等特殊磁盘格式的防拷贝软件可能运行不了。
                     </li>
 
                     <li>苹果 II+ 接的软驱与中华学习机相同（16 扇区，DOS 3.3 与 ProDOS 的 <code>.dsk</code>、<code>.do</code>、<code>.po</code>、<code>.nib</code>、<code>.woz</code> 都能用）；苹果 II 原版的接口卡是 13 扇区的，用 DOS 3.2 的盘：116480 字节（35 道、每道 13 个扇区）的 <code>.dsk</code>，或 13 扇区的 <code>.nib</code>（232960 字节），载入后重新开机，在 <code>*</code> 提示符下输入 <code>C600G</code> 回车引导。两种机型的写盘都会自动写回文件。
@@ -550,7 +550,7 @@
 
                 <li>
 
-                  <p>左边列出这个目录里的文件夹和文件，每一行只有图标和文件名，文件的类型和大小在右边显示；文件夹展开时才读取里面的内容，所以目录再大也不会卡，已经展开的文件夹里的变化会自动显示出来。能查看或使用的有：磁盘镜像（<code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.nib</code>、<code>.woz</code>）、<code>.nes</code> 卡带、<code>.png</code> 图片，以及磁带机能载入的声音（<code>.m4a</code>、<code>.mp3</code>、<code>.wav</code>、<code>.aac</code>、<code>.flac</code>、<code>.ogg</code>、<code>.opus</code>、<code>.mp4</code>、<code>.mka</code>），其他文件（包括 <code>.rom</code> 和隐藏文件）也都会列出来，图标是问号、右边写“不支持的文件类型”，只能重命名、移动、复制、删除和“在资源管理器中显示”，所以文件夹里有别的文件时不会看起来像空目录。文件夹默认是收起的，单击一下就展开或收起；点空白处取消选中。
+                  <p>左边列出这个目录里的文件夹和文件，每一行只有图标和文件名，文件的类型和大小在右边显示；文件夹展开时才读取里面的内容，所以目录再大也不会卡，已经展开的文件夹里的变化会自动显示出来。能查看或使用的有：磁盘镜像（<code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.2mg</code>、<code>.2img</code>、<code>.nib</code>、<code>.woz</code>）、<code>.nes</code> 卡带、<code>.png</code> 图片，以及磁带机能载入的声音（<code>.m4a</code>、<code>.mp3</code>、<code>.wav</code>、<code>.aac</code>、<code>.flac</code>、<code>.ogg</code>、<code>.opus</code>、<code>.mp4</code>、<code>.mka</code>），其他文件（包括 <code>.rom</code> 和隐藏文件）也都会列出来，图标是问号、右边写“不支持的文件类型”，只能重命名、移动、复制、删除和“在资源管理器中显示”，所以文件夹里有别的文件时不会看起来像空目录。文件夹默认是收起的，单击一下就展开或收起；点空白处取消选中。
                   </p>
 
                 </li>
@@ -647,7 +647,7 @@
 
                     <tr>
 
-                      <td><code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.nib</code>、<code>.woz</code>
+                      <td><code>.img</code>、<code>.ima</code>、<code>.vfd</code>、<code>.dsk</code>、<code>.flp</code>、<code>.do</code>、<code>.po</code>、<code>.2mg</code>、<code>.2img</code>、<code>.nib</code>、<code>.woz</code>
                       </td>
 
                       <td>载入软驱 A

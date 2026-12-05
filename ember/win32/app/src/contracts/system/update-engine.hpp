@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -20,6 +21,8 @@ namespace ember::win32::contracts {
 struct UpdateEngineHandlers {
   /** 发现了新版本，开始下载。 */
   std::function<void()> available;
+  /** 下载进度：已下载与总共的字节数；只在下载期间调用，数值变化到整百分比时才调用。 */
+  std::function<void(std::uint64_t received, std::uint64_t total)> progress;
   /** 已经是最新版本。 */
   std::function<void()> notAvailable;
   /** 新版本已经下载好并通过校验。 */

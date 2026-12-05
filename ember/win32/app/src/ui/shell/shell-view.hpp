@@ -22,6 +22,7 @@
 #include "contracts/shell/shell-model.hpp"
 #include "rujian/ui/flyout.hpp"
 #include "rujian/ui/notification.hpp"
+#include "rujian/ui/progress-bar.hpp"
 #include "rujian/ui/root.hpp"
 #include "rujian/ui/status-bar.hpp"
 #include "rujian/ui/tooltip.hpp"
@@ -113,6 +114,8 @@ class ShellView final : public contracts::ShellNotifier {
   std::string menusSignature_;
   std::string statusSignature_;
   std::string titleSignature_;
+  /** 标题栏里的进度条，按登记项标识索引，进度变化时原地更新。 */
+  std::map<std::string, rujian::ui::ProgressBar*> titleProgressBars_;
   std::string panelSignature_;
   bool refreshPending_{false};
   bool fullScreen_{false};

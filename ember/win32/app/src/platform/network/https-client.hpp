@@ -60,7 +60,10 @@ struct HttpDownloadResult {
  * @param file 目标文件。
  * @param maxBytes 内容的字节数上限。
  * @param cancelled 返回 true 时中止下载（按失败处理）。
+ * @param progress 每读到一段数据后回调已下载的字节数与服务器声明的总字节数
+ *        （没有声明时为 0）；可以不给。
  */
-[[nodiscard]] HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled);
+[[nodiscard]] HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled,
+                                              const std::function<void(std::uint64_t received, std::uint64_t total)>& progress = {});
 
 }  // namespace ember::win32::platform

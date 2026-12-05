@@ -21,6 +21,7 @@
 #include "logic/runtime/runtime-module.hpp"
 #include "logic/shell/shell-controller.hpp"
 #include "logic/shell/shell-module.hpp"
+#include "rujian/ui/progress-bar.hpp"
 #include "rujian/ui/root.hpp"
 #include "support/fakes.hpp"
 #include "ui/shell/main-window-view.hpp"
@@ -59,13 +60,39 @@ contracts::ShellModule animatedModule() {
   return module;
 }
 
-std::vector<contracts::ShellModule> sceneModules(logic::RuntimeController& controller, const contracts::ShellStateService& state, bool animated) {
+/** 只含一个标题栏项的模块：有进度时只显示进度条，百分比在悬停提示里，没有时不显示。 */
+contracts::ShellModule progressModule(const std::optional<double>& progress) {
+  contracts::ShellModule module;
+  module.name = "progress";
+  contracts::ShellTitleBarItemDefinition item;
+  item.id = "progress.download";
+  item.view = [&progress]() -> std::optional<contracts::ShellTitleBarItemView> {
+    if (!progress) return std::nullopt;
+    return contracts::ShellTitleBarItemView{std::string(), "正在下载 " + std::to_string(static_cast<int>(*progress * 100)) + "%", progress};
+  };
+  module.titleBarItems.push_back(std::move(item));
+  return module;
+}
+
+/** 在控件树里找第一个进度条。 */
+const rujian::ui::ProgressBar* findProgressBar(const rujian::ui::Widget& parent) {
+  for (const auto& child : parent.children()) {
+    if (const auto* bar = dynamic_cast<const rujian::ui::ProgressBar*>(child.get())) return bar;
+    if (const auto* found = findProgressBar(*child)) return found;
+  }
+  return nullptr;
+}
+
+std::vector<contracts::ShellModule> sceneModules(logic::RuntimeController& controller, const contracts::ShellStateService& state, bool animated, const std::optional<double>* titleProgress) {
   std::vector<contracts::ShellModule> modules{logic::createShellModule(state), logic::createRuntimeModule(controller)};
   if (animated) modules.push_back(animatedModule());
+  if (titleProgress != nullptr) modules.push_back(progressModule(*titleProgress));
   return modules;
 }
 
 struct Scene {
+  /** 标题栏进度项要读的进度，要比外壳活得久，所以声明在最前面。 */
+  std::optional<double> titleProgress;
   test::FakeCoreGateway core;
   test::FakeBroker broker{core};
   test::FakeShellState state;
@@ -81,7 +108,7 @@ struct Scene {
   ui::MainWindowView* view{nullptr};
   std::unique_ptr<ui::ShellView> shellView;
 
-  explicit Scene(bool animated = false) : shell(logic::buildShellRegistry(sceneModules(controller, state, animated)), window, dialogs, notifier, state, dropped, timer) {
+  explicit Scene(bool animated = false, bool titleItem = false) : shell(logic::buildShellRegistry(sceneModules(controller, state, animated, titleItem ? &titleProgress : nullptr)), window, dialogs, notifier, state, dropped, timer) {
     core.replies["runtime.status"] = [](const json&) { return contracts::CoreReply::success(json{{"power", "off"}, {"mode", "paused"}, {"frame", 0}, {"cycles", 0}, {"speed", 1}, {"mouse", false}}); };
     core.replies["machines.list"] = [](const json&) { return contracts::CoreReply::success(json{{"machines", json::array()}}); };
     core.replies["cartridges.recent"] = [](const json&) { return contracts::CoreReply::success(json{{"items", json::array()}}); };
@@ -147,6 +174,25 @@ TEST(ShellView, ClickingThePanelButtonDoesNotCollapseThePanel) {
   const Rect button = buttons.front()->bounds();
   s.shellView->handleMouseDown(Point{button.x + button.width / 2, button.y + button.height / 2});
   EXPECT_TRUE(s.shell.openPanel().has_value());
+}
+
+TEST(ShellView, TheTitleBarShowsAProgressBarWhileAnItemHasProgressAndRemovesItAfterwards) {
+  Scene s(false, true);
+  EXPECT_EQ(findProgressBar(s.view->titleBar()), nullptr) << "没有进度时标题栏里没有进度条";
+  s.titleProgress = 0.4;
+  s.shellView->refresh();
+  const auto* bar = findProgressBar(s.view->titleBar());
+  ASSERT_NE(bar, nullptr);
+  EXPECT_DOUBLE_EQ(bar->value(), 0.4);
+  ASSERT_TRUE(bar->tooltip().has_value());
+  s.titleProgress = 0.7;
+  s.shellView->refresh();
+  const auto* same = findProgressBar(s.view->titleBar());
+  EXPECT_EQ(same, bar) << "进度变化时原地更新，不重建（重建会打断悬停提示）";
+  EXPECT_DOUBLE_EQ(same->value(), 0.7);
+  s.titleProgress.reset();
+  s.shellView->refresh();
+  EXPECT_EQ(findProgressBar(s.view->titleBar()), nullptr) << "进度结束后进度条消失";
 }
 
 TEST(ShellView, TheIconAnimationAdvancesWithoutRebuildingTheStatusBar) {

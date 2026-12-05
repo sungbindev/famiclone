@@ -78,6 +78,8 @@ struct ShellTitleBarItemModel {
   std::string id;
   std::string text;
   std::string hint;
+  /** 有值时只显示成进度条（从 0 到 1），百分比等写在 hint 里，不是按钮。 */
+  std::optional<double> progress;
 };
 
 /** 展开着的底部面板。 */

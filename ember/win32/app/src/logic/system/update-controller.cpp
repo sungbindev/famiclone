@@ -11,6 +11,8 @@
 
 #include "logic/system/update-controller.hpp"
 
+#include <algorithm>
+
 namespace ember::win32::logic {
 
 namespace {
@@ -36,6 +38,7 @@ std::optional<contracts::UpdateStatus> statusOf(const contracts::CoreReply& repl
   result.state = (*status)["state"].get<std::string>();
   if (status->contains("version") && (*status)["version"].is_string()) result.version = (*status)["version"].get<std::string>();
   if (status->contains("message") && (*status)["message"].is_string()) result.message = (*status)["message"].get<std::string>();
+  if (status->contains("progress") && (*status)["progress"].is_number()) result.progress = std::clamp((*status)["progress"].get<double>(), 0.0, 1.0);
   return result;
 }
 
@@ -112,6 +115,8 @@ void UpdateController::run(contracts::ShellApi& shell) {
 }
 
 void UpdateController::apply(const contracts::UpdateStatus& next, bool announce) {
+  // 下载进度变化也会推送状态，进入下载的那一次才通知
+  const bool wasDownloading = status_.state == "downloading";
   status_ = next;
   if (shell_ == nullptr) return;
   shell_->refreshCommands();
@@ -120,7 +125,7 @@ void UpdateController::apply(const contracts::UpdateStatus& next, bool announce)
     manual_ = false;
     shell_->notify((next.version ? "新版本 " + *next.version + " " : std::string("新版本")) + "已下载好，在“帮助”菜单里选择“重启并安装更新”即可使用。", contracts::NotificationLevel::Info);
   } else if (next.state == "downloading") {
-    if (manual_) shell_->notify(kFound, contracts::NotificationLevel::Info);
+    if (manual_ && !wasDownloading) shell_->notify(kFound, contracts::NotificationLevel::Info);
   } else if (next.state == "upToDate") {
     if (manual_) shell_->notify(kUpToDate, contracts::NotificationLevel::Info);
     manual_ = false;

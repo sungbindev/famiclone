@@ -14,10 +14,12 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <map>
 #include <thread>
+#include <utility>
 
 #include "infra/updates/engine-app-updater.hpp"
 #include "infra/updates/signed-exe-update-engine.hpp"
@@ -209,6 +211,13 @@ TEST(HttpClient, DownloadsToAFileAndHonoursLimitAndCancel) {
   const auto ok = platform::httpDownload(base + "/file", file, 1000000, [] { return false; });
   ASSERT_TRUE(ok.ok) << ok.error;
   EXPECT_EQ(std::filesystem::file_size(file), 300000U);
+  std::vector<std::pair<std::uint64_t, std::uint64_t>> reports;
+  const auto reported = platform::httpDownload(base + "/file", directory.path() / "progress.bin", 1000000, [] { return false; }, [&](std::uint64_t received, std::uint64_t total) { reports.emplace_back(received, total); });
+  ASSERT_TRUE(reported.ok) << reported.error;
+  ASSERT_FALSE(reports.empty());
+  EXPECT_EQ(reports.back().first, 300000U) << "最后一次报的是全部字节";
+  EXPECT_EQ(reports.back().second, 300000U) << "总量取服务器声明的内容长度";
+  EXPECT_TRUE(std::is_sorted(reports.begin(), reports.end()));
   EXPECT_FALSE(platform::httpDownload(base + "/file", directory.path() / "small.bin", 1000, [] { return false; }).ok);
   EXPECT_FALSE(platform::httpDownload(base + "/file", directory.path() / "cancel.bin", 1000000, [] { return true; }).ok);
   EXPECT_FALSE(platform::httpDownload(base + "/missing", directory.path() / "missing.bin", 1000, [] { return false; }).ok);
@@ -253,10 +262,14 @@ class FakeTransport final : public contracts::UpdateTransport {
     result.body.assign(manifest.begin(), manifest.end());
     return result;
   }
-  std::string download(const std::string& url, const std::filesystem::path& file, std::uint64_t, const std::function<bool()>&) override {
+  std::string download(const std::string& url, const std::filesystem::path& file, std::uint64_t, const std::function<bool()>&,
+                       const std::function<void(std::uint64_t received, std::uint64_t total)>& progress) override {
     urls.push_back(url);
     ++downloads;
     if (!downloadError.empty()) return downloadError;
+    // 按四段报进度，第二段重复报一次（不该重复交给界面）；服务器没有声明总大小时 total 为 0
+    const std::uint64_t size = content.size();
+    for (const std::uint64_t received : {size / 4, size / 2, size / 2, size}) progress(received, 0);
     writeAll(file, content);
     return {};
   }
@@ -268,11 +281,14 @@ struct Outcome {
   bool notAvailable{false};
   std::string downloaded;
   std::string failed;
+  /** 每次下载进度回调的已下载与总字节数。 */
+  std::vector<std::pair<std::uint64_t, std::uint64_t>> progress;
   bool finished() const { return notAvailable || !downloaded.empty() || !failed.empty(); }
 
   contracts::UpdateEngineHandlers handlers() {
     contracts::UpdateEngineHandlers result;
     result.available = [this] { available = true; };
+    result.progress = [this](std::uint64_t received, std::uint64_t total) { progress.emplace_back(received, total); };
     result.notAvailable = [this] { notAvailable = true; };
     result.downloaded = [this](const std::string& version) { downloaded = version; };
     result.failed = [this](const std::string& message) { failed = message; };
@@ -311,6 +327,18 @@ TEST(SignedExeUpdateEngine, FindsANewerVersionDownloadsAndStagesIt) {
   EXPECT_EQ(readAll(f.directory.path() / "updates" / "Ember-9.9.9.exe"), fixture::kContent);
   EXPECT_FALSE(std::filesystem::exists(f.directory.path() / "updates" / "Ember-9.9.9.exe.part"));
   EXPECT_EQ(f.transport.urls, (std::vector<std::string>{"https://example.com/updates/latest.json", "https://example.com/updates/Ember-9.9.9.exe"}));
+}
+
+TEST(SignedExeUpdateEngine, ReportsEachWholePercentOfTheDownloadOnceUsingTheManifestSize) {
+  EngineFixture f;
+  infra::SignedExeUpdateEngine engine(f.options(), f.ui, f.transport);
+  Outcome outcome;
+  engine.check(outcome.handlers());
+  ASSERT_TRUE(pumpUntil([&] { return outcome.finished(); }));
+  ASSERT_EQ(outcome.progress.size(), 3U) << "两次相同的百分比只报一次";
+  const std::uint64_t size = std::string(fixture::kContent).size();
+  EXPECT_EQ(outcome.progress.back(), std::make_pair(size, size)) << "没有声明总大小时用升级信息里的大小";
+  EXPECT_LT(outcome.progress.front().first, outcome.progress.back().first);
 }
 
 TEST(SignedExeUpdateEngine, SameOrOlderVersionIsNotAvailable) {
@@ -523,6 +551,32 @@ TEST(EngineAppUpdater, WalksThroughCheckingDownloadingAndReady) {
   EXPECT_EQ(updater.check().state, "ready");
   engine.handlers.failed("迟到的失败");
   EXPECT_EQ(updater.status().state, "ready");
+  stop();
+}
+
+TEST(EngineAppUpdater, DownloadProgressIsPublishedOnlyWhileDownloading) {
+  platform::UiThread ui;
+  FakeEngine engine;
+  infra::EngineAppUpdater updater(engine, ui);
+  std::vector<std::optional<double>> progress;
+  const auto stop = updater.subscribe([&](const contracts::UpdateStatus& status) { progress.push_back(status.progress); });
+  updater.check();
+  engine.handlers.progress(50, 100);
+  EXPECT_EQ(updater.status().state, "checking") << "检查阶段不接受进度";
+  engine.handlers.available();
+  engine.handlers.progress(25, 100);
+  EXPECT_EQ(updater.status().state, "downloading");
+  EXPECT_EQ(updater.status().progress, 0.25);
+  engine.handlers.progress(500, 100);
+  EXPECT_EQ(updater.status().progress, 1.0) << "超过总量时取 1";
+  engine.handlers.progress(10, 0);
+  EXPECT_EQ(updater.status().progress, 1.0) << "总量为 0 时不更新";
+  engine.handlers.downloaded("1.2.3");
+  EXPECT_EQ(updater.status().state, "ready");
+  EXPECT_FALSE(updater.status().progress.has_value());
+  engine.handlers.progress(50, 100);
+  EXPECT_EQ(updater.status().state, "ready") << "下载好之后不再接受进度";
+  EXPECT_EQ(progress, (std::vector<std::optional<double>>{std::nullopt, std::nullopt, 0.25, 1.0, std::nullopt}));
   stop();
 }
 

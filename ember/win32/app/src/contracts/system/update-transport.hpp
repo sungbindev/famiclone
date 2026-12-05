@@ -38,9 +38,11 @@ class UpdateTransport {
   /**
    * 把一个网址下载到文件。
    * @param cancelled 返回 true 时中止。
+   * @param progress 每读到一段数据后回调已下载的字节数与服务器声明的总字节数（没有声明时为 0）。
    * @returns 成功时为空文字，失败时是原因。
    */
-  [[nodiscard]] virtual std::string download(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled) = 0;
+  [[nodiscard]] virtual std::string download(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled,
+                                             const std::function<void(std::uint64_t received, std::uint64_t total)>& progress) = 0;
 };
 
 }  // namespace ember::win32::contracts

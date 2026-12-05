@@ -28,6 +28,7 @@ constexpr const char* kOpenLogDirectory = "打开日志目录";
 constexpr const char* kLogDirectoryFailed = "无法打开日志目录";
 constexpr const char* kCheckUpdate = "检查更新";
 constexpr const char* kUpdate = "更新";
+constexpr const char* kDownloadingHint = "正在下载更新";
 
 /** 发一个外壳请求，失败时用通知给出核心给的说明（没有说明用 fallback）。 */
 void requestOrNotify(contracts::RequestBroker& broker, contracts::ShellApi& shell, const std::string& name, nlohmann::json params, const char* fallback) {
@@ -71,6 +72,11 @@ contracts::ShellModule createSystemModule(contracts::RequestBroker& broker, Upda
   contracts::ShellTitleBarItemDefinition updateItem;
   updateItem.id = kSystemUpdateTitleBarItem;
   updateItem.view = [&update]() -> std::optional<contracts::ShellTitleBarItemView> {
+    // 下载期间显示进度条，下载完成后才是“更新”按钮
+    if (update.isDownloading()) {
+      const int percent = static_cast<int>(update.progress() * 100);
+      return contracts::ShellTitleBarItemView{std::string(), std::string(kDownloadingHint) + " " + std::to_string(percent) + "%", update.progress()};
+    }
     if (!update.isReady()) return std::nullopt;
     return contracts::ShellTitleBarItemView{kUpdate, update.title()};
   };

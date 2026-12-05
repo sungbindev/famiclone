@@ -26,6 +26,8 @@ struct UpdateStatus {
   std::optional<std::string> version;
   /** 失败的原因，只在 error 时有。 */
   std::optional<std::string> message;
+  /** 下载进度（从 0 到 1），只在 downloading 且已经有进度时有。 */
+  std::optional<double> progress;
 };
 
 /** 应用升级。 */

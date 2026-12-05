@@ -63,6 +63,29 @@ struct UpdateFixture {
   }
 };
 
+TEST(UpdateController, ProgressUpdatesDoNotRepeatTheFoundNoticeAndAreReadFromTheRequestReply) {
+  UpdateFixture f;
+  f.attach();
+  f.controller.run(f.shell);
+  f.push("downloading");
+  const std::size_t notices = f.shell.notices.size();
+  EXPECT_TRUE(f.controller.isDownloading());
+  EXPECT_DOUBLE_EQ(f.controller.progress(), 0);
+  f.updater.push({"downloading", std::nullopt, std::nullopt, 0.4});
+  f.updater.push({"downloading", std::nullopt, std::nullopt, 0.8});
+  EXPECT_DOUBLE_EQ(f.controller.progress(), 0.8);
+  EXPECT_EQ(f.shell.notices.size(), notices) << "进度变化不再通知";
+  f.push("ready", "2.0.0");
+  EXPECT_FALSE(f.controller.isDownloading());
+  EXPECT_DOUBLE_EQ(f.controller.progress(), 0);
+
+  UpdateFixture g;
+  g.reply("system.updateStatus", {{"status", {{"state", "downloading"}, {"progress", 0.6}}}});
+  g.attach();
+  EXPECT_TRUE(g.controller.isDownloading());
+  EXPECT_DOUBLE_EQ(g.controller.progress(), 0.6);
+}
+
 TEST(UpdateController, ReadsTheInitialStatusWithoutNotifyingAndNamesTheMenuItem) {
   UpdateFixture f;
   f.reply("system.updateStatus", statusJson("ready", "1.2.3"));
@@ -341,10 +364,20 @@ TEST(SystemModule, CheckUpdateCommandFollowsTheControllerAndTheTitleBarButtonOnl
   EXPECT_FALSE(item.view().has_value());
   f.updater.push({"downloading", std::nullopt, std::nullopt});
   EXPECT_FALSE(check->enabled(contracts::ShellViewState{}));
+  // 下载期间标题栏只显示进度条，百分比在悬停提示里，没有进度时从 0% 起
+  ASSERT_TRUE(item.view().has_value());
+  EXPECT_EQ(item.view()->progress, 0.0);
+  EXPECT_EQ(item.view()->text, "");
+  EXPECT_EQ(item.view()->hint, "正在下载更新 0%");
+  f.updater.push({"downloading", std::nullopt, std::nullopt, 0.376});
+  ASSERT_TRUE(item.view().has_value());
+  EXPECT_DOUBLE_EQ(*item.view()->progress, 0.376);
+  EXPECT_EQ(item.view()->hint, "正在下载更新 37%");
   f.updater.push({"ready", std::string("2.0.0"), std::nullopt});
   EXPECT_EQ(check->title(), "重启并安装更新（2.0.0）");
   ASSERT_TRUE(item.view().has_value());
   EXPECT_EQ(item.view()->text, "更新");
+  EXPECT_FALSE(item.view()->progress.has_value()) << "下载完成后是按钮，不再是进度条";
   EXPECT_EQ(item.view()->hint, "重启并安装更新（2.0.0）");
   item.click(f.shell);
   EXPECT_NE(std::find_if(f.core.calls.begin(), f.core.calls.end(), [](const auto& call) { return call.name == "system.installUpdate"; }), f.core.calls.end());

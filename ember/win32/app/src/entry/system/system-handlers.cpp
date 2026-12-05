@@ -22,6 +22,7 @@ nlohmann::json statusJson(const contracts::UpdateStatus& status) {
   nlohmann::json json{{"state", status.state}};
   if (status.version) json["version"] = *status.version;
   if (status.message) json["message"] = *status.message;
+  if (status.progress) json["progress"] = *status.progress;
   return json;
 }
 

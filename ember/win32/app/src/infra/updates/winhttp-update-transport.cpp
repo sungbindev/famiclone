@@ -20,8 +20,9 @@ contracts::TransportGetResult WinHttpUpdateTransport::get(const std::string& url
   return contracts::TransportGetResult{result.ok, std::move(result.error), std::move(result.body)};
 }
 
-std::string WinHttpUpdateTransport::download(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled) {
-  const platform::HttpDownloadResult result = platform::httpDownload(url, file, maxBytes, cancelled);
+std::string WinHttpUpdateTransport::download(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled,
+                                             const std::function<void(std::uint64_t received, std::uint64_t total)>& progress) {
+  const platform::HttpDownloadResult result = platform::httpDownload(url, file, maxBytes, cancelled, progress);
   return result.ok ? std::string{} : result.error;
 }
 

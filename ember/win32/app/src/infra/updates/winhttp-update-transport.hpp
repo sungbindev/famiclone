@@ -19,7 +19,8 @@ namespace ember::win32::infra {
 class WinHttpUpdateTransport final : public contracts::UpdateTransport {
  public:
   [[nodiscard]] contracts::TransportGetResult get(const std::string& url, std::size_t maxBytes) override;
-  [[nodiscard]] std::string download(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled) override;
+  [[nodiscard]] std::string download(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled,
+                                     const std::function<void(std::uint64_t received, std::uint64_t total)>& progress) override;
 };
 
 }  // namespace ember::win32::infra

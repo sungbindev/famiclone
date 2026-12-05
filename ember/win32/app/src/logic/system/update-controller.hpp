@@ -46,6 +46,10 @@ class UpdateController {
   [[nodiscard]] bool canRun() const;
   /** 新版本是否已经下载好，可以重启安装（标题栏的“更新”按钮据此显示）。 */
   [[nodiscard]] bool isReady() const { return status_.state == "ready"; }
+  /** 新版本是否正在下载（标题栏显示下载进度条）。 */
+  [[nodiscard]] bool isDownloading() const { return status_.state == "downloading"; }
+  /** 下载进度（从 0 到 1）；还没有进度时为 0。 */
+  [[nodiscard]] double progress() const { return status_.progress.value_or(0.0); }
   /** 执行菜单项：新版本已下载好时重启安装，否则手动检查更新；失败与结果用外壳的通知提示。 */
   void run(contracts::ShellApi& shell);
 

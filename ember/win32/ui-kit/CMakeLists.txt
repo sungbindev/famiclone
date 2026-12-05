@@ -48,6 +48,7 @@ add_library(rujian_ui STATIC
   src/components/notification/notification.cpp
   src/components/pad-diagram/pad-diagram.cpp
   src/components/panel/panel.cpp
+  src/components/progress-bar/progress-bar.cpp
   src/components/row-list/row-list.cpp
   src/components/scroll-area/scroll-area.cpp
   src/components/select/select.cpp
@@ -107,6 +108,7 @@ if(EMBER_BUILD_TESTS)
     test/offscreen-test.cpp
     test/pad-diagram-test.cpp
     test/panel-test.cpp
+    test/progress-bar-test.cpp
     test/radio-group-test.cpp
     test/root-test.cpp
     test/row-list-test.cpp

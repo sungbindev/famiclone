@@ -275,7 +275,7 @@ std::vector<contracts::ShellTitleBarItemModel> ShellController::titleBarItems() 
   for (const auto& item : registry_.titleBarItems) {
     if (!item.view) continue;
     const auto view = item.view();
-    if (view) result.push_back({item.id, view->text, view->hint});
+    if (view) result.push_back({item.id, view->text, view->hint, view->progress});
   }
   return result;
 }

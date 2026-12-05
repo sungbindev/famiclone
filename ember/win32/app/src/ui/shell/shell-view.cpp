@@ -15,6 +15,7 @@
 
 #include "rujian/ui/button.hpp"
 #include "rujian/ui/label.hpp"
+#include "rujian/ui/progress-bar.hpp"
 
 namespace ember::win32::ui {
 
@@ -370,12 +371,33 @@ void ShellView::advanceStatusAnim() {
 void ShellView::rebuildTitleBarItems() {
   const auto items = model_.titleBarItems();
   std::string signature;
-  for (const auto& item : items) signature += item.id + '\x1f' + item.text + '\x1f' + item.hint + '\x1e';
-  if (signature == titleSignature_) return;
+  // 进度项只看有没有进度：进度变化时原地更新进度条，不重建（重建会打断悬停提示）
+  for (const auto& item : items) {
+    signature += item.id + '\x1f' + (item.progress ? std::string("p") : item.text + '\x1f' + item.hint) + '\x1e';
+  }
+  if (signature == titleSignature_) {
+    for (const auto& item : items) {
+      const auto bar = titleProgressBars_.find(item.id);
+      if (!item.progress || bar == titleProgressBars_.end()) continue;
+      bar->second->setValue(*item.progress);
+      if (!item.hint.empty()) bar->second->setTooltip(item.hint);
+    }
+    return;
+  }
   titleSignature_ = signature;
+  titleProgressBars_.clear();
   TitleBar& titleBar = view_.titleBar();
   titleBar.clearActions();
   for (const auto& item : items) {
+    if (item.progress) {
+      // 进度项：只显示进度条，百分比写在悬停提示里，不是按钮
+      auto bar = std::make_unique<ProgressBar>();
+      bar->setValue(*item.progress);
+      if (!item.hint.empty()) bar->setTooltip(item.hint);
+      titleProgressBars_[item.id] = bar.get();
+      titleBar.addAction(std::move(bar));
+      continue;
+    }
     auto button = std::make_unique<Button>(item.text);
     button->setVariant(ButtonVariant::Primary);
     button->setCompact(true);

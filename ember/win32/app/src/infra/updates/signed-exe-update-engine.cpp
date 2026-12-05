@@ -11,6 +11,7 @@
 
 #include "infra/updates/signed-exe-update-engine.hpp"
 
+#include <algorithm>
 #include <system_error>
 
 #include "platform/crypto/signature-verifier.hpp"
@@ -114,7 +115,19 @@ void SignedExeUpdateEngine::run(contracts::UpdateEngineHandlers handlers) {
   };
   if (!matches(staged)) {
     const fs::path part = fs::path(staged.wstring() + L".part");
-    const std::string downloadError = transport_.download(options_.feedUrl + "/" + manifest->file, part, manifest->size, [this] { return cancel_.load(); });
+    // 整百分比变化时才把进度交给界面线程
+    int reportedPercent = -1;
+    const auto progress = [this, &handlers, &manifest, &reportedPercent](std::uint64_t received, std::uint64_t total) {
+      const std::uint64_t whole = total > 0 ? total : manifest->size;
+      if (whole == 0) return;
+      const int percent = static_cast<int>(std::min<std::uint64_t>(100, received * 100 / whole));
+      if (percent == reportedPercent) return;
+      reportedPercent = percent;
+      post([report = handlers.progress, received, whole] {
+        if (report) report(received, whole);
+      });
+    };
+    const std::string downloadError = transport_.download(options_.feedUrl + "/" + manifest->file, part, manifest->size, [this] { return cancel_.load(); }, progress);
     if (!downloadError.empty()) {
       fs::remove(part, error);
       fail("下载新版本失败：" + downloadError);

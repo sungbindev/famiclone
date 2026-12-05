@@ -213,7 +213,8 @@ HttpGetResult httpGet(const std::string& url, std::size_t maxBytes) {
   return result;
 }
 
-HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled) {
+HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::path& file, std::uint64_t maxBytes, const std::function<bool()>& cancelled,
+                                const std::function<void(std::uint64_t received, std::uint64_t total)>& progress) {
   HttpDownloadResult result;
   if (!isAllowedHttpUrl(url)) {
     result.error = "只允许 https 网址";
@@ -232,6 +233,7 @@ HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::p
     result.error = "文件太大";
     return result;
   }
+  const std::uint64_t declared = contentLength(request.request.get());
   std::ofstream stream(file, std::ios::binary | std::ios::trunc);
   if (!stream) {
     result.error = "无法写入下载的文件";
@@ -260,6 +262,7 @@ HttpDownloadResult httpDownload(const std::string& url, const std::filesystem::p
       result.error = "无法写入下载的文件";
       return result;
     }
+    if (progress) progress(total, declared);
   }
   stream.close();
   if (!stream) {

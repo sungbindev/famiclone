@@ -396,6 +396,9 @@ TEST(SystemHandlers, UpdateStatusCheckAndInstall) {
   Fixture f;
   f.updater.current = {"ready", std::string("1.2.0"), std::nullopt};
   EXPECT_EQ(f.call("system.updateStatus").result, json({{"status", {{"state", "ready"}, {"version", "1.2.0"}}}}));
+  f.updater.current = {"downloading", std::nullopt, std::nullopt, 0.5};
+  EXPECT_EQ(f.call("system.updateStatus").result, json({{"status", {{"state", "downloading"}, {"progress", 0.5}}}}));
+  f.updater.current = {"ready", std::string("1.2.0"), std::nullopt};
   const auto checked = f.call("system.checkUpdate");
   EXPECT_EQ(f.updater.checks, 1);
   EXPECT_EQ(checked.result["status"]["state"], "checking");

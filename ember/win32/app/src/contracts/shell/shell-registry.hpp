@@ -247,6 +247,9 @@ struct ShellStatusItemDefinition {
 struct ShellTitleBarItemView {
   std::string text;
   std::string hint;
+  /** 有值时这一项只显示成进度条（从 0 到 1），百分比等写在 hint 里，text 不用；
+   *  不是按钮，点击不起作用。 */
+  std::optional<double> progress;
 };
 
 /** 标题栏项：放在标题栏右侧、系统窗口按钮左边（如“更新”按钮）。 */

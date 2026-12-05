@@ -11,6 +11,8 @@
 
 #include "infra/updates/engine-app-updater.hpp"
 
+#include <algorithm>
+
 namespace ember::win32::infra {
 
 namespace {
@@ -43,6 +45,11 @@ contracts::UpdateStatus EngineAppUpdater::check() {
   handlers.available = [this, weak] {
     const auto alive = weak.lock();
     if (alive && *alive && current_.state == "checking") update({"downloading", std::nullopt, std::nullopt});
+  };
+  handlers.progress = [this, weak](std::uint64_t received, std::uint64_t total) {
+    const auto alive = weak.lock();
+    if (!alive || !*alive || current_.state != "downloading" || total == 0) return;
+    update({"downloading", std::nullopt, std::nullopt, std::min(1.0, static_cast<double>(received) / static_cast<double>(total))});
   };
   handlers.notAvailable = [this, weak] {
     const auto alive = weak.lock();

@@ -739,6 +739,8 @@ export interface SystemUpdateStatus {
   version?: string;
   /** 失败的原因，只在 error 时有 */
   message?: string;
+  /** 下载进度（从 0 到 1），只在 downloading 且已经有进度时有 */
+  progress?: number;
 }
 
 /** cartridges.load 的参数。 */

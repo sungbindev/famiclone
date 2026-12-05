@@ -6,7 +6,7 @@
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-19
  * 备注：窗口里没有 CDP，所以用 PowerShell 经 SendInput 一类系统接口驱动，截屏统计亮像素数来判断画面、菜单、提示与面板是否出现；
- *       坐标都是窗口的逻辑像素（默认窗口 524×500），驱动时按窗口实际宽度换算成设备像素，所以任何缩放比例下都能用；
+ *       坐标都是窗口的逻辑像素，驱动时按窗口的 DPI 换算成设备像素，所以任何缩放比例与窗口大小下都能用；
  *       只结束本脚本启动的进程（按 PID），不按进程名结束任何进程；用户数据目录是临时目录，不影响已打开的 Ember，也避开单实例锁；
  *       可执行文件是发布配置的 ember-win32.exe（`npm run win32:build` 构建），环境变量 EMBER_WIN_EXE 可指定别的路径（如调试配置的）。
  * ------------------------------------------------------------------------
@@ -37,9 +37,6 @@ export function parseArguments(argv) {
 export function sleep(milliseconds) {
   return new Promise((done) => setTimeout(done, milliseconds));
 }
-
-/** 默认窗口的逻辑尺寸（与 bootstrap/application.cpp 的 kWindowWidth、kWindowHeight 一致）。 */
-export const WINDOW_LOGICAL = { width: 524, height: 500 };
 
 /** ember-win32.exe 的路径。 */
 export function executablePath() {
@@ -189,7 +186,7 @@ function Press($code, $mods) {
 $dlg = [IntPtr]::Zero
 $dlgWidth = 720.0
 function Get-Rect { $r = New-Object W32+RECT; [void][W32]::GetWindowRect($h, [ref]$r); $r }
-function Get-Scale { $r = Get-Rect; ($r.Right - $r.Left) / ${WINDOW_LOGICAL.width} }
+function Get-Scale { [W32]::GetDpiForWindow($h) / 96.0 }
 `;
 
 /**
@@ -298,6 +295,7 @@ using System.Runtime.InteropServices;
 public class W32 {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 }
 "@
@@ -305,7 +303,7 @@ public class W32 {
 $proc = Get-Process -Id $ProcessIdValue
 $r = New-Object W32+RECT
 [void][W32]::GetWindowRect($proc.MainWindowHandle, [ref]$r)
-$scale = ($r.Right - $r.Left) / 524
+$scale = [W32]::GetDpiForWindow($proc.MainWindowHandle) / 96.0
 $tx = $r.Left + [int]($TargetX * $scale)
 $ty = $r.Top + [int]($TargetY * $scale)
 $files = [string[]]@($FileList)

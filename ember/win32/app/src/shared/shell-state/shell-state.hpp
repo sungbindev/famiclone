@@ -48,7 +48,7 @@ struct ShellLayout {
   bool alwaysOnTop{false};
   /** 画面色彩（设置→画面色彩），下次启动沿用；没保存过为彩色。 */
   ScreenColor screenColor{kDefaultScreenColor};
-  /** 画面尺寸（设置→画面尺寸）选的倍数，1 到 5，下次启动按它设窗口大小；没选过为空。 */
+  /** 画面尺寸（设置→画面尺寸）选的倍数，1 到 5，只用来给菜单打对勾，不影响启动窗口大小；没选过为空。 */
   std::optional<int> screenSize;
   /** “媒体库”对话框是否开着，下次启动沿用（开着就同时打开）；没保存过为 false。 */
   bool fileManagerOpen{false};

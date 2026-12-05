@@ -139,11 +139,16 @@ namespace {
 constexpr const char* kAppName = "EMBER";
 /** 窗口标题（任务栏与系统菜单里的名字）。 */
 constexpr const wchar_t* kWindowTitle = L"Ember";
-/** 窗口的默认大小（逻辑像素），见 docs/05-界面.md 第 2 节；最小尺寸另按画面的 1 倍算。 */
+/**
+ * 窗口创建时的初始大小（逻辑像素），启动时随即按 kStartScreenSize 重设；
+ * 最小尺寸另按画面的 1 倍算。
+ */
 constexpr double kWindowWidth = 524;
 // 高度 = 标题栏 36 + 系统栏 32 + 画面框高（宽 524 按 8:7 像素比即 128:105 算出 431.48），
 // 不取整：显示区高度与画面框正好相等，画面上下不留黑边（取整成 500 会多出约 0.5，上下各留一条黑线）
 constexpr double kWindowHeight = 36 + 32 + kWindowWidth * 105 / 128;
+/** 启动窗口固定的画面倍数，不记忆“设置→画面尺寸”的选择。 */
+constexpr int kStartScreenSize = 3;
 /** 显示窗口前最多等保存的主题多久（毫秒），核心起不来时不能一直不显示。 */
 constexpr unsigned kThemeWaitMilliseconds = 2000;
 /** 主进程错误的错误码。 */
@@ -575,11 +580,8 @@ int runApplication(const shared::LaunchArguments& launch) {
     frame.attach();
 
     const double scale = window.root().scale();
-    // 画面框左右各避开窗口边框，窗口宽度要多出两条边框，画面框才正好是 524 宽、与高度吻合，上下不留黑边
-    const double startWidth = kWindowWidth + 2 * ui::ScreenWidget::edgeInset(view->visibleBorderWidth(), scale);
-    // 选过“设置→画面尺寸”的倍数时，按它的大小启动
-    rujian::ui::Size startSize{startWidth, kWindowHeight};
-    if (const auto savedSize = shellState.get().layout.screenSize) startSize = windowSizeForScreen(*savedSize);
+    // 启动大小固定是画面 3 倍
+    const rujian::ui::Size startSize = windowSizeForScreen(kStartScreenSize);
     platform::placeWindow(mainWindow, static_cast<int>(std::lround(startSize.width * scale)), static_cast<int>(std::lround(startSize.height * scale)));
 
     // 窗口模式（全屏、置顶、拖放）与运行画面宿主

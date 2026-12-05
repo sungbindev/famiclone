@@ -490,10 +490,12 @@ TEST(SimulationRuntime, TheFamilyKeyboardSettingAppliesToTheCurrentAndTheNextMac
   rig.runtime->setInputHook(hook);
   rig.runtime->insertCartridge(rig.insertion(idleRom(), "test.nes", false));
   EXPECT_EQ(keyboardIsMachineInput(*rig.runtime), false) << "默认没有接键盘";
+  EXPECT_FALSE(rig.runtime->status().keyboard);
 
   const int changes = hook->changes.load();
   rig.runtime->setFamilyKeyboard(true);
   EXPECT_EQ(keyboardIsMachineInput(*rig.runtime), true) << "对当前主机立即生效";
+  EXPECT_TRUE(rig.runtime->status().keyboard) << "运行状态里的键盘归属跟着变";
   EXPECT_GT(hook->changes.load(), changes) << "归属变了，通知钩子松开按着的键";
   rig.runtime->setFamilyKeyboard(true);
   EXPECT_EQ(hook->changes.load(), changes + 1) << "取值没变不再通知";

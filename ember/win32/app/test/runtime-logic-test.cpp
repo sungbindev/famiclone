@@ -185,6 +185,16 @@ TEST(RuntimeRules, KeyboardIsExclusiveForHandheldMachinesAndWithTheFamilyKeyboar
   EXPECT_TRUE(logic::exclusiveKeyboard(true, std::nullopt));
 }
 
+TEST(RuntimeRules, KeyboardIsExclusiveWhenTheCoreSaysACartridgeKeyboardBelongsToTheMachine) {
+  // 学习卡的主机是 fc，键盘有没有交给机器只有核心知道；Esc、Tab、F 键要一起交给机器
+  auto result = statusJson("on", "running", "fc", false);
+  EXPECT_FALSE(logic::exclusiveKeyboard(false, logic::parseRuntimeStatus(result))) << "核心没给键盘归属时按经典 FC 处理";
+  result["keyboard"] = true;
+  EXPECT_TRUE(logic::exclusiveKeyboard(false, logic::parseRuntimeStatus(result)));
+  result["keyboard"] = false;
+  EXPECT_FALSE(logic::exclusiveKeyboard(false, logic::parseRuntimeStatus(result)));
+}
+
 /** 带假核心的运行模块控制器。 */
 struct RuntimeFixture {
   test::FakeCoreGateway core;

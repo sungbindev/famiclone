@@ -7908,8 +7908,8 @@
     },
     {
       "name": "runtime.status",
-      "summary": "返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度与是否带鼠标",
-      "description": "返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度与是否带鼠标。",
+      "summary": "返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度、是否带鼠标与键盘是否属于机器",
+      "description": "返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度、是否带鼠标与键盘是否属于机器。",
       "tags": [
         {
           "name": "runtime"
@@ -7973,6 +7973,10 @@
               "type": "boolean",
               "description": "机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false"
             },
+            "keyboard": {
+              "type": "boolean",
+              "description": "键盘现在是否属于机器：学习机在 6576 模式下是（进入 FC 兼容模式后键盘可以当手柄用），经典 FC 接入了 Family BASIC 键盘或卡带的 mapper 插件声明了键盘设备时是；变化时发 stateChanged（reason 为 inputChanged）；没有主机时为 false"
+            },
             "colorSwitch": {
               "type": "boolean",
               "description": "机器上是否有彩色/单色拨动开关：中华学习机 CEC-I 有；没有主机时为 false"
@@ -7997,6 +8001,7 @@
             "speed",
             "maxSpeed",
             "mouse",
+            "keyboard",
             "colorSwitch",
             "colorSwitchOn",
             "padOccupants"

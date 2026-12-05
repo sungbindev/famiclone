@@ -4,7 +4,7 @@
  * 说明：Disk II 软驱控制器的测试：非 .woz 盘的半字节索引读写（整半字节顺序读、紧读部分移位、
  *       久隔按整半字节跳过、整周期数不受行末拉长周期影响、写到读头下的半字节并写回镜像）、
  *       马达停转时锁存保持、检写保护把锁存器饱和、位级模型的移位态自由逐位写与写回镜像、
- *       .woz 盘的弱位。
+ *       .woz 盘的弱位、盘片数据前有文件头时的读写偏移与头里的锁定标志、苹果镜像的格式识别。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-30
@@ -16,6 +16,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -190,6 +192,114 @@ TEST(Disk2Nibble, SectorImageWriteGoesBackToTheSector) {
     ASSERT_EQ(image[3 * d2::SECTOR_SIZE + index], static_cast<std::uint8_t>(index)) << "偏移 " << index;
     ASSERT_EQ(image[2 * d2::SECTOR_SIZE + index], 0) << "相邻扇区不受影响，偏移 " << index;
   }
+}
+
+/** 苹果 DOS 顺序、35 道的格式，盘片数据前面有 64 字节的文件头（2IMG 头的大小）。 */
+std::optional<d2::Format> chooseAppleDosWithHeader(std::span<const std::uint8_t> /*image*/) {
+  d2::Format format = d2::appleDosFormat(35);
+  format.dataOffset = 64;
+  return format;
+}
+
+/** 同上，文件头的锁定标志把盘片锁成写保护。 */
+std::optional<d2::Format> chooseAppleDosLocked(std::span<const std::uint8_t> /*image*/) {
+  d2::Format format = chooseAppleDosWithHeader({}).value();
+  format.locked = true;
+  return format;
+}
+
+/** 在第 0 道的逻辑扇区 3 写满递增值，经半字节逐个写进盘片（每个 32 个周期），写完离开写模式。 */
+void writeSector3(Rig& rig, const d2::Format& format) {
+  std::vector<std::uint8_t> sectors(format.trackBytes(), 0);
+  for (std::size_t index = 0; index < d2::SECTOR_SIZE; ++index) sectors[3 * d2::SECTOR_SIZE + index] = static_cast<std::uint8_t>(index);
+  const std::vector<std::uint8_t> nibbles = d2::bitsToNibbles(d2::encodeTrack(format, 0, sectors));
+  rig.disk.read(Q7_HIGH);
+  for (const std::uint8_t nibble : nibbles) {
+    rig.disk.write(Q6_HIGH, nibble);
+    rig.scheduler.advance(8);
+    rig.disk.read(Q6_LOW);
+  }
+  rig.disk.read(Q7_LOW);
+}
+
+TEST(Disk2Nibble, SectorImageWithAFileHeaderWritesBackPastTheHeader) {
+  const d2::Format format = d2::appleDosFormat(35);
+  std::vector<std::uint8_t> file(64, 0xEE);
+  file.resize(64 + format.imageSize(), 0);
+  Rig rig(std::move(file), chooseAppleDosWithHeader);
+  writeSector3(rig, format);
+  const std::vector<std::uint8_t>& image = rig.drive.image();
+  for (std::size_t index = 0; index < 64; ++index) ASSERT_EQ(image[index], 0xEE) << "文件头不动，偏移 " << index;
+  for (std::size_t index = 0; index < d2::SECTOR_SIZE; ++index) {
+    ASSERT_EQ(image[64 + 3 * d2::SECTOR_SIZE + index], static_cast<std::uint8_t>(index)) << "偏移 " << index;
+  }
+}
+
+TEST(Disk2Nibble, DiskLockedByTheFileHeaderKeepsItsSectors) {
+  const d2::Format format = d2::appleDosFormat(35);
+  Rig rig(std::vector<std::uint8_t>(64 + format.imageSize(), 0), chooseAppleDosLocked);
+  writeSector3(rig, format);
+  const std::vector<std::uint8_t>& image = rig.drive.image();
+  EXPECT_TRUE(std::all_of(image.begin(), image.end(), [](std::uint8_t byte) { return byte == 0; })) << "锁定的盘片不能被写";
+}
+
+// ---------------------------------------------------------------- 苹果镜像的格式识别
+
+/** 35 道的苹果镜像文件，第 17 道的 DOS 目录扇区 15 到 1 依次链接，扇区按 order 排列。 */
+std::vector<std::uint8_t> chainedDos33Image(const std::array<std::uint8_t, 16>& inverseOrder) {
+  std::vector<std::uint8_t> image(35 * 4096, 0);
+  for (unsigned sector = 1; sector < 16; ++sector) {
+    image[(17 * 16 + inverseOrder[ember::shared::APPLE_DOS_ORDER[sector]]) * 256 + 2] = static_cast<std::uint8_t>(sector - 1);
+  }
+  image[17 * 4096 + 1] = 17;
+  image[17 * 4096 + 0x27] = 122;
+  image[17 * 4096 + 0x34] = 35;
+  image[17 * 4096 + 0x35] = 16;
+  return image;
+}
+
+TEST(Disk2AppleFormat, Dos33DiskInProDosOrderIsNotTakenForDosOrderByItsVolumeTable) {
+  const auto format = d2::appleFormatOf(chainedDos33Image(ember::shared::APPLE_PRODOS_INVERSE));
+  ASSERT_TRUE(format.has_value());
+  EXPECT_EQ(format->logicalToPhysical, ember::shared::APPLE_PRODOS_ORDER);
+  const auto dos = d2::appleFormatOf(chainedDos33Image(ember::shared::APPLE_DOS_INVERSE));
+  ASSERT_TRUE(dos.has_value());
+  EXPECT_EQ(dos->logicalToPhysical, ember::shared::APPLE_DOS_ORDER);
+}
+
+TEST(Disk2AppleFormat, ImageWithoutADirectoryFallsBackToDosOrder) {
+  const auto format = d2::appleFormatOf(std::vector<std::uint8_t>(35 * 4096, 0));
+  ASSERT_TRUE(format.has_value());
+  EXPECT_EQ(format->logicalToPhysical, ember::shared::APPLE_DOS_ORDER);
+}
+
+TEST(Disk2AppleFormat, VariantSizesGiveTheirTrackCount) {
+  EXPECT_EQ(d2::appleFormatOf(std::vector<std::uint8_t>(143403, 0))->trackCount, 35U);
+  EXPECT_EQ(d2::appleFormatOf(std::vector<std::uint8_t>(143105, 0))->trackCount, 34U) << "残缺的镜像缺的磁道读作空白";
+  EXPECT_EQ(d2::appleFormatOf(std::vector<std::uint8_t>(38 * 4096, 0))->trackCount, 38U);
+  EXPECT_FALSE(d2::appleFormatOf(std::vector<std::uint8_t>(143365, 0)).has_value());
+}
+
+TEST(Disk2AppleFormat, Img2HeaderGivesTheDataOffsetOrderVolumeAndLock) {
+  std::vector<std::uint8_t> file(64, 0);
+  file[0] = '2';
+  file[1] = 'I';
+  file[2] = 'M';
+  file[3] = 'G';
+  file[8] = 64;
+  file[12] = 1;  // ProDOS 顺序
+  file[19] = 0x80;  // 锁定
+  file[24] = 64;
+  const std::size_t length = 35 * 4096;
+  file[28] = static_cast<std::uint8_t>(length);
+  file[29] = static_cast<std::uint8_t>(length >> 8);
+  file[30] = static_cast<std::uint8_t>(length >> 16);
+  file.resize(64 + length, 0);
+  const auto format = d2::appleFormatOf(file);
+  ASSERT_TRUE(format.has_value());
+  EXPECT_EQ(format->dataOffset, 64U);
+  EXPECT_EQ(format->logicalToPhysical, ember::shared::APPLE_PRODOS_ORDER) << "头里声明的顺序优先于内容";
+  EXPECT_TRUE(format->locked);
 }
 
 TEST(Disk2Lss, MotorOffHoldsTheLatchAndWriteProtectCheck) {

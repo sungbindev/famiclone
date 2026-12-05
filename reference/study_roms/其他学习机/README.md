@@ -20,7 +20,7 @@
 | 步步高/BBK-928 | 171 | 3 | 1024K | C48E161A | bbk-928 |
 | 步步高/BBK-968 | 171 | 3 | 512K | 03346663 | bbk-928 |
 | 步步高/BBK_Yuyin2 | 171 | 2 | 1024K | 0C17E09F | bbk-yuyin2 |
-| 步步高/BBK_Yuyin2_YingyuDanci | 171 | 2 | 2048K | CC5B6FA4 | bbk-yuyin2（默认配置，无键盘） |
+| 步步高/BBK_Yuyin2_YingyuDanci | 171 | 2 | 2048K | CC5B6FA4 | bbk-yuyin2 |
 | 步步高/步步高-有声电脑学习机-C96BE89F | 171 | 2 | 1536K | C96BE89F | bbk-yuyin2 |
 | 超霸-电脑 | 241 | 0 | 512K | 45A9F4E5 | mapper-241 |
 | 大华-电脑卡 | 241 | 0 | 512K | 6B03AC00 | mapper-241 |

@@ -1,7 +1,9 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：disk-image-identify-test.cpp
- * 说明：磁盘镜像识别的测试：35 道的盘存放在 40 道容器里仍按 DOS 3.3 认出、Apple Pascal 盘能列目录与导出、认不出的 140K 镜像标“未识别”而不冒充金字塔。
+ * 说明：磁盘镜像识别的测试：35 道的盘存放在 40 道容器里仍按 DOS 3.3 认出、Apple Pascal 盘能列目录
+ *       与导出、认不出的 140K 镜像标“未识别”而不冒充金字塔、DOS 3.3 的盘存成 ProDOS 顺序时按目录
+ *       链接认出顺序、变体大小、2IMG 头与 MacBinary 头。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-28
@@ -11,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -86,6 +89,77 @@ TEST(DiskImageIdentify, AnUnrecognizable140KImageIsUnknownNotPyramid) {
   EXPECT_EQ(opened.fileSystem, nullptr);
   EXPECT_EQ(opened.formatId, "unknown");
   EXPECT_EQ(opened.formatName, "未识别");
+}
+
+/** 格式化好的 35 道 DOS 3.3 空盘，扇区在文件里按 fileOrder 排列。 */
+std::vector<std::uint8_t> blankDos33(AppleOrder fileOrder) {
+  std::vector<std::uint8_t> linear(35 * TRACK, 0);
+  AppleDosFileSystem::format(linear, 35);
+  std::vector<std::uint8_t> image(35 * TRACK, 0);
+  appleFromLinear(image, linear, fileOrder, AppleOrder::Dos, 35);
+  return image;
+}
+
+/** 2IMG 头（DOS 顺序）加数据。 */
+std::vector<std::uint8_t> img2Wrapped(const std::vector<std::uint8_t>& data) {
+  std::vector<std::uint8_t> file(64, 0);
+  file[0] = '2';
+  file[1] = 'I';
+  file[2] = 'M';
+  file[3] = 'G';
+  file[8] = 64;
+  file[24] = 64;
+  for (std::size_t index = 0; index < 4; ++index) file[28 + index] = static_cast<std::uint8_t>(data.size() >> (8 * index));
+  file.insert(file.end(), data.begin(), data.end());
+  return file;
+}
+
+TEST(DiskImageIdentify, Dos33DiskStoredInProDosOrderIsFoundByItsDirectoryChainNotTheExtension) {
+  // 卷目录表在两种顺序下位置相同，.dsk 默认按 DOS 顺序试会把目录读错
+  const AppleIdentity identity = identifyApple(blankDos33(AppleOrder::ProDos), "dsk");
+  EXPECT_EQ(identity.kind, AppleKind::Dos33);
+  EXPECT_EQ(identity.fileOrder, AppleOrder::ProDos);
+  EXPECT_EQ(identifyApple(blankDos33(AppleOrder::Dos), "po").fileOrder, AppleOrder::Dos) << "内容认得出顺序时不听扩展名";
+}
+
+TEST(DiskImageIdentify, VariantSizesAndExtraTracksAreStillTheSameDisk) {
+  std::vector<std::uint8_t> withTrailer = blankDos33(AppleOrder::Dos);
+  withTrailer.resize(143403, 0);
+  EXPECT_EQ(identifyApple(withTrailer, "dsk").kind, AppleKind::Dos33);
+  std::vector<std::uint8_t> tracks36 = blankDos33(AppleOrder::Dos);
+  tracks36.resize(36 * TRACK, 0);
+  const AppleIdentity identity = identifyApple(tracks36, "dsk");
+  EXPECT_EQ(identity.kind, AppleKind::Dos33);
+  EXPECT_EQ(identity.tracks, 35U);
+}
+
+TEST(DiskImageIdentify, Img2WrappedDiskKeepsItsHeaderWhenAFileIsWritten) {
+  std::vector<std::uint8_t> file = img2Wrapped(blankDos33(AppleOrder::Dos));
+  const std::vector<std::uint8_t> header(file.begin(), file.begin() + 64);
+  const IdentifiedImage opened = identifyImage(file, "2mg", nullptr);
+  ASSERT_NE(opened.fileSystem, nullptr);
+  EXPECT_EQ(opened.formatId, "appledos33");
+  const std::vector<std::uint8_t> content(300, 0x41);
+  opened.fileSystem->writeFile({}, "HELLO.TXT", content);
+  EXPECT_TRUE(std::equal(header.begin(), header.end(), file.begin())) << "文件头不动";
+  const IdentifiedImage reopened = identifyImage(file, "2mg", nullptr);
+  ASSERT_NE(reopened.fileSystem, nullptr);
+  const auto entries = reopened.fileSystem->list({});
+  ASSERT_EQ(entries.size(), 1U);
+  EXPECT_EQ(reopened.fileSystem->readFile({entries[0].name}).data, content);
+}
+
+TEST(DiskImageIdentify, MacBinaryWrappedDiskIsOpenedPastTheHeader) {
+  const std::vector<std::uint8_t> disk = blankDos33(AppleOrder::ProDos);
+  std::vector<std::uint8_t> file(128, 0);
+  file[1] = 4;
+  file[0x7A] = 0x81;
+  file[0x7B] = 0x81;
+  file.insert(file.end(), disk.begin(), disk.end());
+  const AppleIdentity identity = identifyApple(file, "dsk");
+  EXPECT_EQ(identity.kind, AppleKind::Dos33);
+  EXPECT_EQ(identity.dataOffset, 128U);
+  EXPECT_EQ(identity.fileOrder, AppleOrder::ProDos);
 }
 
 }  // namespace

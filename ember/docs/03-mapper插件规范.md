@@ -267,7 +267,7 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片，也能用�
 | `printer-parallel` | `bus` | 主机并口的寄存器入口，没有选项；写寄存器 `data`（数据线）、`strobeN`、`selectN`、`lineFeedN`、`reset`（取写入值的位 0 作为那根线的电平），读寄存器 `status`（位 0 `busyN`、位 1 `ack`、位 2 `paperOut`、位 3 `select`、位 4 `error`）；状态 `busyN`、`ack`、`paperOut`、`select`、`error`（引脚电平，0 或 1） |
 | `speech-lpc` | `bus` | 语音芯片，选项 `variant`：`subor`、`bbg`、`yuxing`（默认）、`bung`、`lingtong`（码流分记录，记录头以 `$FC` 结尾，TMS5220 式合成，8 kHz），声音混进机器的声音；读寄存器 `status`（芯片状态）、`ready`（位 6 为 1 表示还能收数据），写寄存器 `data`（一个码流字节）、`nibble`（半个字节，低半在先）、`pe`（`$5x` 送一个半字节，凑满两个成一个字节送入，其他值复位芯片）、`scrambled`（裕兴式：`$00` 复位并停止接收、`$FF` 开始接收，之后 `$Cx` 两个一组先低后高拼成字节、异或 `$41` 后送入）、`reset`；状态 `ended`、`pending`、`playing` |
 | `fdc-upd765` | `bus` | 软驱控制器，接软驱 A（盘片经界面或调试服务随时插拔，设备创建时接入、销毁时解除）；寄存器 `r0` 到 `r7` 读写（控制器的寄存器号：0 状态 A、2 数字输出、3 磁带驱动、4 主状态、5 数据、7 数据率与盘片更换）；状态 `irq`、`dmaRequest`、`motor`、`inserted`、`cylinder`；事件 `irq`（控制器请求中断，不直接接 CPU，需要中断的卡带由 `onDevice` 经 `ctx.irq` 自己拉低） |
-| `disk2` | `bus` | 5.25 英寸软驱控制器（苹果 Disk II 式的 16 个软开关），接软驱 A（与 `fdc-upd765` 共用同一个驱动器，盘片在设备面板里插拔）；选项 `format`：`apple`（默认，认 `.dsk`、`.do`、`.po`、`.nib`、`.woz`）或 `pyramid`；寄存器 `r0` 到 `r15` 读写都有副作用（奇数号读出 0，`peek` 读出 0）；状态 `motor`、`track`、`inserted`、`writeMode`；没有事件 |
+| `disk2` | `bus` | 5.25 英寸软驱控制器（苹果 Disk II 式的 16 个软开关），接软驱 A（与 `fdc-upd765` 共用同一个驱动器，盘片在设备面板里插拔）；选项 `format`：`apple`（默认，认 `.dsk`、`.do`、`.po`、`.2mg`、`.2img`、`.nib`、`.woz`）或 `pyramid`；寄存器 `r0` 到 `r15` 读写都有副作用（奇数号读出 0，`peek` 读出 0）；状态 `motor`、`track`、`inserted`、`writeMode`；没有事件 |
 | `keyboard-bung` | `bus` | 邦谷的 AT 键盘接口（半周期 64 个 CPU 周期，每帧检测一次按键，按住的键重复），没有选项，不收 `keymap`；写寄存器 `control`（两根线与软件标志），读寄存器 `status`（读出时清中断请求）、`clear`（读出 0，清中断请求）；状态 `requesting`、`queued`；事件 `irq`（键盘请求中断）、`irqRelease`（请求清除），中断由 `onDevice` 经 `ctx.irq` 接到 CPU |
 | `mouse-bung` | `bus` | 邦谷的鼠标：累积位移，由脚本取走编好的 3 字节报告，没有选项；写寄存器 `take`（取走累积的位移与现在的按键），读寄存器 `report0`、`report1`、`report2`（最近一次取走的报告，格式与邦谷整机放在 `$FFAB-$FFAD` 的相同）；没有状态与事件 |
 
@@ -419,7 +419,7 @@ export default definePlugin({
 - `ctx.keys.isDown(code)` 读到的是这次事件之后的状态，所以组合键这样写：`if (event.code === 'KeyZ' && ctx.keys.isDown('ShiftLeft')) { ... }`。
 - `ctx.pad(port).set(button, down)` 由卡带记着每个口当前按下的键，宿主把整个口的按键交给主机的手柄口；`button` 不认识、`port` 不存在、`down` 不是布尔值，都按脚本错误处理（`RangeError`）。
 - 事件按到达的顺序在模拟线程里执行，最迟在下一帧开始之前生效；脚本出错的处理同第 6.3 节。
-- Windows 上画面区获得焦点期间，学习机与接入 Family BASIC 键盘时界面独占键盘，除带 Ctrl 或 Alt 且已登记为外壳快捷键的组合（留给外壳）外的所有物理按键（包括 Esc、Tab、直接按的 F1 到 F12 与其他没登记的 Ctrl、Alt 组合）都上报，见 05 第 7 节；没有键盘独占时（经典 FC 的普通游戏，以及其他平台）界面不上报 F1 到 F24、Tab、Escape 与带 Ctrl、Alt、Meta 的组合键（留给应用的快捷键与焦点移动），Ctrl、Alt、Meta、Shift 这些修饰键本身照常上报。
+- Windows 上画面区获得焦点期间，学习机、带键盘的学习卡（卡带声明了键盘设备）与接入 Family BASIC 键盘时界面独占键盘，除带 Ctrl 或 Alt 且已登记为外壳快捷键的组合（留给外壳）外的所有物理按键（包括 Esc、Tab、直接按的 F1 到 F12 与其他没登记的 Ctrl、Alt 组合）都上报，见 05 第 7 节；没有键盘独占时（经典 FC 的普通游戏，以及其他平台）界面不上报 F1 到 F24、Tab、Escape 与带 Ctrl、Alt、Meta 的组合键（留给应用的快捷键与焦点移动），Ctrl、Alt、Meta、Shift 这些修饰键本身照常上报。
 - 示意（只针对这张卡带的热键：按住右 Shift 时 F 键当手柄 2 的开始键）：
 
 ```js
@@ -731,7 +731,7 @@ export default {
 
 ### 9.1 学习卡与学习机插件
 
-`reference/study_roms/其他学习机/` 收录 63 个 NES 文件（多数是学习卡，另有 4 个带内置 ROM 的学习机）。每个文件的相对路径、头信息、PRG 校验值与对应插件见该目录的 `README.md`。已用 `tools/dev/study-cards-boot.mjs` 验证其中 62 个文件能进入开机画面，步步高语音二号英语单词版未纳入这次开机验证。按卡配置外设时，用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
+`reference/study_roms/其他学习机/` 收录 63 个 NES 文件（多数是学习卡，另有 4 个带内置 ROM 的学习机）。每个文件的相对路径、头信息、PRG 校验值与对应插件见该目录的 `README.md`。已用 `tools/dev/study-cards-boot.mjs` 验证其中 62 个文件能进入开机画面；步步高语音二号英语单词版（`CC5B6FA4`，与语音二号同一块板，扩展卡页 `$80-$BF` 在文件里存了两遍）按 `bbk` 配置接键盘、语音与打印机，已用调试服务手工跑到学习卡菜单、进入“英语步步高”并用回车键进入它的主菜单，这个文件没有纳入批量检查的统计。按卡配置外设时，用 `mapper` 加 `crc32Prg` 匹配并选用 `profiles` 里的硬件配置。
 
 | 插件 | 内容 | 硬件配置 |
 | --- | --- | --- |

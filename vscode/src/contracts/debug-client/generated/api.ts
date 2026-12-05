@@ -2155,6 +2155,8 @@ export interface RuntimeStatusResult {
   maxSpeed: boolean;
   /** 机器现在是否带鼠标：学习机在 6576 模式下带串口鼠标（进入 FC 兼容模式后没有），经典 FC 只有卡带的 mapper 插件声明了 mouse 外设才有；没有主机时为 false */
   mouse: boolean;
+  /** 键盘现在是否属于机器：学习机在 6576 模式下是（进入 FC 兼容模式后键盘可以当手柄用），经典 FC 接入了 Family BASIC 键盘或卡带的 mapper 插件声明了键盘设备时是；变化时发 stateChanged（reason 为 inputChanged）；没有主机时为 false */
+  keyboard: boolean;
   /** 机器上是否有彩色/单色拨动开关：中华学习机 CEC-I 有；没有主机时为 false */
   colorSwitch: boolean;
   /** 彩色/单色开关拨在彩色的位置；开关要和程序设置都允许彩色才显示彩色。没有这个开关的机型上只是记住的值，默认 true */
@@ -2901,7 +2903,7 @@ export interface EmberApi {
     reset(params: PreferencesResetParams): Promise<PreferencesResetResult>;
   };
   readonly runtime: {
-    /** 返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度与是否带鼠标。 */
+    /** 返回电源、运行模式、主机型号、卡带、帧号、总周期数、速度、是否带鼠标与键盘是否属于机器。 */
     status(): Promise<RuntimeStatusResult>;
     /** 上电：创建或重置全部芯片，卡带的存储区重新从文件载入；默认进入暂停，resume 为 true 时直接运行；已通电时等同硬复位。 */
     powerOn(params?: RuntimePowerOnParams): Promise<RuntimePowerOnResult>;

@@ -45,6 +45,8 @@ struct RuntimeStatus {
   std::optional<std::string> romLabel;
   /** 机器现在是否带鼠标。 */
   bool mouse{false};
+  /** 键盘现在是否属于机器（卡带声明了键盘设备、接入了 Family BASIC 键盘、学习机的 6576 模式）。 */
+  bool keyboard{false};
   /** 机器上是否有彩色/单色拨动开关（中华学习机）。 */
   bool colorSwitch{false};
   /** 开关是否拨在彩色。 */
@@ -118,7 +120,10 @@ enum class PowerToggleAction { PowerOff, PowerOn, Boot, None };
  */
 [[nodiscard]] std::vector<std::string> padOccupancyHints(const std::optional<RuntimeStatus>& status);
 
-/** 键盘是否独占：接入了 Family BASIC 键盘，或已开机的是学习机整机机型（不是经典 FC）。 */
+/**
+ * 键盘是否独占：接入了 Family BASIC 键盘，或已开机的是学习机整机机型（不是经典 FC），
+ * 或核心报告键盘属于机器（卡带声明了键盘设备）。
+ */
 [[nodiscard]] bool exclusiveKeyboard(bool familyKeyboard, const std::optional<RuntimeStatus>& status);
 
 /** “选择机型”里的一个选项。 */

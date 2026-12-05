@@ -36,7 +36,7 @@ class Holder final : public Widget {
 TEST(ProgressBar, MeasureIsTheDefaultWidthAndTheHitHeightUnlessWidthIsSet) {
   ProgressBar bar;
   Size size = bar.measure({});
-  EXPECT_DOUBLE_EQ(size.width, 96);
+  EXPECT_DOUBLE_EQ(size.width, 48);
   EXPECT_DOUBLE_EQ(size.height, 16);
   bar.setPreferredWidth(140);
   EXPECT_DOUBLE_EQ(bar.measure({}).width, 140);
@@ -64,6 +64,6 @@ TEST(ProgressBar, DoesNotTakeFocusAndSitsAtItsMeasuredSize) {
   bar->setValue(0.5);
   EXPECT_FALSE(bar->focusable());
   EXPECT_DOUBLE_EQ(bar->bounds().x, 10);
-  EXPECT_DOUBLE_EQ(bar->bounds().width, 96);
+  EXPECT_DOUBLE_EQ(bar->bounds().width, 48);
   EXPECT_DOUBLE_EQ(bar->bounds().height, 16);
 }

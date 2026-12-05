@@ -142,6 +142,18 @@ TEST(TitleBar, ClickingAToolReportsItsId) {
   EXPECT_EQ(s.clicked, (std::vector<std::string>{"bottom", "side"}));
 }
 
+TEST(TitleBar, ActionsHideAsAWholeInsteadOfCoveringTheMenuBar) {
+  Scene s;
+  const Rect menus = s.bar->menuBar()->bounds();
+  ASSERT_TRUE(s.update->visible());
+  const double spare = s.update->bounds().x - menus.right();
+  s.root.layout(Size{600.0 - spare - 5.0, 36});
+  EXPECT_FALSE(s.update->visible()) << "操作区会压到菜单栏上时整个隐藏";
+  EXPECT_DOUBLE_EQ(s.bar->menuBar()->bounds().width, menus.width) << "菜单栏仍完整显示";
+  s.root.layout(Size{600.0 - spare + 1.0, 36});
+  EXPECT_TRUE(s.update->visible());
+}
+
 TEST(TitleBar, DisabledToolsDoNotReportClicks) {
   Scene s;
   s.bar->setTools({TitleBarTool{.id = "side", .label = "边栏", .icon = IconId::Settings, .disabled = true}});

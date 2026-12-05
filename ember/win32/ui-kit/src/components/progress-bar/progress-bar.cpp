@@ -21,7 +21,7 @@ namespace rujian::ui {
 namespace {
 
 /** 默认宽度与控件高度（逐像素）：轨道只有 4 高，控件更高是为了鼠标容易指到它以显示悬停提示。 */
-constexpr double kDefaultWidth = 96.0;
+constexpr double kDefaultWidth = 48.0;
 constexpr double kHeight = 16.0;
 
 }  // namespace

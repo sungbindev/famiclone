@@ -186,8 +186,9 @@ void TitleBar::arrange(const Rect& bounds) {
     actionsWidth += sizes.back().width;
   }
   double ax = (toolButtons_.empty() ? right : toolsX) - tokens::title_bar_tool_gap - actionsWidth;
-  // 窗口太窄、操作区会压到名称上时整个隐藏，不显示也不响应点击
-  const bool actionsFit = actions_.empty() || ax >= x;
+  // 窗口太窄、操作区会压到名称或菜单名上时整个隐藏，不显示也不响应点击；菜单优先，不被操作区挤掉
+  const double menuWidth = menuBar_ != nullptr ? menuBar_->measure(Size{}).width : 0.0;
+  const bool actionsFit = actions_.empty() || ax >= x + menuWidth;
   double menuLimit = ax;
   if (!actionsFit) menuLimit = toolButtons_.empty() ? right : toolsX;
   for (std::size_t i = 0; i < actions_.size(); ++i) {

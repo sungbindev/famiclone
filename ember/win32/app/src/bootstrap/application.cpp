@@ -580,8 +580,13 @@ int runApplication(const shared::LaunchArguments& launch) {
     frame.attach();
 
     const double scale = window.root().scale();
-    // 启动大小固定是画面 3 倍
+    // 启动大小固定是画面 3 倍，菜单的对勾跟着回到 3x
     const rujian::ui::Size startSize = windowSizeForScreen(kStartScreenSize);
+    if (shellState.get().layout.screenSize != kStartScreenSize) {
+      shared::ShellLayout layout = shellState.get().layout;
+      layout.screenSize = kStartScreenSize;
+      shellState.updateLayout(layout);
+    }
     platform::placeWindow(mainWindow, static_cast<int>(std::lround(startSize.width * scale)), static_cast<int>(std::lround(startSize.height * scale)));
 
     // 窗口模式（全屏、置顶、拖放）与运行画面宿主

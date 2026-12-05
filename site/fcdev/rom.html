@@ -591,7 +591,7 @@
                 <li>构建，得到整块固件。
                 </li>
 
-                <li>启动 Ember 并经调试服务依次：<code>machines.setRom</code>（把产物设为 <code>machine</code> 机型的固件）、<code>machines.boot</code>（上电）、<code>diskImage</code> 有值时 <code>media.floppyInsert</code>（放进软驱 0）。
+                <li>启动 Ember 并经调试服务依次：<code>machines.bootWithRom</code>（用产物作为 <code>machine</code> 机型的固件直接开机并上电，只读取这个文件，不复制进 Ember 的 ROM 目录）、<code>diskImage</code> 有值时 <code>media.floppyInsert</code>（放进软驱 0）。
                 </li>
 
                 <li>不给 <code>debug</code> 时，随后 <code>runtime.resume</code>，机器直接运行，不输入程序名，扩展断开连接，Ember 留在运行状态；给 <code>debug</code> 时停在开机状态，之后用调试命令继续，见 <a href="emulator.html">02-模拟器与调试</a>。
@@ -599,7 +599,7 @@
 
               </ol>
 
-              <p>没有写 <code>targetOptions.machine</code> 时，在构建之前报 <code>MACHINE_MISSING</code>。Ember 把固件复制进自己的 ROM 目录。
+              <p>没有写 <code>targetOptions.machine</code> 时，在构建之前报 <code>MACHINE_MISSING</code>。Ember 直接读取产物开机，不复制进自己的 ROM 目录，也不改用户在“机型与 ROM”里选用的 ROM。
               </p>
 
               <h2 id="6-注意">6. 注意

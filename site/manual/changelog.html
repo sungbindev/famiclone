@@ -244,6 +244,8 @@
               <div class="ui-scroll-area ui-scrollable-element ui-panel__scroll">
                 <div class="ui-scroll-area__viewport ui-panel__body">
                   <ul>
+                    <li><a href="#062">0.6.2</a>
+                    </li>
                     <li><a href="#061">0.6.1</a>
                     </li>
                     <li><a href="#060">0.6.0</a>
@@ -347,6 +349,34 @@
               </div>
             </nav>
             <article class="doc">
+              <h2 id="062">0.6.2
+              </h2>
+
+              <ul>
+
+                <li>“机型与 ROM”里每个机型的 ROM 文件夹可以保存多个版本：点“替换”弹出“选择 ROM 版本”小窗口，列出全部版本，点“使用”换成它；标题右边的“手动添加文件”可以再选一个电脑里的 ROM 文件。
+                </li>
+
+                <li>“下载 ROM”和“从目录添加 ROM”会把认出的每个机型的全部版本都保存进该机型自己的文件夹，ROM 目录里不再散放文件；已有 ROM 的机型保持不变。
+                </li>
+
+                <li>“移除”只让机型回到“未添加”，ROM 文件夹里的文件都保留；之后再点“添加 ROM 文件”，保留的版本还能选到。
+                </li>
+
+                <li>“机型与 ROM”顶部的说明改成只写操作方法；添加 ROM 的文件名必须以 <code>.rom</code> 结尾。
+                </li>
+
+                <li>“关于 Ember”里的应用描述移到应用名的正下方。
+                </li>
+
+                <li>调试接口新增列出与选用 ROM 版本的请求，以及用指定 ROM 文件开机（不复制进 ROM 目录、不改用户选用的 ROM）的请求。
+                </li>
+
+                <li>检查更新时提示“安全连接失败”，现在会写明具体原因：缺少根证书（Windows 7 需要安装 ISRG Root X1）、证书过期、域名不符，或系统缺少 TLS 1.2 支持。
+                </li>
+
+              </ul>
+
               <h2 id="061">0.6.1
               </h2>
 

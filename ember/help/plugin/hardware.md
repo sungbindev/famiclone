@@ -28,7 +28,7 @@
 | `keyboard-xt` | `ports` | XT 键盘：每帧报一个按着的键，程序写 `$4016` 要高、低半字节，从 `$4017` 读出；没有选项与寄存器 |
 | `keyboard-fc` | `ports` | Family BASIC 键盘（行、列选择的矩阵）；寄存器 `scan`（写）、`data`（读），状态 `row` |
 | `mouse-subor24` | `ports` | 小霸王式 24 位串行鼠标，插在手柄插座上；选项 `invertCounts`（位移大小取反）、`port`（1 是 `$4016`，默认；2 是 `$4017`）；状态 `shifting` |
-| `mouse-ps2` | `ports` | 由程序自己按 PS/2 协议收发的鼠标，插在手柄插座上；选项 `xFirst`（包里先放横向位移） |
+| `mouse-ps2` | `ports` | 由程序自己按 PS/2 协议收发的鼠标，插在手柄插座上；选项 `xFirst`（包里先放横向位移）、`speedPercent`（整数 10 到 1000，默认 100，把鼠标的移动按百分比放大再交给卡带） |
 | `printer-status-line` | `ports` | 把打印机的一根状态线接到输入口的一位，插在手柄插座上（用户选了打印机时占用）；选项 `port`（1 或 2）、`bit`（0 到 7）、`signal`（`busyN` 默认、`ack`、`paperOut`、`select`、`error`）、`invert` |
 | `printer-parallel` | `bus` | 打印机的并口寄存器：写 `data`（数据线）、`strobeN`、`selectN`、`lineFeedN`、`reset`（取写入值的位 0），读 `status`（位 0 到 4 是 `busyN`、`ack`、`paperOut`、`select`、`error`）；状态同名 |
 | `speech-lpc` | `bus` | 语音芯片，选项 `variant` 为 `subor`、`bbg`、`yuxing`（默认）、`bung` 或 `lingtong`（码流分记录，记录头以 `$FC` 结尾），声音混进机器的声音；寄存器 `status`、`ready`（读），`data`、`nibble`、`pe`（`$5x` 送半字节，其他值复位）、`scrambled`（`$FF` 开始、`$Cx` 两个拼成一个字节、`$00` 复位）、`reset`（写）；状态 `ended`、`pending`、`playing` |

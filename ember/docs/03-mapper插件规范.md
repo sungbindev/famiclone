@@ -262,7 +262,7 @@ mapper 插件提供 FC 卡带（含学习卡）上的 mapper 芯片，也能用�
 | `keyboard-xt` | `ports` | XT 键盘：每帧报一个按着的键的扫描码，程序经 `$4016` 的命令分高、低半字节从 `$4017` 取走（协议见 02 第 6.4 节）；设备没有帧信号，在读写时按卡带制式的帧率同步；没有选项，不收 `keymap`，没有寄存器与状态 |
 | `keyboard-fc` | `ports` | Family BASIC 键盘（行、列选择的矩阵）；寄存器 `scan`（写）、`data`（读），状态 `row` |
 | `mouse-subor24` | `ports` | 小霸王式 24 位串行鼠标，插在手柄插座上；写 `$4016` 低三位为 1 时装包，之后 24 次读位 0 高位先出；选项 `invertCounts`（布尔，两个位移的大小取反）、`port`（1 是 `$4016`（默认）、2 是 `$4017`）；状态 `shifting`（包里还有没读走的位） |
-| `mouse-ps2` | `ports` | 直接接在输入口线上的 PS/2 鼠标，插在手柄插座上；程序用写 `$4016`、读 `$4017` 位 0 自己按 PS/2 协议收发（协议见 02 第 6.4 节）；选项 `xFirst`（布尔，包里先放横向位移）；没有寄存器与状态 |
+| `mouse-ps2` | `ports` | 直接接在输入口线上的 PS/2 鼠标，插在手柄插座上；程序用写 `$4016`、读 `$4017` 位 0 自己按 PS/2 协议收发（协议见 02 第 6.4 节）；选项 `xFirst`（布尔，包里先放横向位移）、`speedPercent`（整数 10 到 1000，默认 100，界面位移换成鼠标计数时的百分比）；没有寄存器与状态 |
 | `printer-status-line` | `ports` | 把主机并口上打印机的一根状态线接到输入口的一位，插在手柄插座上（用户选了打印机时占用）；选项 `port`（1 是 `$4016`（默认）、2 是 `$4017`）、`bit`（0 到 7，默认 0）、`signal`（`busyN` 默认、`ack`、`paperOut`、`select`、`error`）、`invert`（布尔，取反后接线）；线为高时该位读 1；没有寄存器与状态 |
 | `printer-parallel` | `bus` | 主机并口的寄存器入口，没有选项；写寄存器 `data`（数据线）、`strobeN`、`selectN`、`lineFeedN`、`reset`（取写入值的位 0 作为那根线的电平），读寄存器 `status`（位 0 `busyN`、位 1 `ack`、位 2 `paperOut`、位 3 `select`、位 4 `error`）；状态 `busyN`、`ack`、`paperOut`、`select`、`error`（引脚电平，0 或 1） |
 | `speech-lpc` | `bus` | 语音芯片，选项 `variant`：`subor`、`bbg`、`yuxing`（默认）、`bung`、`lingtong`（码流分记录，记录头以 `$FC` 结尾，TMS5220 式合成，8 kHz），声音混进机器的声音；读寄存器 `status`（芯片状态）、`ready`（位 6 为 1 表示还能收数据），写寄存器 `data`（一个码流字节）、`nibble`（半个字节，低半在先）、`pe`（`$5x` 送一个半字节，凑满两个成一个字节送入，其他值复位芯片）、`scrambled`（裕兴式：`$00` 复位并停止接收、`$FF` 开始接收，之后 `$Cx` 两个一组先低后高拼成字节、异或 `$41` 后送入）、`reset`；状态 `ended`、`pending`、`playing` |

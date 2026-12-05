@@ -26,9 +26,7 @@ using namespace rujian::ui;
 /** 用户可见的文字。 */
 constexpr const char* kUse = "使用";
 constexpr const char* kCurrent = "当前使用";
-constexpr const char* kManualLabel = "手动添加文件";
-constexpr const char* kManualDescription = "选择电脑里的 ROM 文件";
-constexpr const char* kManualButton = "选择文件";
+constexpr const char* kManualButton = "手动添加文件";
 
 /** 滚动区内容右边的留白（滚动条贴着对话框的右边，内容自己空出来）。 */
 constexpr double kPaneRightPadding = 10;
@@ -105,18 +103,13 @@ void RomVersionContent::rebuild(const contracts::RomChoiceView& view) {
     list->addRow(std::move(row));
     choices_.push_back(widgets);
   }
-  auto manual = std::make_unique<SettingRow>();
-  manual->setSideBySide(true);
-  manual->setLabel(kManualLabel);
-  manual->setDescription(kManualDescription);
   auto file = compactButton(kManualButton);
   file->setOnClick([this] { rom_.pickFile(); });
   file_ = file.get();
-  manual->setControl(std::move(file));
-  list->addRow(std::move(manual));
 
   auto panel = std::make_unique<Panel>();
   panel->setTitle(view.name);
+  panel->setAside(std::move(file));
   panel->addContent(std::move(list));
   stack->addChild(std::move(panel));
 

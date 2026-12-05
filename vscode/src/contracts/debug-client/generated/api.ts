@@ -2815,11 +2815,11 @@ export interface EmberApi {
   readonly machines: {
     /** 机型清单，顺序固定为 fc、sb97、sb2000、bbg1、bbg98、pec9588、pec586、yuxing、bung、cec1、apple2、apple2plus。 */
     list(): Promise<MachinesListResult>;
-    /** 读取并检查 ROM 文件，复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变；成功后发 machines.changed。 */
+    /** 读取并检查 ROM 文件（文件名必须以 .rom 结尾），复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变；成功后发 machines.changed。 */
     setRom(params: MachinesSetRomParams): Promise<MachinesSetRomResult>;
     /** 读取目录里的 .rom 文件（不含子目录，按文件名排序），按内容的校验值认出各是哪个机型的 ROM，认出的全部复制进对应机型的 ROM 目录（同名覆盖）作为可选版本；还没有当前 ROM 的机型选用其中文件名排在最前的一个，已有当前 ROM 的机型保持不变，认不出的文件跳过；机型有文件保存时发 machines.changed。 */
     setRoms(params: MachinesSetRomsParams): Promise<MachinesSetRomsResult>;
-    /** 机型的 ROM 目录里的全部 ROM 版本，按文件名排序；没有时为空数组。 */
+    /** 机型的 ROM 目录里的全部 ROM 版本（只列 .rom 文件），按文件名排序；没有时为空数组。 */
     listRoms(params: MachinesListRomsParams): Promise<MachinesListRomsResult>;
     /** 把机型 ROM 目录里已有的一个版本设为当前使用的 ROM，只改选择，不复制也不删除文件；选择变化后发 machines.changed。 */
     selectRom(params: MachinesSelectRomParams): Promise<MachinesSelectRomResult>;

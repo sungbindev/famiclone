@@ -41,6 +41,12 @@ void requirePlainName(const std::string& name) {
   if (!isPlainName(name)) throw shared::CoreError(api::ERROR_ROM_ACCESS_FAILED, "不合法的名字：" + name);
 }
 
+/** 文件的扩展名是不是 .rom（不分大小写）。 */
+bool hasRomExtension(const fs::path& path) {
+  const std::u8string extension = path.extension().u8string();
+  return extension.size() == 4 && std::equal(extension.begin(), extension.end(), u8".rom", [](char8_t left, char8_t right) { return std::tolower(left) == std::tolower(right); });
+}
+
 fs::path toPath(const std::string& text) { return fs::path(std::u8string(text.begin(), text.end())); }
 
 std::string fileNameOf(const fs::path& path) {
@@ -163,7 +169,7 @@ std::vector<api::StoredRom> DiskRomStorage::list(const std::string& machine) con
   if (!fs::is_directory(directory, error)) return result;
   for (fs::directory_iterator item(directory, error), end; !error && item != end; item.increment(error)) {
     std::error_code entryError;
-    if (!item->is_regular_file(entryError) || entryError || item->path().extension() == TEMPORARY_SUFFIX) continue;
+    if (!item->is_regular_file(entryError) || entryError || !hasRomExtension(item->path())) continue;
     const auto size = item->file_size(entryError);
     if (entryError) continue;
     result.push_back({fileNameOf(item->path()), static_cast<std::int64_t>(size)});

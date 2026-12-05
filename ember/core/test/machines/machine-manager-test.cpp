@@ -244,6 +244,23 @@ TEST(MachineManager, SelectingAVersionRejectsBadInput) {
   EXPECT_EQ(rig.find("sb2000").rom->fileName, "good.rom");
 }
 
+TEST(MachineManager, OnlyRomFilesAreAcceptedAndListed) {
+  Rig rig;
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->setRom(rig.setParams("sb2000", rig.write("fw.bin", romFile()))); }), api::ERROR_ROM_INVALID);
+  EXPECT_FALSE(rig.find("sb2000").rom.has_value());
+  rig.manager->setRom(rig.setParams("sb2000", rig.write("good.ROM", romFile())));
+  rig.put("roms/sb2000/old.bin", romFile());
+  api::MachinesListRomsParams list;
+  list.machine = "sb2000";
+  const auto versions = rig.manager->listRoms(list).versions;
+  ASSERT_EQ(versions.size(), 1U) << "目录里的 .bin 不列出";
+  EXPECT_EQ(versions[0].fileName, "good.ROM");
+  api::MachinesSelectRomParams select;
+  select.machine = "sb2000";
+  select.fileName = "old.bin";
+  EXPECT_EQ(errorCodeOf([&] { rig.manager->selectRom(select); }), api::ERROR_ROM_INVALID);
+}
+
 TEST(MachineManager, TheSelectionSurvivesANewStorageOverTheSameDirectory) {
   Rig rig;
   rig.manager->setRom(rig.setParams("sb2000", rig.write("one.rom", romFile())));

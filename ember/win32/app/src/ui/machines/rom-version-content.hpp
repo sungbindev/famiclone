@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：rom-version-content.hpp
- * 说明：“选择 ROM 版本”小对话框的内容：一个面板，标题是机型名称，里面每个 ROM 版本一行（版本名、文件名与大小、“使用”按钮），最后一行是“手动添加文件”。
+ * 说明：“选择 ROM 版本”小对话框的内容：一个面板，标题是机型名称，标题右边是“手动添加文件”按钮，里面每个 ROM 版本一行（版本名、文件名与大小、“使用”按钮）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-05
@@ -42,7 +42,7 @@ class RomVersionContent final : public rujian::ui::Widget {
   void arrange(const rujian::ui::Rect& bounds) override;
 
   [[nodiscard]] const std::vector<ChoiceWidgets>& choices() const { return choices_; }
-  /** 最后一行“手动添加文件”的按钮。 */
+  /** 标题右边“手动添加文件”的按钮。 */
   [[nodiscard]] rujian::ui::Button* fileButton() const { return file_; }
 
  private:

@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：rom-version-content-test.cpp
- * 说明：“选择 ROM 版本”对话框内容的测试：每个版本一行加最后一行“手动添加文件”、当前使用的版本按钮置灰、按钮调用模型、模型变化时更新、销毁后取消订阅、最小尺寸。
+ * 说明：“选择 ROM 版本”对话框内容的测试：每个版本一行、“手动添加文件”按钮在标题行右边、当前使用的版本按钮置灰、按钮调用模型、模型变化时更新、销毁后取消订阅、最小尺寸。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-12-05
@@ -75,14 +75,15 @@ struct Scene {
   }
 };
 
-TEST(RomVersionContent, ShowsOneRowPerVersionAndTheManualRowLast) {
+TEST(RomVersionContent, ShowsOneRowPerVersionAndTheManualButtonInTheTitleRow) {
   Scene s;
   s.open();
   ASSERT_EQ(s.content->choices().size(), 3U);
   EXPECT_EQ(s.content->choices()[0].fileName, "yx-v8.0-c.rom");
   ASSERT_NE(s.content->fileButton(), nullptr);
-  // “手动添加文件”在最后一个版本的下面
-  EXPECT_GT(s.content->fileButton()->bounds().y, s.content->choices()[2].pick->bounds().y);
+  // “手动添加文件”在标题行里，在第一个版本的上面、靠右，不单独占一行
+  EXPECT_LT(s.content->fileButton()->bounds().bottom(), s.content->choices()[0].pick->bounds().y);
+  EXPECT_GT(s.content->fileButton()->bounds().x, s.content->bounds().width / 2);
 }
 
 TEST(RomVersionContent, TheCurrentVersionButtonIsDisabledAndTheOthersAreEnabled) {
@@ -128,8 +129,8 @@ TEST(RomVersionContent, MinimumSizeFitsAllRowsWithoutScrolling) {
   EXPECT_GE(minimum.width, 380);
   EXPECT_GT(minimum.height, 0);
   s.root.layout({minimum.width, minimum.height});
-  // 最后一行的按钮完整落在内容区里
-  EXPECT_LE(s.content->fileButton()->bounds().bottom(), minimum.height);
+  // 最后一个版本的按钮完整落在内容区里
+  EXPECT_LE(s.content->choices()[2].pick->bounds().bottom(), minimum.height);
 }
 
 }  // namespace

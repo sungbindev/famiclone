@@ -51,7 +51,7 @@ class RomStorage {
   /** 机型当前选用的 ROM；没有选用，或选用的文件已经不在时为空。 */
   [[nodiscard]] virtual std::optional<StoredRom> find(const std::string& machine) const = 0;
 
-  /** 机型的 ROM 目录里的全部文件，按文件名排序；没有时为空。 */
+  /** 机型的 ROM 目录里的全部 .rom 文件（扩展名不分大小写），按文件名排序；没有时为空。 */
   [[nodiscard]] virtual std::vector<StoredRom> list(const std::string& machine) const = 0;
 
   /**

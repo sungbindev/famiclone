@@ -11,6 +11,7 @@
 #include "logic/machines/machine-manager.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <utility>
 
 #include "contracts/machines/machines-error.hpp"
@@ -48,6 +49,13 @@ constexpr std::size_t APPLE2_PRG_SIZE = 12 * 1024;
 std::string baseName(const std::string& path) {
   const auto position = path.find_last_of("/\\");
   return position == std::string::npos ? path : path.substr(position + 1);
+}
+
+/** 入库的 ROM 文件名必须以 .rom 结尾（不分大小写），与界面的文件选择、从目录添加的规则一致。 */
+void requireRomName(const std::string& fileName) {
+  std::string extension = fileName.size() >= 4 ? fileName.substr(fileName.size() - 4) : std::string();
+  std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+  if (extension != ".rom") throw shared::CoreError(api::ERROR_ROM_INVALID, "ROM 文件的扩展名必须是 .rom：" + fileName);
 }
 
 }  // namespace
@@ -131,6 +139,7 @@ api::MachinesSetRomResult MachineManager::setRom(const api::MachinesSetRomParams
   const Entry& target = entry(params.machine);
   if (!target.needsRom) throw shared::CoreError(api::ERROR_ROM_NOT_NEEDED, target.name + " 不需要 ROM");
   if (!target.supported) throw shared::CoreError(api::ERROR_UNSUPPORTED, target.name + " 暂未支持");
+  requireRomName(baseName(params.path));
   const std::vector<std::uint8_t> file = storage_->readSource(params.path);
   checkRom(target, file);
   storage_->store(target.id, baseName(params.path), file);
@@ -187,6 +196,7 @@ api::MachinesSelectRomResult MachineManager::selectRom(const api::MachinesSelect
   const Entry& target = entry(params.machine);
   if (!target.needsRom) throw shared::CoreError(api::ERROR_ROM_NOT_NEEDED, target.name + " 不需要 ROM");
   if (!target.supported) throw shared::CoreError(api::ERROR_UNSUPPORTED, target.name + " 暂未支持");
+  requireRomName(params.fileName);
   checkRom(target, storage_->loadFile(target.id, params.fileName));
   const auto previous = storage_->find(target.id);
   storage_->select(target.id, params.fileName);

@@ -5602,8 +5602,8 @@
     },
     {
       "name": "machines.setRom",
-      "summary": "读取并检查 ROM 文件，复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变",
-      "description": "读取并检查 ROM 文件，复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变；成功后发 machines.changed。",
+      "summary": "读取并检查 ROM 文件（文件名必须以 .rom 结尾），复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变",
+      "description": "读取并检查 ROM 文件（文件名必须以 .rom 结尾），复制进机型的 ROM 目录（同名覆盖，该机型的其他版本保留）并设为机型当前使用的 ROM，失败时原有的选择不变；成功后发 machines.changed。",
       "tags": [
         {
           "name": "machines"
@@ -5783,8 +5783,8 @@
     },
     {
       "name": "machines.listRoms",
-      "summary": "机型的 ROM 目录里的全部 ROM 版本，按文件名排序",
-      "description": "机型的 ROM 目录里的全部 ROM 版本，按文件名排序；没有时为空数组。",
+      "summary": "机型的 ROM 目录里的全部 ROM 版本（只列 .rom 文件），按文件名排序",
+      "description": "机型的 ROM 目录里的全部 ROM 版本（只列 .rom 文件），按文件名排序；没有时为空数组。",
       "tags": [
         {
           "name": "machines"

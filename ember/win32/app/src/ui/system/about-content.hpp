@@ -1,7 +1,7 @@
 /*
  * ------------------------------------------------------------------------
  * 名称：about-content.hpp
- * 说明：“关于 Ember”对话框的内容：头部是标志、应用名（大字，与标志垂直居中），右边靠右对齐两行：应用版本与核心版本、下一行是编译时间；标志下面一行是应用描述；作者、邮箱、QQ 号、主页地址（链接）、项目地址（链接）、许可证（竖排），以及“第三方依赖”小节（一行说明和一张表：名称与版本、作者、许可）。
+ * 说明：“关于 Ember”对话框的内容：头部是标志、应用名（大字）与应用名正下方的应用描述（13 号、常规字重、正文色，与应用名左对齐），应用名加描述与标志垂直居中，右边靠右对齐两行：应用版本与核心版本、下一行是编译时间；作者、邮箱、QQ 号、主页地址（链接）、项目地址（链接）、许可证（竖排），以及“第三方依赖”小节（一行说明和一张表：名称与版本、作者、许可）。
  * 作者：sungbin
  * 邮箱：sungbin@3578.cn
  * 日期：2026-11-21
@@ -18,6 +18,7 @@
 #include "contracts/system/about-model.hpp"
 #include "rujian/ui/button.hpp"
 #include "rujian/ui/description-row.hpp"
+#include "rujian/ui/label.hpp"
 #include "rujian/ui/layout.hpp"
 #include "rujian/ui/scroll-area.hpp"
 #include "rujian/ui/table.hpp"
@@ -40,8 +41,11 @@ class AboutContent final : public rujian::ui::Widget {
   [[nodiscard]] rujian::ui::Size minimumSize() override;
   void arrange(const rujian::ui::Rect& bounds) override;
 
-  /** 标志下面的应用描述。 */
+  /** 应用名下面的应用描述。 */
   [[nodiscard]] std::string descriptionText() const { return description_->text(); }
+  /** 应用描述与头部的区域（给测试读）。 */
+  [[nodiscard]] const rujian::ui::Rect& descriptionBounds() const { return description_->bounds(); }
+  [[nodiscard]] const rujian::ui::Rect& headerBounds() const { return header_->bounds(); }
   /** 右上角的版本一行文字。 */
   [[nodiscard]] std::string versionsText() const { return versions_->text(); }
   /** 版本下面的编译时间一行文字。 */
@@ -62,7 +66,7 @@ class AboutContent final : public rujian::ui::Widget {
   rujian::ui::Widget* top_{nullptr};
   rujian::ui::Widget* header_{nullptr};
   rujian::ui::Widget* facts_{nullptr};
-  rujian::ui::DescriptionRow* description_{nullptr};
+  rujian::ui::Label* description_{nullptr};
   rujian::ui::DescriptionRow* versions_{nullptr};
   rujian::ui::DescriptionRow* buildTime_{nullptr};
   rujian::ui::Button* homepageLink_{nullptr};

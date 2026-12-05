@@ -92,9 +92,15 @@ TEST(AboutContent, BuildTimeSitsUnderTheVersionsAtTheTopRight) {
   EXPECT_EQ(s.content->buildTimeText(), "编译时间 2026-11-21 10:00:00");
 }
 
-TEST(AboutContent, ShowsTheAppDescriptionUnderTheLogo) {
+TEST(AboutContent, ShowsTheAppDescriptionRightUnderTheAppName) {
   Scene s;
   EXPECT_EQ(s.content->descriptionText(), "学习机与 FC 模拟器");
+  const auto& box = s.content->descriptionBounds();
+  const auto& header = s.content->headerBounds();
+  // 描述在头部里、不在头部下面单独一行，并且不贴着标志的左边（和应用名左对齐）
+  EXPECT_GE(box.y, header.y);
+  EXPECT_LE(box.bottom(), header.bottom());
+  EXPECT_GT(box.x, header.x + 48);
 }
 
 TEST(AboutContent, ProjectLinkOpensTheProjectThroughTheModel) {

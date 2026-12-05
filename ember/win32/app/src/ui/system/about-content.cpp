@@ -45,6 +45,9 @@ constexpr double kLogoSize = 48;
 /** 应用名的字号与字重。 */
 constexpr double kNameFontSize = 28;
 constexpr int kNameFontWeight = 600;
+/** 应用名下面的应用描述：常规字重、13 号、正文色；kNameGap 是它与应用名之间的间距。 */
+constexpr double kDescriptionFontSize = 13;
+constexpr double kNameGap = 2;
 /** 标志、应用名、右侧信息之间的间距，以及头部右边的留白（不贴着右边）。 */
 constexpr double kHeaderGap = 16;
 constexpr double kHeaderRightPadding = 14;
@@ -109,7 +112,15 @@ AboutContent::AboutContent(contracts::AboutModel& model, std::unique_ptr<Widget>
   name->setFontSize(kNameFontSize);
   name->setFontWeight(kNameFontWeight);
   name->setWrap(false);
-  title->addChild(std::move(name));
+  auto description = std::make_unique<Label>(view.appDescription);
+  description->setFontSize(kDescriptionFontSize);
+  description->setWrap(false);
+  description_ = description.get();
+  auto nameBlock = std::make_unique<Stack>();
+  nameBlock->setGap(kNameGap);
+  nameBlock->addChild(std::move(name));
+  nameBlock->addChild(std::move(description));
+  title->addChild(std::move(nameBlock));
   auto info = std::make_unique<Stack>();
   info->setGap(kInfoGap);
   auto versions = std::make_unique<DescriptionRow>();
@@ -124,9 +135,6 @@ AboutContent::AboutContent(contracts::AboutModel& model, std::unique_ptr<Widget>
   Widget* infoRaw = title->addChild(std::move(info));
   title->setGrow(infoRaw, 1);
   header_ = top->addChild(std::move(title));
-  auto description = std::make_unique<DescriptionRow>();
-  description->setText(view.appDescription);
-  description_ = static_cast<DescriptionRow*>(top->addChild(std::move(description)));
 
   auto facts = std::make_unique<Facts>();
   facts->addFact(kAuthor, view.author);

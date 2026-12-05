@@ -36,7 +36,7 @@ enum class AboutVersionLoad { Loading, Ready, Failed };
 /** 关于对话框此刻要显示的内容。 */
 struct AboutView {
   std::string appName;
-  /** 应用描述，显示在标志下面。 */
+  /** 应用描述，显示在应用名正下方。 */
   std::string appDescription;
   AboutVersionLoad versionLoad{AboutVersionLoad::Loading};
   std::string appVersion;
